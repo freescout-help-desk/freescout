@@ -240,6 +240,8 @@ class ConversationsController extends Controller
         $exclude_array = $conversation->getExcludeArray($mailbox);
         $cc = $conversation->getCcArray($exclude_array);
 
+        $cc = array_merge($cc, Conversation::getCcFromMergedThreads($threads, $exclude_array));
+
         // If last reply came from customer who was mentioned in CC before,
         // we need to add this customer as CC.
         // https://github.com/freescout-helpdesk/freescout/issues/3613
@@ -254,6 +256,7 @@ class ConversationsController extends Controller
                 break;
             }
         }
+        $cc = array_values(array_unique(array_diff(Conversation::sanitizeEmails($cc), $exclude_array)));
 
         // Get data for creating a phone conversation.
         $name = [];
@@ -358,28 +361,78 @@ class ConversationsController extends Controller
             }
         }
 
+        $view_threads = \Eventy::filter('conversation.view.threads', $threads);
+        [$collapsed_merge_thread_ids, $merge_thread_counts] = $this->computeMergeThreadCollapse($view_threads);
+
         return view($template, [
-            'conversation'       => $conversation,
-            'mailbox'            => $conversation->mailbox,
-            'customer'           => $customer,
-            'threads'            => \Eventy::filter('conversation.view.threads', $threads),
-            'folder'             => $folder,
-            'folders'            => $conversation->mailbox->getAssesibleFolders(),
-            'after_send'         => $after_send,
-            'to'                 => $new_conv_to,
-            'to_customers'       => $to_customers,
-            'prev_conversations' => $prev_conversations,
-            'cc'                 => $cc,
-            'bcc'                => [], //$conversation->getBccArray($exclude_array),
+            'conversation'               => $conversation,
+            'mailbox'                    => $conversation->mailbox,
+            'customer'                   => $customer,
+            'threads'                    => $view_threads,
+            'collapsed_merge_thread_ids' => $collapsed_merge_thread_ids,
+            'merge_thread_counts'        => $merge_thread_counts,
+            'folder'                     => $folder,
+            'folders'                    => $conversation->mailbox->getAssesibleFolders(),
+            'after_send'                 => $after_send,
+            'to'                         => $new_conv_to,
+            'to_customers'               => $to_customers,
+            'prev_conversations'         => $prev_conversations,
+            'cc'                         => $cc,
+            'bcc'                        => [], //$conversation->getBccArray($exclude_array),
             // Data for creating a phone conversation.
-            'name'               => $name,
-            'phone'              => $phone,
-            'to_email'           => $to_email,
-            'viewers'            => $viewers,
-            'is_following'       => $is_following,
-            'from_aliases'       => $from_aliases,
-            'from_alias'         => $from_alias,
+            'name'                       => $name,
+            'phone'                      => $phone,
+            'to_email'                   => $to_email,
+            'viewers'                    => $viewers,
+            'is_following'               => $is_following,
+            'from_aliases'               => $from_aliases,
+            'from_alias'                 => $from_alias,
         ]);
+    }
+
+    private function computeMergeThreadCollapse($threads)
+    {
+        if (\Helper::isPrint()) {
+            return [[], []];
+        }
+
+        $collapsed_ids = [];
+        $counts = [];
+        $threads_count = count($threads);
+
+        for ($i = 0; $i < $threads_count; $i++) {
+            $thread = $threads[$i];
+
+            if ($thread->type != Thread::TYPE_LINEITEM
+                || $thread->action_type != Thread::ACTION_TYPE_MERGED
+                || empty($thread->getMeta(Thread::META_MERGED_WITH_CONV))
+            ) {
+                continue;
+            }
+
+            $merge_count = 1;
+
+            for ($j = $i + 1; $j < $threads_count; $j++) {
+                $next = $threads[$j];
+
+                if ($next->type != Thread::TYPE_LINEITEM
+                    || $next->action_type != Thread::ACTION_TYPE_MERGED
+                    || empty($next->getMeta(Thread::META_MERGED_WITH_CONV))
+                ) {
+                    break;
+                }
+
+                $merge_count++;
+                $collapsed_ids[$next->id] = true;
+            }
+
+            if ($merge_count > 1) {
+                $counts[$thread->id] = $merge_count;
+                $i = $j - 1;
+            }
+        }
+
+        return [$collapsed_ids, $counts];
     }
 
     /**
@@ -2628,7 +2681,48 @@ class ConversationsController extends Controller
      */
     public function ajaxHtmlMergeConv()
     {
+        if ((bool) Input::get('bulk')) {
+            return $this->ajaxHtmlMergeConvBulk();
+        }
+        return $this->ajaxHtmlMergeConvSingle();
+    }
+
+    private function ajaxHtmlMergeConvBulk()
+    {
+        $user = auth()->user();
+        $selected_conversation_ids = array_values(array_unique(array_filter(array_map('intval', (array) Input::get('selected_conversation_id', [])))));
+
+        if (count($selected_conversation_ids) < 2) {
+            abort(404);
+        }
+
+        $conversations_by_id = Conversation::findMany($selected_conversation_ids)->keyBy('id');
+        $selected_conversations = collect([]);
+
+        foreach ($selected_conversation_ids as $id) {
+            if (!$conversations_by_id->has($id)) {
+                abort(404);
+            }
+            $conv = $conversations_by_id->get($id);
+            if (!$user->can('view', $conv)) {
+                \Helper::denyAccess();
+            }
+            $selected_conversations->push($conv);
+        }
+
+        return view('conversations/ajax_html/merge_conv', [
+            'conversation'          => $selected_conversations->first(),
+            'prev_conversations'    => [],
+            'selected_conversations' => $selected_conversations,
+            'is_bulk'               => true,
+        ]);
+    }
+
+    private function ajaxHtmlMergeConvSingle()
+    {
+        $user = auth()->user();
         $conversation_id = Input::get('conversation_id');
+
         if (!$conversation_id) {
             abort(404);
         }
@@ -2637,8 +2731,6 @@ class ConversationsController extends Controller
         if (!$conversation) {
             abort(404);
         }
-
-        $user = auth()->user();
 
         if (!$user->can('view', $conversation)) {
             \Helper::denyAccess();
@@ -2657,9 +2749,10 @@ class ConversationsController extends Controller
         }
 
         return view('conversations/ajax_html/merge_conv', [
-            'conversation' => $conversation,
-            'prev_conversations' => $prev_conversations,
-
+            'conversation'          => $conversation,
+            'prev_conversations'    => $prev_conversations,
+            'selected_conversations' => collect([]),
+            'is_bulk'               => false,
         ]);
     }
 

@@ -33,6 +33,9 @@
             </ul>
         </div>
         @action('bulk_actions.before_delete', $mailbox ?? null)
+        <button type="button" class="btn btn-default conv-merge" title="{{ __("Merge") }}" data-merge-url="{{ route('conversations.ajax_html', ['action' => 'merge_conv']) }}" data-modal-title="{{ __("Merge Conversations") }}" data-min-selected-message="{{ __("Select at least two conversations to merge") }}">
+            <span class="glyphicon glyphicon-indent-left"></span>
+        </button>
         @if (Auth::user()->can('delete', new App\Conversation()))
             <button type="button" class="btn btn-default conv-delete" title="{{ __("Delete") }}">
                 <span class="glyphicon glyphicon-trash"></span>

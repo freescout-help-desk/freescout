@@ -867,6 +867,24 @@ class Conversation extends Model
         return \App\Misc\Helper::jsonToArray($this->cc, $exclude_array);
     }
 
+    public static function getCcFromMergedThreads($threads, $exclude_array = [])
+    {
+        $additions = [];
+        foreach ($threads as $thread) {
+            if (empty($thread->getMeta(\App\Thread::META_PREV_CONVERSATION))) {
+                continue;
+            }
+            if ($thread->isCustomerMessage()) {
+                $additions[] = static::sanitizeEmails([$thread->from]);
+                $additions[] = $thread->getCcArray($exclude_array);
+            } elseif ($thread->isUserMessage() && !$thread->isDraft()) {
+                $additions[] = $thread->getToArray($exclude_array);
+                $additions[] = $thread->getCcArray($exclude_array);
+            }
+        }
+        return $additions ? array_merge(...$additions) : [];
+    }
+
     /**
      * Get BCC recipients.
      *

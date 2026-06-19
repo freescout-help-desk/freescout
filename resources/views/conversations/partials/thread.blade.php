@@ -3,7 +3,11 @@
         <div class="thread-message">
             <div class="thread-header">
                 <div class="thread-title">
-                    {!! safe_raw_html($thread->getActionText('', true, false, null, view('conversations/thread_by', ['thread' => $thread])->render())) !!}
+                    @if (!empty($thread_merge_count) && $thread_merge_count > 1)
+                        {!! safe_raw_html(__(':person merged :count conversations', ['person' => view('conversations/thread_by', ['thread' => $thread])->render(), 'count' => $thread_merge_count])) !!}
+                    @else
+                        {!! safe_raw_html($thread->getActionText('', true, false, null, view('conversations/thread_by', ['thread' => $thread])->render())) !!}
+                    @endif
                 </div>
                 <div class="thread-info">
                     <a href="#thread-{{ $thread->id }}" class="thread-date" data-toggle="tooltip" title='{{ App\User::dateFormat($thread->created_at) }}'>{{ App\User::dateDiffForHumans($thread->created_at) }}</a>

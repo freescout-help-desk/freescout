@@ -1,12 +1,37 @@
 <div class="alert alert-warning margin-bottom">
     <div>
-        {{ __('Selected conversation will be merged into the current conversation behind the popup.') }}
+        @if (!empty($is_bulk))
+            {{ __('Selected conversations will be merged into the target conversation.') }}
+        @else
+            {{ __('Selected conversation will be merged into the current conversation behind the popup.') }}
+        @endif
     </div>
     <div class="margin-top-10">
         <i class="glyphicon glyphicon-exclamation-sign text-larger"></i> &nbsp; <strong>{{ __("Merged conversations can not be unmerged.") }}</strong>
     </div>
 </div>
 
+@if (!empty($is_bulk) && !empty($selected_conversations) && count($selected_conversations))
+    <div class="conv-merge-bulk margin-bottom">
+        <label>{{ __('Target Conversation') }}</label>
+
+        <table class="table table-striped">
+            @foreach ($selected_conversations as $selected_conversation)
+                <tr>
+                    <td>
+                        <div class="radio">
+                            <label>
+                                <input type="radio" class="conv-merge-target" name="conv_merge_target" value="{{ $selected_conversation->id }}" @if ($loop->first) checked @endif />
+                                <strong>#{{ $selected_conversation->number }}</strong> {{ $selected_conversation->getSubject() }}
+                            </label>
+                        </div>
+                        <input type="hidden" class="conv-merge-bulk-id" value="{{ $selected_conversation->id }}" />
+                    </td>
+                </tr>
+            @endforeach
+        </table>
+    </div>
+@endif
 
 <div class="form-inline">
     <div class="form-group">
@@ -52,5 +77,5 @@
 </div>
 
 <div class="form-group margin-top-10">
-	<button class="btn btn-primary btn-merge-conv" data-loading-text="{{ __('Merge') }}…" type="submit" disabled>{{ __('Merge') }}</button>
+	<button class="btn btn-primary btn-merge-conv" data-loading-text="{{ __('Merge') }}…" data-error-no-selection="{{ __('Please select a conversation to merge.') }}" type="submit" @if (empty($is_bulk)) disabled @endif>{{ __('Merge') }}</button>
 </div>

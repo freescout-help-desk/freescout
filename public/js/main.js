@@ -3068,9 +3068,16 @@ function initMoveConv()
 	});
 }
 
-// Move conversation modal
-function initMergeConv()
+// Merge conversation modal
+function initMergeConv(modal)
 {
+	function getMergeTargetConvId() {
+		if ($('.conv-merge-bulk:visible:first').length) {
+			return parseInt($('.conv-merge-target:visible:checked:first').val());
+		}
+		return parseInt(getGlobalAttr('conversation_id'));
+	}
+
 	$(document).ready(function() {
 		initTooltips();
 
@@ -3081,19 +3088,36 @@ function initMergeConv()
 
 			button.button('loading');
 
-			var conv_ids = [];
+			var target_conv_id = getMergeTargetConvId();
+			var raw_ids = [];
+
+			if ($('.conv-merge-bulk:visible:first').length) {
+				$('.conv-merge-bulk:visible:first .conv-merge-bulk-id').each(function() {
+					raw_ids.push(parseInt($(this).val()));
+				});
+			}
+
 			$('.conv-merge-selected:visible:first .conv-merge-id:checked').each(function() {
-				conv_ids.push($(this).val());
+				raw_ids.push(parseInt($(this).val()));
 			});
 
-			if (!conv_ids.length) {
+			var seen = {};
+			var conv_ids = raw_ids.filter(function(id) {
+				if (isNaN(id) || id === target_conv_id || seen[id]) { return false; }
+				seen[id] = true;
+				return true;
+			});
+
+			if (!target_conv_id || !conv_ids.length) {
+				showFloatingAlert('error', button.data('error-no-selection'));
+				button.button('reset');
 				return;
 			}
 
 			fsAjax({
 					action: 'conversation_merge',
 					merge_conversation_id: conv_ids,
-					conversation_id: getGlobalAttr('conversation_id')
+					conversation_id: target_conv_id
 				},
 				laroute.route('conversations.ajax'),
 				function(response) {
@@ -3116,7 +3140,7 @@ function initMergeConv()
 			fsAjax({
 					action: 'merge_search',
 					number: $('.merge-conv-number:visible:first').val(),
-					cur_conv_id: getGlobalAttr('conversation_id')
+					cur_conv_id: getMergeTargetConvId()
 				},
 				laroute.route('conversations.ajax'),
 				function(response) {
@@ -3168,7 +3192,7 @@ function initConvAssigneeFilter()
 
 function initMergeConvSelect()
 {
-	$('.conv-merge-id').click(function() {
+	$('.conv-merge-id').off('click.merge-conv').on('click.merge-conv', function() {
 		$('.btn-merge-conv:visible:first').removeAttr('disabled');
 
 		var checkbox_container = $(this).parent();
@@ -4932,6 +4956,32 @@ function converstationBulkActionsInit()
 						});
 					}
 				});
+				e.preventDefault();
+			});
+
+			// Merge conversations
+			$(".conv-merge", bulk_buttons).click(function(e) {
+				var button = $(this);
+				var conv_ids = getSelectedConversations();
+
+				if (conv_ids.length < 2) {
+					showFloatingAlert('error', button.data('min-selected-message'));
+					e.preventDefault();
+					return;
+				}
+
+				var remote = addQueryParam('bulk', '1', button.data('merge-url'));
+				for (var i in conv_ids) {
+					remote = addQueryParam('selected_conversation_id[]', conv_ids[i], remote);
+				}
+
+				triggerModal(null, {
+					remote: remote,
+					title: button.data('modal-title'),
+					no_footer: 'true',
+					on_show: initMergeConv
+				});
+
 				e.preventDefault();
 			});
 
