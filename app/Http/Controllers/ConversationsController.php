@@ -2313,7 +2313,7 @@ class ConversationsController extends Controller
                     $response['msg'] = __('Not enough permissions');
                 }
 
-                if (!empty($request->merge_conversation_id) && is_array($request->merge_conversation_id)) {
+                if (!$response['msg'] && !empty($request->merge_conversation_id) && is_array($request->merge_conversation_id)) {
                     
                     $sigle_conv = count($request->merge_conversation_id) == 1;
 
@@ -2470,6 +2470,11 @@ class ConversationsController extends Controller
                 $customer = Customer::getByEmail($request->customer_email);
 
                 if ($customer) {
+
+                    if (!$user->can('view', $customer)) {
+                        $response['msg'] = __('Not enough permissions');
+                        break;
+                    }
 
                     $mailbox = Mailbox::find($request->mailbox_id);
 
@@ -3149,6 +3154,12 @@ class ConversationsController extends Controller
                 case 'before':
                     if ($value) {
                         $filters[$filter] = date('Y-m-d', strtotime($value));
+                    }
+                    break;
+                case 'status':
+                case 'state':
+                    if (!is_array($value)) {
+                        unset($filters[$filter]);
                     }
                     break;
             }

@@ -18,7 +18,7 @@ return [
     | or any other location as required by the application or its packages.
     */
 
-    'version' => '1.8.226',
+    'version' => '1.8.232',
 
     /*
     |--------------------------------------------------------------------------
@@ -280,6 +280,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | File extensions that support agents are allowed to upload.
+    | Files with other extensions will be rejected.
+    | Must be in sync with corresponding parameter in .env.example.
+    |
+    | Should contain comma separated list: jpg,jpeg,png,gif...
+    |-------------------------------------------------------------------------
+    */
+    'allowed_extensions'    => env('APP_ALLOWED_EXTENSIONS') 
+                                ? explode(',', env('APP_ALLOWED_EXTENSIONS'))
+                                : ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'mp3', 'wav', 'ogg', 'wma', 'pdf', 'txt', 'csv', 'doc', 'docx', 'xls', 'xlsx'],
+
+    /*
+    |--------------------------------------------------------------------------
     | Allowed extensions and mime types for files uploaded by customers.
     | Files with other extensions and mime types will be renamed.
     |
@@ -417,8 +430,12 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | When proxy is specified, all requests to external resources are made vie this proxy.
+    |
     | Enter your proxy address in .env file if freescout.net is not available from your server
-    | (access to freescout.net is required to obtain official modules)
+    | (access to freescout.net is required to obtain official modules).
+    |
+    | Example: https://123.45.67.89:4321
     |--------------------------------------------------------------------------
     */
     'proxy' => env('APP_PROXY', ''),
@@ -511,8 +528,8 @@ return [
     |--------------------------------------------------------------------------
     | When this option is enabled you may see an extra text below customer's replies, for example:
     |     On Thu, Jan 4, 2024 at 8:41 AM John Doe | Demo <test@example.org> wrote:
-    |
-    | But overall reply separation in this case is more reliable.
+    | No other reply separators are used in this case.
+    | When this option is enabled the overall reply separation is more reliable.
     |-------------------------------------------------------------------------
     */
     'alternative_reply_separation'    => env('APP_ALTERNATIVE_REPLY_SEPARATION', false),

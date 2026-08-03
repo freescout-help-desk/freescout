@@ -406,6 +406,7 @@ class FetchEmails extends Command
             }*/
 
             if ($from) {
+                // Also sanitizes email address.
                 $from = $this->formatEmailList($from);
             }
 
@@ -603,6 +604,14 @@ class FetchEmails extends Command
                 }
             }
 
+            // Webklex/php-imap returns object instead of a string.
+            $subject = $message->getSubject()."";
+
+            // Convert subject encoding
+            if (preg_match('/=\?[a-z\d-]+\?[BQ]\?.*\?=/i', $subject)) {
+                $subject = \Helper::iconvMimeDecode($subject);
+            }
+
             // Add to prev messaged IDs auto-generated Message-IDs.
             foreach ($prev_message_ids as $prev_message_id) {
                 $new_prev_message_id = \MailHelper::generateMessageId($prev_message_id, $mailbox->id.$prev_message_id);
@@ -730,10 +739,12 @@ class FetchEmails extends Command
                 if (!empty($prev_thread)) {
                     $is_reply = true;
 
+                    // Reply from customer.
+                    //
                     // Make sure that prev_thread belongs to the current mailbox.
                     // Problems may arise when forwarding conversation for example.
                     //
-                    // For replies to email notifications it's allowed to have prev_thread in
+                    // For user replies to email notifications it's allowed to have prev_thread in
                     // another mailbox as conversation can be moved.
                     // https://github.com/freescout-helpdesk/freescout/issues/3455
                     if ($prev_thread && $message_from_customer) {
@@ -793,6 +804,26 @@ class FetchEmails extends Command
                         }
                     }
 
+                    // Agent's reply to the email notification.
+                    // If agent forwards email notification to another mailbox, create
+                    // a new conversation instead of adding agent's reply to the existing conversation.
+                    // https://github.com/freescout-help-desk/freescout/pull/5517
+                    // https://github.com/freescout-help-desk/freescout/issues/4515
+                    if ($prev_thread && !$message_from_customer) {
+                        if (// Subject looks like FWD:
+                            preg_match("/^[[:alpha:]]{1,3}\s*:(.*)/i", trim($subject ?? ''))
+                            // And reply sent to another mailbox.
+                            && $prev_thread->conversation->mailbox_id != $mailbox->id
+                        ) {
+                            $prev_thread = null;
+                            $is_reply = false;
+                            $message_from_customer = true;
+
+                            $this->line('['.date('Y-m-d H:i:s').'] Forwarded email notification detected. Creating a new conversation.');
+                            break;
+                        }
+                    }
+
                     if (!$prev_thread && $i < (count($prev_message_ids)-1)) {
                         // Try another prev_message_id.
                         continue;
@@ -825,14 +856,6 @@ class FetchEmails extends Command
             //     $this->setSeen($message, $mailbox);
             //     continue;
             // }
-
-            // Webklex/php-imap returns object instead of a string.
-            $subject = $message->getSubject()."";
-
-            // Convert subject encoding
-            if (preg_match('/=\?[a-z\d-]+\?[BQ]\?.*\?=/i', $subject)) {
-                $subject = \Helper::iconvMimeDecode($subject);
-            }
 
             $to = $this->formatEmailList($message->getTo());
 
@@ -993,7 +1016,7 @@ class FetchEmails extends Command
                     return;
                 }
 
-                // Save user thread only if there prev_thread is set.
+                // Save user thread only if there is prev_thread set.
                 // https://github.com/freescout-helpdesk/freescout/issues/3455
                 if (!$prev_thread) {
                     $this->logError("Support agent's reply to the email notification could not be processed as previous thread could not be determined.");
@@ -1150,7 +1173,7 @@ class FetchEmails extends Command
             $now = date('Y-m-d H:i:s');
         }
         $conv_cc = $cc;
-        $prev_conv_cc = $conv_cc;
+        //$prev_conv_cc = $conv_cc;
 
         // Customers are created before with email and name
         $customer = Customer::create($from);
@@ -1210,13 +1233,17 @@ class FetchEmails extends Command
         if ($conversation->status != Conversation::STATUS_ACTIVE && $conversation->status != Conversation::STATUS_SPAM) {
             $conversation->status = \Eventy::filter('conversation.status_changing', Conversation::STATUS_ACTIVE, $conversation);
         }
+        // This broke conversations order.
+        // https://github.com/freescout-help-desk/freescout/issues/5501#issuecomment-5084418616
+        //
         // Only update last_reply_at if the customer was not already the last to reply.
         // This preserves the original "waiting since" time when consecutive customer
         // messages arrive without a staff reply in between.
         // https://github.com/freescout-help-desk/freescout/issues/5225
-        if ($conversation->last_reply_from != Conversation::PERSON_CUSTOMER) {
+        /*if ($conversation->last_reply_from != Conversation::PERSON_CUSTOMER) {
             $conversation->last_reply_at = $now;
-        }
+        }*/
+        $conversation->last_reply_at = $now;
         $conversation->last_reply_from = Conversation::PERSON_CUSTOMER;
         // Reply from customer to deleted conversation should undelete it.
         if ($conversation->state == Conversation::STATE_DELETED) {
@@ -1307,17 +1334,20 @@ class FetchEmails extends Command
         }
 
         // Conversation customer changed
-        // if ($prev_customer_id) {
-        //     event(new ConversationCustomerChanged($conversation, $prev_customer_id, $prev_customer_email, null, $customer));
-        // }
-
-        // Return original customer back.
         if ($prev_customer_id) {
+            event(new ConversationCustomerChanged($conversation, $prev_customer_id, $prev_customer_email, null, $customer));
+        }
+
+        // Returning original customer is disabled for better security:
+        // https://github.com/freescout-help-desk/freescout/security/advisories/GHSA-j49f-9g94-3wh4
+        // 
+        // Return original customer back.
+        /*if ($prev_customer_id) {
             $conversation->customer_id = $prev_customer_id;
             $conversation->customer_email = $prev_customer_email;
             $conversation->setCc(array_merge($prev_conv_cc, array_diff($to, $mailbox->getEmails())));
             $conversation->save();
-        }
+        }*/
 
         return $thread;
     }
@@ -1592,6 +1622,7 @@ class FetchEmails extends Command
             }
 
             // Try to separate customer reply using hashed reply separator.
+            // No other reply separators are used in this case.
             // In this case some extra text may appear below customer's reply:
             //     On Thu, Jan 4, 2024 at 8:41 AM John Doe | Demo <test@example.org> wrote:
             if (config('app.alternative_reply_separation')) {
@@ -1760,12 +1791,12 @@ class FetchEmails extends Command
     public function sortMessage($messages)
     {
         $messages = $messages->sortBy(function ($message, $key) {
-            $date = $message->getDate();
+            $date = $this->attrToDate($message->getDate());
             if ($date) {
-                if (isset($message->getDate()->timestamp)) {
-                    return $message->getDate()->timestamp;
+                if (isset($date->timestamp)) {
+                    return $date->timestamp;
                 } else {
-                    return (string)$message->getDate();
+                    return (string)$date;
                 }
             } else {
                 return 0;

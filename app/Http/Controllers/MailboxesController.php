@@ -266,7 +266,9 @@ class MailboxesController extends Controller
             }
         }
 
-        $mailbox->signature = \Helper::stripDangerousTags($mailbox->signature);
+        // Purify signature HTML to avoid sending unsafe HTML to customers by email.
+        //$mailbox->signature = \Helper::stripDangerousTags($mailbox->signature);
+        $mailbox->signature = \Helper::purifyHtml($mailbox->signature);
 
         $mailbox->save();
 
@@ -730,8 +732,16 @@ class MailboxesController extends Controller
 
                 // Check if outgoing port is open.
                 if (!$response['msg'] && $mailbox->out_method == Mailbox::OUT_METHOD_SMTP) {
-                    $test_result = \Helper::checkPort($mailbox->out_server, $mailbox->out_port);
-                    if (!$test_result) {
+                    $test_result = false;
+                    try {
+                        $test_result = \Helper::checkPort($mailbox->out_server, $mailbox->out_port);
+                    } catch (\Exception $e) {
+                        if ($e->getCode() == \Helper::EXCEPTION_UNSAFE_URL) {
+                            $response['msg'] = $e->getMessage();
+                        }
+                    }
+
+                    if (empty($response['msg']) && !$test_result) {
                         $response['msg'] = __(':host is not available on :port port. Make sure that :host address is correct and that outgoing port :port on YOUR server is open.', ['host' => '<strong>'.$mailbox->out_server.'</strong>', 'port' => '<strong>'.$mailbox->out_port.'</strong>']);
                     }
                 }
@@ -781,8 +791,15 @@ class MailboxesController extends Controller
 
                 // Check if outgoing port is open.
                 if (!$response['msg'] && !$tested) {
-                    $test_result = \Helper::checkPort($mailbox->in_server, $mailbox->in_port);
-                    if (!$test_result) {
+                    $test_result = false;
+                    try {
+                        $test_result = \Helper::checkPort($mailbox->in_server, $mailbox->in_port);
+                    } catch (\Exception $e) {
+                        if ($e->getCode() == \Helper::EXCEPTION_UNSAFE_URL) {
+                            $response['msg'] = $e->getMessage();
+                        }
+                    }
+                    if (empty($response['msg']) && !$test_result) {
                         $response['msg'] = __(':host is not available on :port port. Make sure that :host address is correct and that outgoing port :port on YOUR server is open.', ['host' => '<strong>'.$mailbox->in_server.'</strong>', 'port' => '<strong>'.$mailbox->in_port.'</strong>']);
                     }
                 }
@@ -1088,7 +1105,7 @@ class MailboxesController extends Controller
         $mailbox = Mailbox::findOrFail($mailbox_id);
         $this->authorize('admin', $mailbox);
         
-        if (csrf_token() != $request->token) {
+        if (!hash_equals(csrf_token(), $request->token)) {
             throw new \Illuminate\Session\TokenMismatchException;
         }
 
