@@ -1571,20 +1571,54 @@ class Mail
         return $status_message;
     }
 
-    public static function parseEml($content, $mailbox)
+    /**
+     * Parse EML file contents into a Message object.
+     * The message is already in the memory, so IMAP server is not connected to.
+     * $mailbox is not used and kept for backward compatibility.
+     */
+    public static function parseEml($content, $mailbox = null)
     {
         if (!str_contains($content, "\r\n")){
             $content = str_replace("\n", "\r\n", $content);
         }
 
-        $raw_header = substr($content, 0, strpos($content, "\r\n\r\n"));
+        $header_end = strpos($content, "\r\n\r\n");
+        if ($header_end === false) {
+            throw new \Exception('Invalid EML file: headers are not separated from the body');
+        }
+
+        $raw_header = substr($content, 0, $header_end);
         $raw_body = substr($content, strlen($raw_header)+8);
 
         //\Config::set('app.new_fetching_library', 'true');
 
-        $client = \MailHelper::getMailboxClient($mailbox);
-        $client->openFolder("INBOX");
-        
+        // ClientManager loads the library config into its static storage,
+        // which Client reads in its constructor. Without it the Client can not be created.
+        new \Webklex\PHPIMAP\ClientManager(config('imap'));
+
+        // The parser calls openFolder() and expects the folder path from the client.
+        // This client never connects, so no IMAP account is accessed.
+        $client = new class extends \Webklex\PHPIMAP\Client {
+            public function openFolder(string $folder_path, bool $force_select = false)
+            {
+                return true;
+            }
+
+            public function getFolderPath()
+            {
+                return 'INBOX';
+            }
+
+            public function checkConnection()
+            {
+            }
+
+            public function disconnect(): \Webklex\PHPIMAP\Client
+            {
+                return $this;
+            }
+        };
+
         return \Webklex\PHPIMAP\Message::make(null, null, $client, $raw_header, $raw_body, [], \Webklex\PHPIMAP\IMAP::ST_UID);
     }
 
