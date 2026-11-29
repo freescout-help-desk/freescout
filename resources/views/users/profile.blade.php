@@ -272,6 +272,12 @@
                     </div>
                 @endforeach
             </form>
+            @if (!Auth::user()->isDummyPassword())
+                <div class="col-sm-12 text-large margin-top">{{ __('Please confirm your password:') }}</div>
+                <div class="col-sm-6 col-sm-offset-3 margin-top-10">
+                    <input type="password" class="form-control delete-user-pass" autocomplete="current-password" />
+                </div>
+            @endif
             <div class="col-sm-12 text-large margin-top">{!! __h("If you are sure, type :delete and click the red button.", ['delete' => '<span class="text-danger">DELETE</span>']) !!}</div>
             <div class="col-sm-6 col-sm-offset-3 margin-top-10 margin-bottom">
                 <div class="input-group">

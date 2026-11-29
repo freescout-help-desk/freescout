@@ -3998,6 +3998,7 @@ function userProfileInit()
 					}
 					data += 'action=delete_user';
 					data += '&user_id='+getGlobalAttr('user_id');
+					data += '&password='+encodeURIComponent($('.delete-user-pass:visible:first').val() || '');
 
 					modal.modal('hide');
 

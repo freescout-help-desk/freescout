@@ -561,6 +561,9 @@ class UsersController extends Controller
                 } elseif ($auth_user->id == $user->id) {
                     // Do not allow admin delete himself.
                     $response['msg'] = __('Not enough permissions');
+                } elseif (!$auth_user->isDummyPassword() && !Hash::check($request->password ?? '', $auth_user->password)) {
+                    // Deleting a user is a destructive action: confirm the password of the admin.
+                    $response['msg'] = __('Please double check your password, and try again');
                 }
 
                 // Check if the user is the only one admin
