@@ -992,7 +992,18 @@ class Helper
         if (!$source || !$file_name) {
             return false;
         }
-        $files = glob($source);
+        $files = glob($source) ?: [];
+
+        // glob('dir/*') skips files and folders which names start with a dot,
+        // so they are added separately (excluding "." and "..").
+        if (basename($source) === '*') {
+            $dir = dirname($source).DIRECTORY_SEPARATOR;
+            $files = array_merge(
+                $files,
+                glob($dir.'.[!.]*') ?: [],
+                glob($dir.'..?*') ?: []
+            );
+        }
 
         if (!$storage_file_path) {
             $storage_file_path = 'zipper'.DIRECTORY_SEPARATOR.$file_name;
