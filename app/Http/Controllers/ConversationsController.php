@@ -407,6 +407,7 @@ class ConversationsController extends Controller
         $conversation = new Conversation();
         $conversation->body = '';
         $conversation->mailbox = $mailbox;
+        $conversation->priority = Conversation::resolvePriority($request->query('priority'));
 
         $folder = $mailbox->folders()->where('type', Folder::TYPE_DRAFTS)->first();
 
@@ -1031,6 +1032,10 @@ class ConversationsController extends Controller
                         $conversation->closed_at = date('Y-m-d H:i:s');
                     }
 
+                    if ($new || ($is_create && $conversation->isDraft())) {
+                        $conversation->priority = Conversation::resolvePriority($request->priority) ?? $conversation->priority;
+                    }
+
                     // We need to set state, as it may have been a draft.
                     $prev_state = $conversation->state;
                     $conversation->state = Conversation::STATE_PUBLISHED;
@@ -1633,6 +1638,7 @@ class ConversationsController extends Controller
                         $conversation->state = Conversation::STATE_DRAFT;
                         $conversation->status = $request->status;
                         $conversation->subject = $request->subject;
+                        $conversation->priority = Conversation::resolvePriority($request->priority) ?? $conversation->priority;
                         $conversation->setPreview($request->body);
                         if ($attachments_info['has_attachments']) {
                             $conversation->has_attachments = true;
