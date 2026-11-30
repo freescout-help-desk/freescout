@@ -97,6 +97,18 @@ class CustomersController extends Controller
                         ->withInput();
         }
 
+        // Sanitize emails the same way they are stored (Email::sanitizeEmail()),
+        // otherwise raw values (for example, "victim"@example.com) do not match
+        // the stored emails in the checks below and the visibility check is bypassed.
+        $sanitized_emails = [];
+        foreach ((array)$request->emails as $email) {
+            $email = Email::sanitizeEmail($email);
+            if ($email) {
+                $sanitized_emails[] = $email;
+            }
+        }
+        $request->merge(['emails' => array_values(array_unique($sanitized_emails))]);
+
         $new_emails = [];
         $new_emails_change_customer = [];
         $removed_emails = [];
@@ -459,6 +471,13 @@ class CustomersController extends Controller
 
             // Change conversation customer.
             case 'create':
+                // Sanitize email the same way it is stored, otherwise the checks below
+                // work with a value which differs from the stored one.
+                $sanitized_email = Email::sanitizeEmail($request->email);
+                if ($sanitized_email) {
+                    $request->merge(['email' => $sanitized_email]);
+                }
+
                 $validator_config = [
                     'first_name' => 'required|string|max:255',
                     'last_name'  => 'nullable|string|max:255',
