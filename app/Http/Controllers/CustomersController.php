@@ -176,7 +176,6 @@ class CustomersController extends Controller
         }
         $nonfillable_fields = [
             'channel',
-            'channel_id',
         ];
         foreach ($nonfillable_fields as $field) {
             if (isset($request_data[$field])) {

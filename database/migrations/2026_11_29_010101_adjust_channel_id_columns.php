@@ -4,7 +4,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Database\Migrations\Migration;
 
-class ChangeChannelIdFieldLength extends Migration
+class AdjustChannelIdColumns extends Migration
 {
     /**
      * Run the migrations.
@@ -20,6 +20,9 @@ class ChangeChannelIdFieldLength extends Migration
         Schema::table('conversations', function (Blueprint $table) {
             $table->text('channel_id')->nullable()->change();
         });
+        Schema::table('customers', function (Blueprint $table) {
+            $table->dropColumn('channel_id');
+        });
     }
 
     /**
@@ -30,5 +33,9 @@ class ChangeChannelIdFieldLength extends Migration
     public function down()
     {
         // Not reverted: channel IDs longer than 64 characters can not be stored in VARCHAR(64).
+        
+        Schema::table('customers', function (Blueprint $table) {
+            $table->text('channel_id')->nullable();
+        });
     }
 }

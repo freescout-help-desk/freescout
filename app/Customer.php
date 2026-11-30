@@ -464,7 +464,7 @@ class Customer extends Model
      */
     protected $channel_id_cache = [];
 
-    protected $fillable = ['first_name', 'last_name', 'company', 'job_title', 'address', 'city', 'state', 'zip', 'country', 'photo_url', 'notes', 'channel', 'channel_id', 'social_profiles'];
+    protected $fillable = ['first_name', 'last_name', 'company', 'job_title', 'address', 'city', 'state', 'zip', 'country', 'photo_url', 'notes', 'channel', 'social_profiles'];
 
     /**
      * Fields stored as JSON.
@@ -1345,7 +1345,7 @@ class Customer extends Model
         // }
         foreach ($this->fillable as $attr_name) {
             // Skip some attribues.
-            if (in_array($attr_name, ['channel', 'channel_id'])) {
+            if ($attr_name == 'channel') {
                 continue;
             }
             if (!$this->$attr_name) {
@@ -1631,7 +1631,7 @@ class Customer extends Model
 
     public function getChannels()
     {
-        if (!$this->channel || !$this->channel_id) {
+        if (!$this->channel) {
             return collect([]);
         }
         return CustomerChannel::where('customer_id', $this->id)->get();
@@ -1647,10 +1647,9 @@ class Customer extends Model
     public function addChannel($channel, $channel_id)
     {
         // We are doing this to let existing modules not to throw error
-        // and as a flag that this customer has record(s) in cucstomer_channel table.
-        if (!$this->channel || !$this->channel_id) {
+        // and as a flag that this customer has record(s) in customer_channel table.
+        if (!$this->channel) {
             $this->channel = $channel;
-            $this->channel_id = $channel_id;
             $this->save();
         }
 
