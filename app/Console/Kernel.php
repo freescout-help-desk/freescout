@@ -213,6 +213,14 @@ class Kernel extends ConsoleKernel
         if (function_exists('shell_exec')) {
             $running_commands = \Helper::getRunningProcesses();
 
+            // Let System page show queue:work status when the web server can't run `ps`.
+            // https://github.com/freescout-help-desk/freescout/issues/5869
+            $now = time();
+            Option::set('queue_work_last_run', $now);
+            if (count($running_commands) == 1) {
+                Option::set('queue_work_last_successful_run', $now);
+            }
+
             if (count($running_commands) > 1) {
                 // Stop all queue:work processes.
                 // queue:work command is stopped by settings a cache key
