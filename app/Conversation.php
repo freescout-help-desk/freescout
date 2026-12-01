@@ -877,6 +877,31 @@ class Conversation extends Model
     }
 
     /**
+     * Resolve a configured priority key or name.
+     */
+    public static function resolvePriority($value)
+    {
+        if (!is_string($value) && !is_int($value)) {
+            return null;
+        }
+
+        $value = trim((string)$value);
+        $levels = self::getPriorityLevels();
+        if (isset($levels[$value])) {
+            return (int)$value;
+        }
+
+        $name = mb_strtolower($value);
+        foreach ($levels as $key => $level) {
+            if (mb_strtolower($level['name']) === $name) {
+                return $key;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Get key of the conversation priority level.
      * Conversations without priority (or with a level which does not exist anymore)
      * have the default level.
