@@ -215,10 +215,12 @@ class Kernel extends ConsoleKernel
 
             // Let System page show queue:work status when the web server can't run `ps`.
             // https://github.com/freescout-help-desk/freescout/issues/5869
-            $now = time();
-            Option::set('queue_work_last_run', $now);
-            if (count($running_commands) == 1) {
-                Option::set('queue_work_last_successful_run', $now);
+            if (in_array('schedule:run', $_SERVER['argv'] ?? []) || \Helper::isRoute('system.cron')) {
+                $now = time();
+                Option::set('queue_work_last_run', $now);
+                if (count($running_commands) == 1) {
+                    Option::set('queue_work_last_successful_run', $now);
+                }
             }
 
             if (count($running_commands) > 1) {
