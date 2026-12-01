@@ -28,6 +28,14 @@ if (! function_exists('__j')) {
     }
 
     /**
+     * Synonym in addition to e().
+     */
+    function __e($key, $replace = [], $locale = null, $escape_replacements = false)
+    {
+        return __h($key, $replace, $locale, $escape_replacements);
+    }
+
+    /**
      * Strips unsafe tags.
      */
     function safe_raw_html($text, $allowed_tags = [])
