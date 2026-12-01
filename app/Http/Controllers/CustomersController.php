@@ -313,6 +313,7 @@ class CustomersController extends Controller
         $customers_query = Customer::select($select_list);
 
         if ($join_emails) {
+            // Allow to search customers without emails.
             if ($request->allow_non_emails) {
                 $customers_query->leftJoin('emails', 'customers.id', '=', 'emails.customer_id');
             } else {

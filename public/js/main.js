@@ -6764,6 +6764,7 @@ function initMergeCustomers()
 						exclude_id: getGlobalAttr('customer_id'),
 						search_by: 'all',
 						use_id: true,
+						allow_non_emails: true,
 						page: params.page
 					};
 				}
