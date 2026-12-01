@@ -1369,6 +1369,17 @@ class Customer extends Model
             $this->setSocialProfiles($social);
         }
 
+        // Move channel IDs before $customer2 is deleted, or CustomerObserver::deleted()
+        // removes them. A customer may hold several IDs per channel.
+        $moved = CustomerChannel::where('customer_id', $customer2->id)
+            ->update(['customer_id' => $this->id]);
+
+        // getChannels() returns nothing while `channel` is empty.
+        if ($moved && !$this->channel) {
+            $this->channel = $customer2->channel
+                ?: CustomerChannel::where('customer_id', $this->id)->orderBy('id')->value('channel');
+        }
+
         $this->save();
 
         \Eventy::action('customer.merged', $this, $customer2, $user);
