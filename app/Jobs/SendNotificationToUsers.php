@@ -52,6 +52,25 @@ class SendNotificationToUsers implements ShouldQueue
      */
     public function handle()
     {
+        // Notifications are sent in the language of each user.
+        // queue:work keeps running after this job, so the language has to be restored,
+        // otherwise next jobs use the language of the last notified user.
+        $locale = app()->getLocale();
+
+        try {
+            $this->sendNotifications();
+        } finally {
+            app()->setLocale($locale);
+        }
+    }
+
+    /**
+     * Send notification emails to users.
+     *
+     * @return void
+     */
+    protected function sendNotifications()
+    {
         $mailbox = $this->conversation->mailbox;
 
         // Configure mail driver according to Mailbox settings
