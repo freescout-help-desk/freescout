@@ -94,6 +94,7 @@ There are no minimum system requirements (CPU / RAM) – FreeScout will run on a
 * [Softaculous](http://www.softaculous.com/apps/customersupport/FreeScout) — cPanel, Plesk, ISPmanager, H-Sphere, DirectAdmin, InterWorx
 * [Fantastico](http://ff3.netenberg.com/visitors/scripts/freescout/view) — cPanel, DirectAdmin, ISP Manager, ISP Config
 * [Cloudron](https://cloudron.io/store/net.freescout.cloudronapp.html)
+* [Appdonia](https://appdonia.com/self-host/freescout) — Deploy on your own server
 * [Microsoft Image](http://freescout.net/microsoft-image/)
 
 [More one-click installs…](https://freescout.net/one-click-installs/)
