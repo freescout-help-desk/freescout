@@ -992,7 +992,18 @@ class Helper
         if (!$source || !$file_name) {
             return false;
         }
-        $files = glob($source);
+        $files = glob($source) ?: [];
+
+        // glob('dir/*') skips files and folders which names start with a dot,
+        // so they are added separately (excluding "." and "..").
+        if (basename($source) === '*') {
+            $dir = dirname($source).DIRECTORY_SEPARATOR;
+            $files = array_merge(
+                $files,
+                glob($dir.'.[!.]*') ?: [],
+                glob($dir.'..?*') ?: []
+            );
+        }
 
         if (!$storage_file_path) {
             $storage_file_path = 'zipper'.DIRECTORY_SEPARATOR.$file_name;
@@ -1937,11 +1948,13 @@ class Helper
     }
 
     /**
-     * Get identifier for queue:work
+     * Get identifier for queue:work and fetch-emails processes.
+     * Installation path is added to the identifier to distinguish processes of different
+     * installations having the same APP_KEY (for example, production and staging on the same server).
      */
     public static function getWorkerIdentifier($salt = '')
     {
-        return md5((config('app.key') ?? '').$salt);
+        return md5((config('app.key') ?? '').base_path().$salt);
     }
 
     /**

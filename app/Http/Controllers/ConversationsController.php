@@ -407,6 +407,7 @@ class ConversationsController extends Controller
         $conversation = new Conversation();
         $conversation->body = '';
         $conversation->mailbox = $mailbox;
+        $conversation->priority = Conversation::resolvePriority($request->query('priority'));
 
         $folder = $mailbox->folders()->where('type', Folder::TYPE_DRAFTS)->first();
 
@@ -1031,6 +1032,10 @@ class ConversationsController extends Controller
                         $conversation->closed_at = date('Y-m-d H:i:s');
                     }
 
+                    if ($new || ($is_create && $conversation->isDraft())) {
+                        $conversation->priority = Conversation::resolvePriority($request->priority) ?? $conversation->priority;
+                    }
+
                     // We need to set state, as it may have been a draft.
                     $prev_state = $conversation->state;
                     $conversation->state = Conversation::STATE_PUBLISHED;
@@ -1633,6 +1638,7 @@ class ConversationsController extends Controller
                         $conversation->state = Conversation::STATE_DRAFT;
                         $conversation->status = $request->status;
                         $conversation->subject = $request->subject;
+                        $conversation->priority = Conversation::resolvePriority($request->priority) ?? $conversation->priority;
                         $conversation->setPreview($request->body);
                         if ($attachments_info['has_attachments']) {
                             $conversation->has_attachments = true;
@@ -3315,7 +3321,6 @@ class ConversationsController extends Controller
                     }
                     break;
                 case 'company':
-                case 'company_exact':
                 case 'country':
                 case 'city':
                     if (!is_string($value)) {
@@ -3395,13 +3400,13 @@ class ConversationsController extends Controller
             $query_customers->whereIn('conversations.mailbox_id', $mailbox_ids);
         }
 
-        if (!empty($filters['company']) && is_string($filters['company'])) {
-            $company_like = '%'.mb_strtolower(trim($filters['company'])).'%';
-            $query_customers->where('customers.company', \Helper::isPgSql() ? 'ilike' : 'like', $company_like);
-        }
+        // if (!empty($filters['company']) && is_string($filters['company'])) {
+        //     $company_like = '%'.mb_strtolower(trim($filters['company'])).'%';
+        //     $query_customers->where('customers.company', \Helper::isPgSql() ? 'ilike' : 'like', $company_like);
+        // }
 
-        if (!empty($filters['company_exact']) && is_string($filters['company_exact'])) {
-            Customer::applyCompanyExactFilter($query_customers, $filters['company_exact']);
+        if (!empty($filters['company']) && is_string($filters['company'])) {
+            Customer::applyCompanyExactFilter($query_customers, $filters['company']);
         }
 
         if (!empty($filters['country']) && is_string($filters['country'])) {

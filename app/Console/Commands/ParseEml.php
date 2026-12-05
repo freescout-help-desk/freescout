@@ -2,11 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Mailbox;
-use Webklex\PHPIMAP\IMAP;
-use Webklex\PHPIMAP\Message;
 use Illuminate\Console\Command;
-
 
 class ParseEml extends Command
 {
@@ -15,7 +11,7 @@ class ParseEml extends Command
      *
      * @var string
      */
-    protected $signature = 'freescout:parse-eml';
+    protected $signature = 'freescout:parse-eml {file? : Path to the EML file (default: storage/logs/email.eml)}';
 
     /**
      * The console command description.
@@ -23,25 +19,6 @@ class ParseEml extends Command
      * @var string
      */
     protected $description = 'Parse EML file';
-
-    /**
-     * Current mailbox.
-     *
-     * Used to process emails sent to multiple mailboxes.
-     */
-    public $mailbox;
-
-    /**
-     * Used to process emails sent to multiple mailboxes.
-     */
-    public $mailboxes;
-
-    public $extra_import = [];
-
-    /**
-     * Page size when requesting emails from mail server.
-     */
-    const PAGE_SIZE = 300;
 
     /**
      * Create a new command instance.
@@ -60,40 +37,22 @@ class ParseEml extends Command
      */
     public function handle()
     {
-        $email = file_get_contents(storage_path('logs/email.eml'));
+        $file = $this->argument('file') ?: storage_path('logs/email.eml');
 
-        if (!str_contains($email, "\r\n")) {
-            $email = str_replace("\n", "\r\n", $email);
+        if (!is_readable($file) || !is_file($file)) {
+            $this->error('File not found or not readable: '.$file);
+            return 1;
         }
 
-        // $raw_header = substr($email, 0, strpos($email, "\r\n\r\n"));
-        // $raw_body = substr($email, strlen($raw_header)+4);
+        $email = file_get_contents($file);
 
-        // $mailbox = Mailbox::find($this->option('mailbox'));
-
-        // //\Config::set('app.new_fetching_library', 'true');
-        // $client = \MailHelper::getMailboxClient($mailbox);
-        // $client->openFolder("INBOX");
-
-        // $message = Message::make(/*$this->option('uid')*/null, null, $client, $raw_header, $raw_body, [/*0 => "\\Seen"*/], IMAP::ST_UID);
-
-        $manager = new \Webklex\PHPIMAP\ClientManager([
-            // 'options' => [
-            //     "debug" => $_ENV["LIVE_MAILBOX_DEBUG"] ?? false,
-            // ],
-            // 'accounts' => [
-            //     'default' => [
-            //         'host'          => getenv("LIVE_MAILBOX_HOST"),
-            //         'port'          => getenv("LIVE_MAILBOX_PORT"),
-            //         'encryption'    => getenv("LIVE_MAILBOX_ENCRYPTION"),
-            //         'validate_cert' => getenv("LIVE_MAILBOX_VALIDATE_CERT"),
-            //         'username'      => getenv("LIVE_MAILBOX_USERNAME"),
-            //         'password'      => getenv("LIVE_MAILBOX_PASSWORD"),
-            //         'protocol'      => 'imap', //might also use imap, [pop3 or nntp (untested)]
-            //     ],
-            // ],
-        ]);
-        $message = \Webklex\PHPIMAP\Message::fromString($email);
+        // No mailbox or IMAP connection is needed to parse an EML file.
+        try {
+            $message = \MailHelper::parseEml($email);
+        } catch (\Exception $e) {
+            $this->error('Could not parse EML file: '.$e->getMessage());
+            return 1;
+        }
 
         $this->line('Headers: ');
         $this->info($message->getHeader()->raw);
@@ -112,7 +71,7 @@ class ParseEml extends Command
         $this->line('Text Body: ');
         $this->info($message->getTextBody());
         $this->line('HTML Body: ');
-        $html_body = $message->getHTMLBody(false) ?? '';
+        $html_body = $message->getHTMLBody() ?? '';
         $this->info($html_body);
 
         $attachments = $message->getAttachments();
@@ -122,5 +81,7 @@ class ParseEml extends Command
                 $this->info('— '.$attachment->getName().(strstr($html_body, 'cid:'.$attachment->id) ? ' (embedded)' : ''));
             }
         }
+
+        return 0;
     }
 }

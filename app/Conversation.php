@@ -189,6 +189,7 @@ class Conversation extends Model
         'id',
         'after',
         'before',
+        'company',
         //'between',
         //'on',
     ];
@@ -873,6 +874,31 @@ class Conversation extends Model
         }
 
         return $result;
+    }
+
+    /**
+     * Resolve a configured priority key or name.
+     */
+    public static function resolvePriority($value)
+    {
+        if (!is_string($value) && !is_int($value)) {
+            return null;
+        }
+
+        $value = trim((string)$value);
+        $levels = self::getPriorityLevels();
+        if (isset($levels[$value])) {
+            return (int)$value;
+        }
+
+        $name = mb_strtolower($value);
+        foreach ($levels as $key => $level) {
+            if (mb_strtolower($level['name']) === $name) {
+                return $key;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -2891,12 +2917,12 @@ class Conversation extends Model
                     ->orWhere('threads.created_by_customer_id', '=', $customer_id);
             });
         }
-        if (!empty($filters['company_exact']) && is_string($filters['company_exact'])) {
+        if (!empty($filters['company']) && is_string($filters['company'])) {
             // Subquery does not depend on the customers table being joined to the query.
-            $company_exact = $filters['company_exact'];
-            $query_conversations->whereIn('conversations.customer_id', function ($query) use ($company_exact) {
+            $company = $filters['company'];
+            $query_conversations->whereIn('conversations.customer_id', function ($query) use ($company) {
                 $query->select('customers.id')->from('customers');
-                Customer::applyCompanyExactFilter($query, $company_exact);
+                Customer::applyCompanyExactFilter($query, $company);
             });
         }
         if (!empty($filters['status']) && is_array($filters['status'])) {

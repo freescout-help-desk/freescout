@@ -54,6 +54,19 @@ class LogoutUsers extends Command
                 }
             }
             $this->line('Deleted sessions: '.$count);
+
+            // Cycle remember tokens to revoke remember-me cookies and
+            // mobile app auth tokens (the token is a part of their key).
+            $cycled = 0;
+            \App\User::chunkById(100, function ($users) use (&$cycled) {
+                foreach ($users as $user) {
+                    \DB::table('users')
+                        ->where('id', $user->id)
+                        ->update(['remember_token' => \Str::random(60)]);
+                    $cycled++;
+                }
+            });
+            $this->line('Revoked remember tokens: '.$cycled);
         } catch (\Exception $e) {
             $this->error($e->getMessage());
         }

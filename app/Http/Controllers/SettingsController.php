@@ -339,7 +339,12 @@ class SettingsController extends Controller
             if (isset($request->settings) && array_key_exists($option_name, $request->settings)) {
                 $option_value = $request->settings[$option_name];
 
-                if (!empty($settings_params[$option_name]['encrypt'])) {
+                // Do not encrypt empty values: ConvertEmptyStringsToNull option in Kernel.php turns
+                // an empty string into null, and encrypted null is decrypted as "N;".
+                if (!empty($settings_params[$option_name]['encrypt'])
+                    && $option_value !== null
+                    && $option_value !== ''
+                ) {
                     $option_value = encrypt($option_value);
                 }
 

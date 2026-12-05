@@ -464,7 +464,7 @@ class Customer extends Model
      */
     protected $channel_id_cache = [];
 
-    protected $fillable = ['first_name', 'last_name', 'company', 'job_title', 'address', 'city', 'state', 'zip', 'country', 'photo_url', 'notes', 'channel', 'channel_id', 'social_profiles'];
+    protected $fillable = ['first_name', 'last_name', 'company', 'job_title', 'address', 'city', 'state', 'zip', 'country', 'photo_url', 'notes', 'channel', 'social_profiles'];
 
     /**
      * Fields stored as JSON.
@@ -1345,7 +1345,7 @@ class Customer extends Model
         // }
         foreach ($this->fillable as $attr_name) {
             // Skip some attribues.
-            if (in_array($attr_name, ['channel', 'channel_id'])) {
+            if ($attr_name == 'channel') {
                 continue;
             }
             if (!$this->$attr_name) {
@@ -1367,6 +1367,17 @@ class Customer extends Model
         $social = self::mergeTypeValueLists($this->getSocialProfiles(), $customer2->getSocialProfiles());
         if (count($social) != count($this->getSocialProfiles())) {
             $this->setSocialProfiles($social);
+        }
+
+        // Move channel IDs before $customer2 is deleted, or CustomerObserver::deleted()
+        // removes them. A customer may hold several IDs per channel.
+        $moved = CustomerChannel::where('customer_id', $customer2->id)
+            ->update(['customer_id' => $this->id]);
+
+        // getChannels() returns nothing while `channel` is empty.
+        if ($moved && !$this->channel) {
+            $this->channel = $customer2->channel
+                ?: CustomerChannel::where('customer_id', $this->id)->orderBy('id')->value('channel');
         }
 
         $this->save();
@@ -1451,7 +1462,11 @@ class Customer extends Model
      */
     public static function applyCompanyExactFilter($query, $company)
     {
-        return $query->whereRaw('LOWER(TRIM('.\DB::getTablePrefix().'customers.company)) = LOWER(TRIM(?))', [$company]);
+        $company = trim($company ?? '');
+        if (!$company) {
+            return $query;
+        }
+        return $query->whereRaw('LOWER(TRIM('.\DB::getTablePrefix().'customers.company)) = LOWER(?)', [$company]);
     }
 
     public function getCountryName()
@@ -1627,7 +1642,7 @@ class Customer extends Model
 
     public function getChannels()
     {
-        if (!$this->channel || !$this->channel_id) {
+        if (!$this->channel) {
             return collect([]);
         }
         return CustomerChannel::where('customer_id', $this->id)->get();
@@ -1643,10 +1658,9 @@ class Customer extends Model
     public function addChannel($channel, $channel_id)
     {
         // We are doing this to let existing modules not to throw error
-        // and as a flag that this customer has record(s) in cucstomer_channel table.
-        if (!$this->channel || !$this->channel_id) {
+        // and as a flag that this customer has record(s) in customer_channel table.
+        if (!$this->channel) {
             $this->channel = $channel;
-            $this->channel_id = $channel_id;
             $this->save();
         }
 
