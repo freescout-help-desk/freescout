@@ -25,7 +25,7 @@
         <div class="sidebar-buttons btn-group btn-group-justified @if ($show_settings_btn) has-settings @endif">
             @if ($show_settings_btn)
                 <div class="btn-group dropdown" data-toggle="tooltip" title="{{ __("Mailbox Settings") }}">
-                    <a class="btn btn-trans dropdown-toggle" data-toggle="dropdown" href="#"><i class="glyphicon glyphicon-cog"></i> <span class="sidebar-btn-label">{{ __("Mailbox Settings") }}</span> <b class="caret"></b></a>
+                    <a class="btn btn-trans dropdown-toggle" data-toggle="dropdown" href="#" aria-label="{{ __("Mailbox Settings") }}"><i class="glyphicon glyphicon-cog"></i> <span class="sidebar-btn-label">{{ __("Mailbox Settings") }}</span> <b class="caret"></b></a>
                     <ul class="dropdown-menu" role="menu">
                         @include("mailboxes/settings_menu", ['is_dropdown' => true])
                     </ul>

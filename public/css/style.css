@@ -552,20 +552,50 @@ body.user-is-guest {
         position: absolute;
         top: 10px;
         right: 11px;
-        width: 50px;
+        width: auto;
         padding: 0;
+        display: flex;
+        align-items: center;
+        gap: 2px;
     }
     .sidebar-buttons.has-settings {
-        width: 100px;
+        width: auto;
     }
     .sidebar-buttons .dropdown-menu {
         right: 0;
     }
-    .sidebar-buttons a.btn {
-        line-height: 28px;
+    /* Compact header: all actions are borderless icon buttons. */
+    .sidebar-buttons .btn,
+    .sidebar-buttons .btn-group,
+    .sidebar-buttons .btn-group > .btn {
+        align-items: center;
+        background: transparent;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+        color: var(--fs-icon);
+        display: flex;
+        height: 30px;
+        justify-content: center;
+        line-height: 1;
+        margin: 0;
+        padding: 0;
+        width: 34px;
     }
-    .sidebar-buttons.has-settings .btn-group:first-child a.btn {
-        padding-left: 9px;
+    .sidebar-buttons .btn .glyphicon {
+        top: 1px;
+        font-size: 18px;
+    }
+    .sidebar-buttons > .btn,
+    .sidebar-buttons .btn-group > .btn,
+    .sidebar-buttons .btn-group:first-child a.btn,
+    .sidebar-buttons .btn-group:last-child a.btn {
+        border: 0;
+        border-radius: 0;
+    }
+    .sidebar-buttons .sidebar-btn-label,
+    .sidebar-buttons .caret {
+        display: none;
     }
 }
 
