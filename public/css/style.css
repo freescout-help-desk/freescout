@@ -5776,6 +5776,10 @@ a.disabled:focus {
     background-color: var(--fs-hover);
 }
 
+.table.table-conversations tbody .conv-row:not(.conv-active):not(.selected):hover {
+    background-color: var(--fs-hover);
+}
+
 .table.table-conversations tbody .conv-active:hover {
     background-color: var(--fs-row-active-hover);
 }
@@ -5961,7 +5965,8 @@ a.disabled:focus {
 
     /* The bar on the left edge of active rows (desktop table only: on phones
        FreeScout stacks the cells, so the tint and text carry it there). */
-    .table-conversations tbody .conv-active > td:first-child {
+    .table-conversations tbody .conv-active > td:first-child,
+    .table-conversations tbody .conv-pending > td:first-child {
         box-shadow: inset 3px 0 0 var(--fs-row-active-bar);
     }
 
