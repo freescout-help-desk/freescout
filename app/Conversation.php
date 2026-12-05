@@ -1965,6 +1965,41 @@ class Conversation extends Model
     }
 
     /**
+     * Get users who deleted conversations in one query.
+     */
+    public static function loadDeletedByUsers($conversations)
+    {
+        $ids = $conversations->pluck('id')->unique()->toArray();
+        if (!$ids) {
+            return;
+        }
+
+        $threads = Thread::whereIn('conversation_id', $ids)
+            ->where('action_type', Thread::ACTION_TYPE_DELETED_TICKET)
+            ->orderBy('id')
+            ->get()
+            ->groupBy('conversation_id');
+
+        $user_ids = [];
+        foreach ($threads as $group) {
+            $thread = $group->last();
+            if ($thread && $thread->created_by_user_id) {
+                $user_ids[] = $thread->created_by_user_id;
+            }
+        }
+
+        $users = $user_ids ? User::whereIn('id', array_unique($user_ids))->get()->keyBy('id') : collect();
+
+        foreach ($conversations as $conversation) {
+            $group = $threads->get($conversation->id);
+            $thread = $group ? $group->last() : null;
+            $conversation->setRelation('deleted_by_user', ($thread && isset($users[$thread->created_by_user_id]))
+                ? $users[$thread->created_by_user_id]
+                : null);
+        }
+    }
+
+    /**
      * Load mailboxes.
      */
     public static function loadMailboxes($conversations)

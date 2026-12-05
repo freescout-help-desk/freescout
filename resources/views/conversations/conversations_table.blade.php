@@ -20,6 +20,11 @@
         // Preload users and customers
         App\Conversation::loadUsers($conversations);
         App\Conversation::loadCustomers($conversations);
+        if ($folder->type == App\Folder::TYPE_CLOSED) {
+            $conversations->getCollection()->load('closed_by_user');
+        } elseif ($folder->type == App\Folder::TYPE_DELETED) {
+            App\Conversation::loadDeletedByUsers($conversations);
+        }
 
         // Get information on viewers
         if (empty($no_checkboxes)) {
@@ -139,7 +144,18 @@
         </thead>
         <tbody>
             @foreach ($conversations as $conversation)
-                <tr class="conv-row @action('conversations_table.row_class', $conversation) @if ($conversation->isActive()) conv-active @endif @if ($conversation->isSpam()) conv-spam @endif" data-conversation_id="{{ $conversation->id }}">
+                @php
+                    $conv_date_actor = null;
+                    if ($folder->type == App\Folder::TYPE_CLOSED) {
+                        $conv_date_actor = $conversation->closed_by_user;
+                        if ($conv_date_actor && $conversation->closed_by_user_id == $conversation->user_id) {
+                            $conv_date_actor = null;
+                        }
+                    } elseif ($folder->type == App\Folder::TYPE_DELETED) {
+                        $conv_date_actor = $conversation->deleted_by_user;
+                    }
+                @endphp
+                <tr class="conv-row @if ($conv_date_actor) has-date-actor @endif @action('conversations_table.row_class', $conversation) @if ($conversation->isActive()) conv-active @endif @if ($conversation->isSpam()) conv-spam @endif" data-conversation_id="{{ $conversation->id }}">
                     @if (empty($no_checkboxes))<td class="conv-current">@if (!empty($viewers[$conversation->id]))
                                 <div class="viewer-badge @if (!empty($viewers[$conversation->id]['replying'])) viewer-replying @endif" data-toggle="tooltip" data-html="true" title="{{ implode('<br/>', array_map(function ($viewer) { return e(__($viewer['replying'] ? ':user is replying' : ':user is viewing', ['user' => $viewer['user']->getFullName()])); }, $viewers[$conversation->id]['users'])) }}"><div>
                             @endif</td>@else<td class="conv-current"></td>@endif
@@ -221,6 +237,9 @@
                     </td>
                     <td class="conv-date">
                         @php $conv_waiting_since = $conversation->getWaitingSince($folder); @endphp<a href="{{ $conversation->url() }}" @if ($conversation->getPriorityListColor()) style="color: {{ $conversation->getPriorityListColor() }};" @endif @if (!in_array($folder->type, [App\Folder::TYPE_CLOSED, App\Folder::TYPE_DRAFTS, App\Folder::TYPE_DELETED]))@php $conv_date_title = $conversation->getDateTitle(); @endphp aria-label="{{ $conv_waiting_since }}" aria-description="{{ $conv_date_title }}" data-toggle="tooltip" data-html="true" data-placement="left" title="{{ $conv_date_title }}"@else title="{{ __('View conversation') }}" @endif @if ($target_blank) target="_blank" @endif>{{ $conv_waiting_since }}</a>
+                        @if ($conv_date_actor)
+                            <div class="conv-date-actor" title="{{ $conv_date_actor->getFullName() }}">{{ $conv_date_actor->getFullName() }}</div>
+                        @endif
                     </td>
                 </tr>
                 @action('conversations_table.after_row', $conversation, $columns, $col_counter)
