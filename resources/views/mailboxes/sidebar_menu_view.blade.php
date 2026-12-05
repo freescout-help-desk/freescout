@@ -20,9 +20,23 @@
 @if (!$is_in_chat_mode)
     @php
         $show_settings_btn = Auth::user()->can('viewMailboxMenu', Auth::user());
+        $folder_action_label = null;
+        $folder_action_icon = null;
+        if (isset($folder) && $folder->total_count) {
+            if ($folder->type == App\Folder::TYPE_DELETED) {
+                $folder_action_label = __('Empty Trash');
+                $folder_action_icon = 'erase';
+            } elseif ($folder->type == App\Folder::TYPE_SPAM) {
+                $folder_action_label = __('Delete All');
+                $folder_action_icon = 'erase';
+            }
+        }
     @endphp
     @if (\Eventy::filter('mailbox.show_buttons', true, $mailbox))
         <div class="sidebar-buttons btn-group btn-group-justified @if ($show_settings_btn) has-settings @endif">
+            @if ($folder_action_label)
+                <a class="btn btn-trans folder-clear-action mailbox-empty-folder" href="#" title="{{ $folder_action_label }}" aria-label="{{ $folder_action_label }}"><i class="glyphicon glyphicon-{{ $folder_action_icon }}"></i> <span class="sidebar-btn-label">{{ $folder_action_label }}</span></a>
+            @endif
             @if ($show_settings_btn)
                 <div class="btn-group dropdown" data-toggle="tooltip" title="{{ __("Mailbox Settings") }}">
                     <a class="btn btn-trans dropdown-toggle" data-toggle="dropdown" href="#" aria-label="{{ __("Mailbox Settings") }}"><i class="glyphicon glyphicon-cog"></i> <span class="sidebar-btn-label">{{ __("Mailbox Settings") }}</span> <b class="caret"></b></a>
