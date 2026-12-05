@@ -25,6 +25,7 @@
     --fs-hover-light:     #eef4ff;
     --fs-border:          #e3e6ec;
     --fs-border-strong:   #d3d8e0;
+    --fs-card:            #ffffff;
 
     /* Text */
     --fs-text:            #111827;
@@ -41,6 +42,7 @@
     --fs-row-active:       #f3f6fe;
     --fs-row-active-hover: #e9eefc;
     --fs-row-active-bar:   #2563eb;
+    --fs-subject-list:     #2a3b47;
 
     /* Status */
     --fs-success:         #15803d;
@@ -589,15 +591,15 @@ h6 {
  */
 .navbar-brand {
     padding: 12px 15px 12px;
- }
- .navbar-brand-with-text {
+}
+.navbar-brand-with-text {
     text-overflow: ellipsis;
     line-height: 24px;
     overflow: hidden;
     max-width: 100vw;
     white-space: nowrap;
     padding-right: 60px;
- }
+}
 .navbar-brand.navbar-brand-with-text > img {
     display: inline-block;
 }
@@ -814,8 +816,8 @@ select.form-control {
     color: #fff;
     /*background-color: #a5b2bd;
     border-color: #8796a1;*/
-    background-color: #7a8dab;
-    border-color: #647797;
+    background-color: #92a2ba;
+    border-color: #6b7e9d;
 }
 .btn-lightgrey:focus,
 .btn-lightgrey:hover {
@@ -1153,7 +1155,7 @@ a h4 {
     min-height: 256px;
     margin: 0 20px 20px 0;
     width: 268px;
-    background-color: var(--fs-surface);
+    background-color: var(--fs-card);
     transition: box-shadow .15s ease;
 }
 .dash-card-content {
@@ -1816,7 +1818,7 @@ table.table-conversations td.conv-attachment {
     color: var(--fs-text);
 }
 .table-conversations td p {
-    color: #2a3b47;
+    color: var(--fs-subject-list);
     font-size: 13.4px;
 }
 .table-conversations .conv-spam td p {
@@ -5382,12 +5384,14 @@ a.disabled:focus {
 
 /* FreeScout's logo is white, so it sits on an accent-coloured tile */
 .navbar-brand img {
-    background-color: var(--fs-accent);
     border-radius: var(--fs-radius);
     box-sizing: border-box;
     height: 32px !important;
-    padding: 6px;
     width: auto;
+}
+.navbar-brand.logo-standard img {
+    background-color: var(--fs-accent);
+    padding: 6px;
 }
 
 .navbar-brand-name {

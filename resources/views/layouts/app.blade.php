@@ -70,8 +70,11 @@
                                 <i class="glyphicon glyphicon-arrow-left"></i>
                             </a>
                         @else
-                            <a class="navbar-brand" href="{{ route('dashboard') }}" title="{{ __('Dashboard') }}">
-                                <img src="@filter('layout.header_logo', asset('img/logo-brand.svg'))" height="100%" alt="" />
+                            @php
+                                $logo = \Eventy::filter('layout.header_logo', asset('img/logo-brand.svg'))
+                            @endphp
+                            <a class="navbar-brand @if ($logo == asset('img/logo-brand.svg')) logo-standard @endif" href="{{ route('dashboard') }}" title="{{ __('Dashboard') }}">
+                                <img src="{{ $logo }}" height="100%" alt="" />
                                 <span class="navbar-brand-name">{{ \App\Option::getCompanyName() }}</span>
                             </a>
                         @endif

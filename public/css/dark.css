@@ -2034,7 +2034,7 @@
     color: #9aa8b6;
 }
 .dm .table-conversations td p {
-    color: #b8ccdb;
+    color: var(--fs-subject-list);
 }
 .dm .table-conversations .conv-spam td p {
     color: #9aa8b6;
@@ -3048,6 +3048,7 @@
     --fs-hover:           #22262e;
     --fs-border:          #2a2e37;
     --fs-border-strong:   #383d48;
+    --fs-card:            #1f2b45;
 
     --fs-text:            #e7e9ec;
     --fs-text-soft:       #c5c9d0;
@@ -3061,6 +3062,7 @@
     --fs-row-active:       #1a2439;
     --fs-row-active-hover: #1f2b45;
     --fs-row-active-bar:   #5b8cff;
+    --fs-subject-list:     #b8ccdb;
 
     --fs-success:         #4ade80;
     --fs-success-soft:    #13291c;
