@@ -5,7 +5,6 @@
  */
 /* FONT PATH
  * -------------------------- */
-@import url("https://fonts.googleapis.com/css?family=Roboto:400,300,500,700,900");
 @font-face {
   font-family: 'FontAwesome';
   src: url("../fonts/fontawesome-webfont.eot?v=4.7.0");
@@ -2335,7 +2334,7 @@ html {
   font-family: sans-serif;
   -ms-text-size-adjust: 100%;
   -webkit-text-size-adjust: 100%;
-  font-family: Roboto, Helvetica Neue, Helvetica, Arial, sans-serif;
+  font-family: var(--fs-font);
   font-weight: 300;
   color: #666;
   font-size: 12px;
@@ -2459,7 +2458,7 @@ h1 {
   margin-bottom: .188480164490511em;
   margin: 0;
   padding: 0;
-  font-family: Roboto, Helvetica Neue, Helvetica, Arial, sans-serif;
+  font-family: var(--fs-font);
   font-weight: 500;
   color: #111;
   clear: both; }
@@ -2560,7 +2559,7 @@ select {
   outline: none;
   border: 1px solid #dddddd;
   border-radius: 3px;
-  padding: 10px 12px;
+  padding: 7px 12px;
   width: calc(100% - 24px);
   margin: 0 auto 1em;
   width: 100%;
@@ -2692,7 +2691,7 @@ th {
     font-size: calc(19.888804974891777px +13.2592 *((100vw - 600px) / 540)); }
 
   h4 {
-    font-size: calc(16.806071548796314px +11.20405 *((100vw - 600px) / 540)); }
+    font-size: 16px; }
 
   h5 {
     font-size: calc(14.201156945318074px +9.46744 *((100vw - 600px) / 540)); }
@@ -2773,7 +2772,7 @@ form {
 h2 {
   margin: 0;
   padding: 0;
-  font-family: Roboto, Helvetica Neue, Helvetica, Arial, sans-serif;
+  font-family: var(--fs-font);
   font-weight: 500;
   color: #111;
   clear: both;
@@ -2785,7 +2784,7 @@ h2 {
 h3 {
   margin: 0;
   padding: 0;
-  font-family: Roboto, Helvetica Neue, Helvetica, Arial, sans-serif;
+  font-family: var(--fs-font);
   font-weight: 500;
   color: #111;
   clear: both;
@@ -2797,11 +2796,11 @@ h3 {
 h4 {
   margin: 0;
   padding: 0;
-  font-family: Roboto, Helvetica Neue, Helvetica, Arial, sans-serif;
+  font-family: var(--fs-font);
   font-weight: 500;
   color: #111;
   clear: both;
-  font-size: 16.806071548796314px;
+  font-size: 16px;
   margin-top: 1.561935513828041em;
   line-height: 1.87432261659365em;
   margin-bottom: .368150361036632em; }
@@ -2809,7 +2808,7 @@ h4 {
 h5 {
   margin: 0;
   padding: 0;
-  font-family: Roboto, Helvetica Neue, Helvetica, Arial, sans-serif;
+  font-family: var(--fs-font);
   font-weight: 500;
   color: #111;
   clear: both;
@@ -2821,7 +2820,7 @@ h5 {
 h6 {
   margin: 0;
   padding: 0;
-  font-family: Roboto, Helvetica Neue, Helvetica, Arial, sans-serif;
+  font-family: var(--fs-font);
   font-weight: 500;
   color: #111;
   clear: both;
@@ -2928,7 +2927,7 @@ var {
     margin-bottom: .287857499569283em; }
 
   h4 {
-    font-size: 28.01011924799386px;
+    font-size: 16px;
     margin-top: 1.561935513828041em;
     line-height: 1.87432261659365em;
     margin-bottom: .345845057728222em; }
@@ -2965,7 +2964,7 @@ var {
     margin-bottom: .5140625em; }
 
   button {
-    font-size: 20px;
+    font-size: 14px;
     margin-bottom: 1.3125em; }
 
   input[type=submit] {
@@ -3002,7 +3001,8 @@ input[type=text] {
   margin-bottom: 1.18125em; }
 
 .master {
-  background-image: url("../img/background.png");
+  background-color: #f8f9f9;
+  /*background-image: url("../img/background.png");*/
   background-size: cover;
   background-position: top;
   min-height: 100vh;
@@ -3026,7 +3026,7 @@ input[type=text] {
           box-shadow: 0 10px 10px rgba(0, 0, 0, 0.19), 0 6px 3px rgba(0, 0, 0, 0.23); }
 
 .header {
-  background-color: #357295;
+  background-color: #005a9e;
   padding: 30px 30px 40px;
   border-radius: 3px 3px 0 0;
   text-align: center; }
@@ -3139,7 +3139,7 @@ input[type=text] {
 
 .button {
   display: inline-block;
-  background-color: #34a0db;
+  background-color: #0078d7;
   border-radius: 2px;
   padding: 7px 20px;
   color: #fff;
@@ -3157,7 +3157,7 @@ input[type=text] {
     color: #fff;
     -webkit-box-shadow: 0 10px 10px rgba(0, 0, 0, 0.19), 0 6px 3px rgba(0, 0, 0, 0.23);
             box-shadow: 0 10px 10px rgba(0, 0, 0, 0.19), 0 6px 3px rgba(0, 0, 0, 0.23);
-    background-color: #2490cb; }
+    background-color: #104a7d; }
 
 .button--light {
   padding: 3px 16px;
@@ -3322,10 +3322,9 @@ input[type='number'] {
   .tabs .tab-input {
     display: none; }
     .tabs .tab-input:checked + .tab-label {
-      background-color: #fff;
       color: #333; }
   .tabs .tab-label {
-    color: #ddd;
+    color: #bbb;
     cursor: pointer;
     float: left;
     padding: 1em;
@@ -3411,18 +3410,6 @@ input[type='number'] {
   background: #222;
   color: #fff; }
 
-::-webkit-scrollbar {
-  width: 12px; }
-
-::-webkit-scrollbar-track {
-  -webkit-box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.1);
-  border-radius: 0; }
-
-::-webkit-scrollbar-thumb {
-  border-radius: 0;
-  background: #ccc;
-  -webkit-box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.3); }
-
 .margin-bottom-1 {
   margin-bottom: 1em; }
 
@@ -3451,6 +3438,9 @@ input[type='number'] {
       margin: 0; }
     .alert.alert-danger ul {
       margin: 0; }
+  .alert.alert-success {
+    color: #3eb670;
+    background-color: #dfffdf; }
   .alert .close {
     width: 25px;
     height: 25px;
@@ -3479,7 +3469,7 @@ svg:not(:root) {
 .step__item.active .step__icon,
 .step__item.active ~ .step__divider,
 .step__item.active ~ .step__item .step__icon {
-  background-color: #34a0db;
+  background-color: #0078d7;
   -webkit-transition: all 0.1s ease-in-out;
   transition: all 0.1s ease-in-out; }
 

@@ -3583,4 +3583,41 @@ class Helper
     {
         return (bool)config('app.open_links_in_new_tab');
     }
+
+    /**
+     * Colour mode chosen in the Appearance menu: light, dark or auto (match the device).
+     * The cookie is set by JS, so it is read directly (it is not encrypted).
+     */
+    public static function getColorMode()
+    {
+        $mode = $_COOKIE['fs_color_mode'] ?? '';
+
+        return in_array($mode, ['dark', 'auto']) ? $mode : 'light';
+    }
+
+    /**
+     * Initials (two letters) and a colour number (0-5) for the avatar in the conversations list.
+     * If there is no name, the part of the email before @ is used. Returns null if there are no letters.
+     */
+    public static function getAvatarData($name, $email = '')
+    {
+        $name = trim(str_replace("\xC2\xA0", ' ', (string)$name));
+        $email = trim((string)$email);
+        $source = $name != '' ? $name : explode('@', $email)[0];
+
+        // Words with at least one letter in any script ("Customer 12" -> "Customer").
+        $words = array_values(array_filter(preg_split('/[\s._-]+/u', $source), function ($word) {
+            return preg_match('/\p{L}/u', $word);
+        }));
+        if (!$words) {
+            return null;
+        }
+        $first = mb_substr($words[0], 0, 1);
+        $second = count($words) > 1 ? mb_substr($words[count($words) - 1], 0, 1) : mb_substr($words[0], 1, 1);
+
+        return [
+            'initials' => mb_strtoupper($first.$second),
+            'color'    => abs(crc32(mb_strtolower($email != '' ? $email : $name))) % 6,
+        ];
+    }
 }

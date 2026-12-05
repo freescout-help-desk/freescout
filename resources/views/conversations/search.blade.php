@@ -182,7 +182,7 @@
 	</div>
 
 	<div class="search-results">
-		<ul class="nav nav-tabs nav-tabs-main margin-top">
+		<ul class="nav nav-tabs nav-tabs-main margin-top @if ($mode == App\Conversation::SEARCH_MODE_CONV) margin-bottom @endif">
 			@if (Eventy::filter('search.is_tab_visible', true, App\Conversation::SEARCH_MODE_CONV))
 		    	<li @if ($mode == App\Conversation::SEARCH_MODE_CONV)class="active search-tab-conv"@endif><a href="{{ \Helper::fixProtocol(request()->fullUrlWithQuery(['mode' => App\Conversation::SEARCH_MODE_CONV])) }}">{{ __('Conversations') }} <b>({{ $conversations->total() }})</b>@action('search.conversations_tab_append', $filters, $conversations->total())</a></li>
 		    @endif

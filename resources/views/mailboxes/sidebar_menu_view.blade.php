@@ -7,6 +7,9 @@
 @php
     $is_in_chat_mode = $is_in_chat_mode ?? (isset($conversation) && $conversation->isInChatMode());
 @endphp
+@if (!$is_in_chat_mode && $mailbox->isConnected() && \Eventy::filter('mailbox.show_buttons', true, $mailbox))
+    <a class="btn btn-primary sidebar-new-conv hidden-xs hidden-sm" href="{{ route('conversations.create', ['mailbox_id' => $mailbox->id]) }}" role="button"><i class="glyphicon glyphicon-square-pen" aria-hidden="true"></i><span>{{ __("New Conversation") }}</span></a>
+@endif
 <ul class="sidebar-menu @if ($is_in_chat_mode) chats @endif" id="folders">
     @if ($is_in_chat_mode)
         @include('mailboxes/partials/chat_list')
@@ -22,7 +25,7 @@
         <div class="sidebar-buttons btn-group btn-group-justified @if ($show_settings_btn) has-settings @endif">
             @if ($show_settings_btn)
                 <div class="btn-group dropdown" data-toggle="tooltip" title="{{ __("Mailbox Settings") }}">
-                    <a class="btn btn-trans dropdown-toggle" data-toggle="dropdown" href="#"><i class="glyphicon glyphicon-cog"></i> <b class="caret"></b></a>
+                    <a class="btn btn-trans dropdown-toggle" data-toggle="dropdown" href="#"><i class="glyphicon glyphicon-cog"></i> <span class="sidebar-btn-label">{{ __("Mailbox Settings") }}</span> <b class="caret"></b></a>
                     <ul class="dropdown-menu" role="menu">
                         @include("mailboxes/settings_menu", ['is_dropdown' => true])
                     </ul>
@@ -30,7 +33,7 @@
             @endif
             @action('mailbox.sidebar.buttons', $mailbox)
             @if ($mailbox->isConnected())
-                <a class="btn btn-trans" href="{{ route('conversations.create', ['mailbox_id' => $mailbox->id]) }}" aria-label="{{ __("New Conversation") }}" data-toggle="tooltip" title="{{ __("New Conversation") }}" role="button"><i class="glyphicon glyphicon-envelope"></i></a>
+                <a class="btn btn-trans hidden-md hidden-lg" href="{{ route('conversations.create', ['mailbox_id' => $mailbox->id]) }}" aria-label="{{ __("New Conversation") }}" data-toggle="tooltip" title="{{ __("New Conversation") }}" role="button"><i class="glyphicon glyphicon-square-pen"></i></a>
             @endif
         </div>
     @endif

@@ -71,6 +71,9 @@
     @endif
 
     <table class="table-conversations table @if (!empty($params['show_mailbox']))show-mailbox @endif" data-page="{{ (int)request()->get('page', 1) }}" @foreach ($params as $param_name => $param_value) data-param_{{ $param_name }}="{{ $param_value }}" @endforeach @if (!empty($conversations_filter)) @foreach ($conversations_filter as $filter_field => $filter_value) data-filter_{{ $filter_field }}="{{ $filter_value }}" @endforeach @endif @foreach ($sorting as $sorting_name => $sorting_value) data-sorting_{{ $sorting_name }}="{{ $sorting_value }}" @endforeach >
+        @if (!empty($folder->id) && count($conversations))
+            <caption class="conv-table-caption"><div class="conv-table-title"><h1>{{ $folder->getTypeName() }}</h1><span class="conv-table-count">{{ __(':count conversations', ['count' => $conversations->total()]) }}</span></div></caption>
+        @endif
         <colgroup>
             {{-- todo: without this column table becomes not 100% wide --}}
             <col class="conv-current">
@@ -147,14 +150,21 @@
                     @endif
                     @if (empty($no_customer))
                         <td class="conv-customer">
+                            @php
+                                $customer_name = ($conversation->customer_id && $conversation->customer) ? $conversation->customer->getFullName(true) : '';
+                                $avatar = \Helper::getAvatarData($customer_name, $conversation->customer_email);
+                            @endphp
                             <a href="{{ $conversation->url() }}" @if ($target_blank) target="_blank" @endif title="{{ $conversation->customer_email }}">
-                                <span class="conv-customer-line"><span class="conv-customer-name">@if ($conversation->customer_id && $conversation->customer){{ $conversation->customer->getFullName(true)}}@endif&nbsp;</span>@if ($conversation->threads_count > 1)<span class="conv-counter">{{ $conversation->threads_count }}</span>@endif</span>
+                                @if ($avatar)<span class="conv-customer-avatar c{{ $avatar['color'] }}" aria-hidden="true">{{ $avatar['initials'] }}</span>@endif
+                                <span class="conv-customer-text">
+                                <span class="conv-customer-line"><span class="conv-customer-name">{{ $customer_name }}&nbsp;</span>@if ($conversation->threads_count > 1)<span class="conv-counter">{{ $conversation->threads_count }}</span>@endif</span>
                                 @if ($conversation->user_id)
                                     <small class="conv-owner-mobile text-help">
                                         {{ ($assignee = $conversation->user) ? $assignee->getFullName() : '' }} <small class="glyphicon glyphicon-user"></small>
                                     </small>
                                 @endif
                                 <span class="conv-email">{{ $conversation->customer_email }}</span>
+                                </span>
                             </a>
                         </td>
                     @else
@@ -221,10 +231,10 @@
                 <tr>
                     <td class="conv-totals" colspan="{{ $col_counter-3 }}">
                         @if ($conversations->total())
-                            {!! __safe_raw_html(':count conversations', ['count' => '<strong>'.$conversations->total().'</strong>']) !!}&nbsp;|&nbsp; 
+                            {!! __safe_raw_html(':count conversations', ['count' => '<strong>'.$conversations->total().'</strong>']) !!}&nbsp;·&nbsp; 
                         @endif
                         @if (isset($folder->active_count) && !$folder->isIndirect())
-                            <strong>{{ $folder->getActiveCount() }}</strong> {{ __('active') }}&nbsp;|&nbsp; 
+                            <strong>{{ $folder->getActiveCount() }}</strong> {{ __('active') }}&nbsp;·&nbsp; 
                         @endif
                         @if ($conversations)
                             <strong>{{ $conversations->firstItem() }}</strong>-<strong>{{ $conversations->lastItem() }}</strong>

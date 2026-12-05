@@ -152,3 +152,7 @@ Web installer:
 Login page:
 
 ![Login page](https://freescout-helpdesk.github.io/img/screenshots/freescout-login.png)
+
+## Credits
+
+- Design: **Swift Dev Works** (_swiftdevworks.co.uk_)

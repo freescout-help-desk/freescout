@@ -416,6 +416,8 @@ $(document).ready(function(){
 	webNotificationsInit();
 	initAccordionHeading();
 	initMuteMailbox();
+	appearanceInit();
+	navSearchInit();
 
 	// Search button
 	$('#search-dt').click(function() {
@@ -4703,6 +4705,75 @@ function showBrowserNotification(text, url)
 	});
 }
 
+// Light / Dark / Match my device menu in the top bar.
+// The dm class of <html> is added on the server for "dark" and by a script in <head> for "auto"
+// (layouts/app.blade.php), here it is added when the mode is switched.
+function appearanceInit()
+{
+	var $html = $('html:first');
+	var dark_query = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
+	function applyMode(mode) {
+		var dark = (mode == 'dark' || (mode == 'auto' && dark_query && dark_query.matches));
+		if (dark != $html.hasClass('dm')) {
+			// Switch instantly instead of fading every colour separately.
+			$html.addClass('fs-switching').toggleClass('dm', dark);
+			window.requestAnimationFrame(function() {
+				window.requestAnimationFrame(function() {
+					$html.removeClass('fs-switching');
+				});
+			});
+		}
+		$html.attr('data-fs-mode', mode);
+		$('.appearance-choice').attr('aria-checked', 'false').filter('[data-mode="' + mode + '"]').attr('aria-checked', 'true');
+	}
+
+	$('.appearance-choice').click(function(e) {
+		var mode = $(this).attr('data-mode');
+		document.cookie = 'fs_color_mode=' + mode + '; path=/; max-age=31536000; SameSite=Lax' + (location.protocol == 'https:' ? '; Secure' : '');
+		applyMode(mode);
+		e.preventDefault();
+	});
+
+	// "Match my device" follows the device setting.
+	if (dark_query && dark_query.addEventListener) {
+		dark_query.addEventListener('change', function() {
+			if ($html.attr('data-fs-mode') == 'auto') {
+				applyMode('auto');
+			}
+		});
+	}
+
+	applyMode($html.attr('data-fs-mode') || 'light');
+}
+
+// Ctrl/Cmd+K focuses the search box in the top bar.
+function navSearchInit()
+{
+	var $input = $('.nav-search-form input[name="q"]:first');
+	if (!$input.length) {
+		return;
+	}
+	/*if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '')) {
+		$('.nav-search-kbd').text('⌘K');
+	}*/
+	$(document).on('keydown', function(e) {
+		if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || (e.key != 'k' && e.key != 'K')) {
+			return;
+		}
+		// Not while typing somewhere else: Ctrl+K inserts a link in the reply editor.
+		var active = document.activeElement;
+		if (active && active != document.body && (active.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName))) {
+			return;
+		}
+		if (!$input.is(':visible')) {
+			return;
+		}
+		e.preventDefault();
+		$input.focus().select();
+	});
+}
+
 // Take notifications bell out of the dropdown menu
 function takeNotificationsOut()
 {
@@ -4710,7 +4781,7 @@ function takeNotificationsOut()
 		// Move to the menu
 		var container = $('.navbar-header .web-notifications:first');
 		if (container) {
-			container.prependTo(".navbar-right:first");
+			container.insertAfter(".navbar-right .nav-search:first");
 		}
 	} else {
 		// Move to the header
