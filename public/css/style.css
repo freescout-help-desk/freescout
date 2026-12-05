@@ -2088,7 +2088,11 @@ button.conv-checkbox-clear {
         padding-right: 20px!important;
     }
     .table-conversations .conv-fader {
+        display: block;
         width: 80px;
+    }
+    .table-conversations .conv-active .conv-fader {
+        background: linear-gradient(to right, rgba(255,255,255,0), var(--fs-row-active));
     }
     .conv-owner {
         display: none!important;
@@ -6217,4 +6221,97 @@ html.fs-switching *,
 html.fs-switching *::before,
 html.fs-switching *::after {
     transition: none !important;
+}
+
+/* Closed/Deleted: who closed or deleted the conversation. */
+.conv-date-actor {
+    clear: both;
+    color: var(--fs-text-muted);
+    font-size: 13px;
+    font-weight: var(--fs-weight-body);
+    line-height: 1.5em;
+    margin: 0 20px 0 14px;
+    max-width: 104px;
+    overflow: hidden;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.table.table-conversations tr.has-date-actor td.conv-date {
+    padding-top: 0;
+    vertical-align: top;
+}
+.table.table-conversations tr.has-date-actor td.conv-date a {
+    line-height: 1.5em;
+    margin-top: 17px;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    padding-right: 20px !important;
+}
+@media (max-width: 1000px) {
+    .table.table-conversations tr.has-date-actor .conv-subject {
+        top: 24px;
+    }
+    /* Reserve the actor area for the subject line only;
+       the preview keeps the full width up to the star. */
+    .table.table-conversations tr.has-date-actor .conv-subject a > p:first-of-type {
+        margin-inline-end: 94px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .table.table-conversations tr.has-date-actor .conv-thread-count {
+        top: 54px;
+    }
+    .table.table-conversations tr.has-date-actor td.conv-date {
+        padding-inline-end: 6px;
+        padding-top: 0;
+        position: relative;
+        z-index: 3;
+    }
+    .table.table-conversations tr.has-date-actor td.conv-date a {
+        line-height: 1.5em;
+        margin-top: 0;
+        padding-top: 13px !important;
+        padding-inline-end: 0 !important;
+        text-align: end;
+    }
+    .table.table-conversations tr.has-date-actor td.conv-date .conv-date-actor {
+        position: absolute;
+        top: 100%;
+        inset-inline-end: 6px;
+        font-size: 11px;
+        line-height: 1.2;
+        margin: 2px 0 0;
+        max-width: 104px;
+        text-align: end;
+    }
+}
+
+/* Mobile: let the date size to its actual text instead of reserving a fixed
+   110px for it. The subject, preview and star stay absolutely positioned. */
+@media (max-width: 1000px) {
+    .table.table-conversations tbody tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) max-content;
+        align-items: start;
+    }
+    .table.table-conversations td.conv-current {
+        position: absolute;
+        top: 0;
+        left: 0;
+    }
+    .table.table-conversations td.conv-customer {
+        grid-column: 1;
+        grid-row: 1;
+        position: static;
+        width: auto;
+        min-width: 0;
+    }
+    .table.table-conversations td.conv-date {
+        grid-column: 2;
+        grid-row: 1;
+        position: static;
+        width: auto;
+        text-align: right;
+    }
 }
