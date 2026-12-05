@@ -838,7 +838,7 @@ class ConversationsController extends Controller
                         }
                     } else {
                         $validator = Validator::make($request->all(), [
-                            'body'     => 'required|string',
+                            'body'     => $is_forward ? 'nullable|string' : 'required|string',
                             'cc'       => 'nullable|array',
                             'bcc'      => 'nullable|array',
                         ]);
@@ -853,7 +853,7 @@ class ConversationsController extends Controller
                     }
                 }
 
-                $body = $request->body;
+                $body = (string)$request->body;
 
                 // Replace base64 images with attachment URLs in case text
                 // was copy and pasted into the editor.
