@@ -75,7 +75,7 @@
                             @endphp
                             <a class="navbar-brand @if ($logo == asset('img/logo-brand.svg')) logo-standard @endif" href="{{ route('dashboard') }}" title="{{ __('Dashboard') }}">
                                 <img src="{{ $logo }}" height="100%" alt="" />
-                                <span class="navbar-brand-name">{{ \App\Option::getCompanyName() }}</span>
+                                @if (config('app.show_company_name_in_header'))<span class="navbar-brand-name">{{ \App\Option::getCompanyName() }}</span>@endif
                             </a>
                         @endif
                     </div>
