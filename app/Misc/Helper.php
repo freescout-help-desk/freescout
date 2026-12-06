@@ -1958,6 +1958,67 @@ class Helper
     }
 
     /**
+     * Get lines of the process list containing the specified string.
+     * Lines have one of the formats: "user pid command" or "pid user time command".
+     *
+     * No shell operators (||, |, 2>/dev/null) are used as some servers do not support them:
+     * the list is read from /proc (Linux) or from the first working `ps` variant,
+     * and the search is done in PHP.
+     *
+     * Returns false if the list of processes could not be obtained.
+     */
+    public static function getProcessLines($search = '')
+    {
+        $lines = null;
+
+        // 1. Linux: /proc does not need shell_exec() or the ps binary,
+        // and works with systemd ProcSubset=pid.
+        // Warnings are suppressed as open_basedir may block access to /proc.
+        $dirs = @scandir('/proc');
+        if (is_array($dirs)) {
+            $proc_lines = [];
+            foreach ($dirs as $dir) {
+                if (!ctype_digit((string)$dir)) {
+                    continue;
+                }
+                $cmdline = @file_get_contents('/proc/'.$dir.'/cmdline');
+                if ($cmdline === false || $cmdline === '') {
+                    continue;
+                }
+                $proc_lines[] = 'proc '.$dir.' '.trim(str_replace("\0", ' ', $cmdline));
+            }
+            if ($proc_lines) {
+                $lines = $proc_lines;
+            }
+        }
+
+        // 2. ps: try the variants one after another, the first one giving output is used.
+        // The first variant avoids memory statistics, which are unavailable with systemd ProcSubset=pid.
+        if ($lines === null) {
+            foreach (['ps -eww -o user,pid,args', 'ps auxww', 'ps aux'] as $ps_command) {
+                $output = \Helper::shellExec($ps_command);
+                if ($output !== false && trim($output) !== '') {
+                    $lines = preg_split("/[\r\n]+/", $output);
+                    break;
+                }
+            }
+        }
+
+        if ($lines === null) {
+            return false;
+        }
+
+        $result = [];
+        foreach ($lines as $line) {
+            if ($search === '' || strpos($line, $search) !== false) {
+                $result[] = $line;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
      * Get pids of the specified processes.
      */
     public static function getRunningProcesses($search = '')
@@ -1969,9 +2030,10 @@ class Helper
         $pids = [];
 
         try {
-            // Avoid memory statistics, which are unavailable with systemd ProcSubset=pid.
-            // Fall back for ps implementations without support for these options.
-            $processes = preg_split("/[\r\n]/", \Helper::shellExec("(ps -eww -o user,pid,args 2>/dev/null || ps aux) | grep '".$search."'"));
+            $processes = \Helper::getProcessLines($search);
+            if (!is_array($processes)) {
+                $processes = [];
+            }
             foreach ($processes as $process) {
                 $process = trim($process);
                 preg_match("/^[\S]+\s+([\d]+)\s+/", $process, $m);

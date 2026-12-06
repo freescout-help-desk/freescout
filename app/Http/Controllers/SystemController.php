@@ -105,18 +105,15 @@ class SystemController extends Controller
                 $running_commands = 0;
 
                 try {
-                    // Avoid memory statistics, which are unavailable with systemd ProcSubset=pid.
-                    // Fall back for ps implementations without support for these options.
-                    $ps_output = \Helper::shellExec("(ps -eww -o user,pid,args 2>/dev/null || ps auxww) | grep '{$command_identifier}'");
+                    $processes = \Helper::getProcessLines($command_identifier);
 
-                    if ($ps_output === false) {
+                    if ($processes === false) {
                         $commands[] = [
                             'name'        => $command_name,
                             'status'      => 'error',
                             'status_text' => __h('Could not execute command via shell_exec()'),
                         ];
                     } else {
-                        $processes = preg_split("/[\r\n]/", $ps_output);
                         $pids = [];
                         foreach ($processes as $process) {
                             $process = trim($process);
