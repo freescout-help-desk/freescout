@@ -1685,18 +1685,29 @@ https://github.com/freescout-help-desk/freescout/issues/4354
 /*.table-conversations thead th {
     background-color: var(--fs-surface-alt);
 }*/
+/* Row background the fader fades into; follows the row state (hover, active, selected) */
+.table-conversations .conv-row {
+    --conv-bg: var(--fs-surface);
+}
+.table-conversations .conv-row:hover {
+    --conv-bg: var(--fs-hover);
+}
+.table-conversations .conv-row.conv-active {
+    --conv-bg: var(--fs-row-active);
+}
+.table-conversations .conv-row.conv-active:hover {
+    --conv-bg: var(--fs-row-active-hover);
+}
 .table-conversations .conv-fader {
-    background: linear-gradient(to right,rgba(255,255,255,0), #fff);
+    background: linear-gradient(to right, transparent, var(--conv-bg, var(--fs-surface)));
     position: absolute;
-    width: 18px;
+    width: 40px;
     bottom: 1px;
     right: 0;
     z-index: 2;
     height: 100%;
-    display: none;
-}
-.table-conversations .conv-active .conv-fader {
-    background: linear-gradient(to right,rgba(255,255,255,0), #eff6fc);
+    display: block;
+    pointer-events: none;
 }
 .table-conversations .conv-fader::after {
     content: "";
@@ -2085,8 +2096,8 @@ button.conv-checkbox-clear {
     .table.table-conversations tr.selected {
         background-color: #e5effb;
     }
-    .table-conversations tr.selected .conv-fader {
-        background: linear-gradient(to right,rgba(255,255,255,0), #e5effb);
+    .table-conversations .conv-row.selected {
+        --conv-bg: #e5effb;
     }
 
     .table.table-conversations tbody td {
@@ -2121,11 +2132,7 @@ button.conv-checkbox-clear {
         padding-right: 20px!important;
     }
     .table-conversations .conv-fader {
-        display: block;
         width: 80px;
-    }
-    .table-conversations .conv-active .conv-fader {
-        background: linear-gradient(to right, rgba(255,255,255,0), var(--fs-row-active));
     }
     .conv-owner {
         display: none!important;

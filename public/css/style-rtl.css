@@ -264,7 +264,7 @@ thead .conv-cb label {
 .table-conversations .conv-fader {
     left: 0;
     right: inherit;
-    background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+    background: linear-gradient(to left, transparent, var(--conv-bg, var(--fs-surface)));
 }
 
 .sidebar-menu-toggle {

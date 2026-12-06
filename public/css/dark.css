@@ -2021,12 +2021,6 @@
 .dm .mailbox-toolbar {
     border-bottom: 1px solid #3b3d41;
 }
-.dm .table-conversations .conv-fader {
-    background: linear-gradient(to right,rgba(255,255,255,0), #16171b);
-}
-.dm .table-conversations .conv-active .conv-fader {
-    background: linear-gradient(to right,rgba(255,255,255,0), #1b1d20);
-}
 .dm .table.table-conversations tbody td {
     border-bottom: 1px solid #35373b;
 }
@@ -2089,9 +2083,7 @@
 @media (max-width:1000px) {
 .dm .table.table-conversations tr.selected {
     background-color: #1f2024;
-}
-.dm .table-conversations tr.selected .conv-fader {
-    background: linear-gradient(to right,rgba(255,255,255,0), #1f2024);
+    --conv-bg: #1f2024;
 }
 .dm .table.table-conversations tbody tr {
     border-bottom: 1px solid #35373b;
