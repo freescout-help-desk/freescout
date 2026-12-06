@@ -5958,6 +5958,13 @@ a.disabled:focus {
         box-shadow: var(--fs-shadow-sm);
     }
 
+    /* The table itself already paints the surface and is clipped by its own
+       rounded border, so header cells must stay transparent: an opaque th
+       background shows up as a square white patch in the rounded corners. */
+    .content-2col .table-conversations thead th {
+        background: transparent;
+    }
+
     .content-2col .table-conversations thead tr:first-child th:first-child {
         border-top-left-radius: var(--fs-radius-lg);
     }
