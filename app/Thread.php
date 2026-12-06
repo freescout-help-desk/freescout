@@ -315,8 +315,9 @@ class Thread extends Model
         // Keep in mind that with large texts preg_replace() may return null.
         $body = preg_replace("/(<[^<>]+style=[\"'][^\"']*)background: *([^;() ]+[;\"'])/", '$1background-color:$2', $body) ?: $body;
 
-        // Cut out "collapse" class as it hides elements.
-        $body = preg_replace("/(<[^<>\r\n]+class=([\"'][^\"']* |[\"']))(collapse|hidden)([\"' ])/", '$1$4', $body) ?: $body;
+        // Cut out "collapse" and "hidden" classes as they hide elements,
+        // and "card" as FreeScout's own .card style gives it a fixed height.
+        $body = preg_replace("/(<[^<>\r\n]+class=([\"'][^\"']* |[\"']))(collapse|hidden|card)([\"' ])/", '$1$4', $body) ?: $body;
 
         // Take care of MSO-comments.
         // https://github.com/freescout-help-desk/freescout/issues/5068
