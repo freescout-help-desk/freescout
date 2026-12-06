@@ -5937,9 +5937,9 @@ a.disabled:focus {
     color: #854d0e;
 }
 
-/* Totals row */
+/* Totals row: transparent like the header, the table itself paints the surface */
 .table-conversations tfoot td {
-    background-color: var(--fs-surface-alt);
+    background-color: transparent;
     border-top: 1px solid var(--fs-border);
     color: var(--fs-text-muted);
     font-size: 13.5px;
