@@ -674,6 +674,9 @@ a.navbar-brand:hover img {
 }
 .navbar-nav .photo-sm {
     margin-right: 2px;
+}
+/* The wrapper has no own box (the photo is floated), so the ring belongs on the photo itself. */
+.navbar-nav .photo-sm .person-photo {
     box-shadow: 0 0 0 1px var(--fs-nav-border);
 }
 .navbar-toggle {
