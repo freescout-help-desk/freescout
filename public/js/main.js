@@ -455,7 +455,8 @@ $(document).ready(function(){
 	if ($('#conv-layout-customer').length && $(window).outerWidth() >= 1100 && $('.conv-sidebar-block').length > 2) {
 		adjustCustomerSidebarHeight();
 		setTimeout(adjustCustomerSidebarHeight, 2000);
-	}                                                   
+		watchCustomerSidebarHeight();
+	}
 });
 
 /*function applyVoidLinks()
@@ -6767,6 +6768,41 @@ function adjustCustomerSidebarHeight()
 	if (sidebar_h > $('#conv-layout').height()) {
 		$('#conv-layout').css('min-height', (sidebar_h+20)+'px');
 	}
+}
+
+// Sidebar blocks can grow at any time after the page has loaded: modules fill them
+// via AJAX, images load, the customer gets changed. Adjust whenever a block resizes.
+function watchCustomerSidebarHeight()
+{
+	if (typeof(ResizeObserver) == 'undefined' || typeof(MutationObserver) == 'undefined') {
+		return;
+	}
+
+	var sidebar = $('#conv-layout-customer')[0];
+	var resize_observer = new ResizeObserver(function() {
+		adjustCustomerSidebarHeight();
+	});
+
+	$(sidebar).children().each(function() {
+		resize_observer.observe(this);
+	});
+
+	// Blocks added later, e.g. when the whole sidebar is replaced after changing the customer.
+	new MutationObserver(function(mutations) {
+		for (var i = 0; i < mutations.length; i++) {
+			for (var j = 0; j < mutations[i].addedNodes.length; j++) {
+				if (mutations[i].addedNodes[j].nodeType == 1) {
+					resize_observer.observe(mutations[i].addedNodes[j]);
+				}
+			}
+			for (var k = 0; k < mutations[i].removedNodes.length; k++) {
+				if (mutations[i].removedNodes[k].nodeType == 1) {
+					resize_observer.unobserve(mutations[i].removedNodes[k]);
+				}
+			}
+		}
+		adjustCustomerSidebarHeight();
+	}).observe(sidebar, {childList: true});
 }
 
 function closeAllModals()
