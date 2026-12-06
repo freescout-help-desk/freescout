@@ -3527,11 +3527,17 @@ class ConversationsController extends Controller
             }
             // Sanitize $attachments_to_remove list.
             if (count($attachments_to_remove)) {
-                $attachments_check = Attachment::select('id', 'thread_id')
+                $attachments_check = Attachment::select('id', 'thread_id', 'user_id')
                     ->whereIn('id', $attachments_to_remove)
                     ->get();
                 foreach ($attachments_check as $attachment) {
-                    if ($attachment->thread_id && $attachment->thread_id != $thread_id) {
+                    if ($attachment->thread_id) {
+                        // Attachments of other threads must not be deleted.
+                        if ($attachment->thread_id != $thread_id) {
+                            $attachments_to_remove = array_diff($attachments_to_remove, [$attachment->id]);
+                        }
+                    } elseif ($attachment->user_id && (int)$attachment->user_id != (int)auth()->id()) {
+                        // Fresh uploads of other users must not be deleted.
                         $attachments_to_remove = array_diff($attachments_to_remove, [$attachment->id]);
                     }
                 }
