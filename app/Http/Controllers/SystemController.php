@@ -99,6 +99,7 @@ class SystemController extends Controller
         ];
         foreach ($commands_list as $command_identifier => $command_name) {
             $status_texts = [];
+            $process_lookup_failed = false;
 
             // Check if command is running now
             if (function_exists('shell_exec')) {
@@ -106,14 +107,8 @@ class SystemController extends Controller
 
                 try {
                     $processes = \Helper::getProcessLines($command_identifier);
-
-                    if ($processes === false) {
-                        $commands[] = [
-                            'name'        => $command_name,
-                            'status'      => 'error',
-                            'status_text' => __h('Could not execute command via shell_exec()'),
-                        ];
-                    } else {
+                    $process_lookup_failed = $processes === false;
+                    if (!$process_lookup_failed) {
                         $pids = [];
                         foreach ($processes as $process) {
                             $process = trim($process);
@@ -177,6 +172,10 @@ class SystemController extends Controller
                 $date_text = User::dateFormat($date);
             }
             $status_texts[] = __h('Last successful run:').' '.htmlspecialchars($date_text);
+
+            if ($process_lookup_failed && !$last_run && !$last_successful_run) {
+                $status_texts[] = __h('Could not read the process list');
+            }
 
             $status = 'error';
             if ($last_successful_run && $last_run && (int) $last_successful_run >= (int) $last_run) {
