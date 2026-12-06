@@ -2845,6 +2845,10 @@ button.conv-checkbox-clear {
     position: relative;
     box-shadow: inset 0 0 0 1px #e8ebf0;
 }
+.thread-attachments li i.glyphicon {
+    top: -1px;
+    padding-left: 3px;
+}
 .thread-attachments i.glyphicon-paperclip {
     color: #a5b2bd;
     font-size: 14px;
@@ -3752,7 +3756,7 @@ ul.sidebar-block-list {
     color: #999;
     cursor: pointer;
     position: relative;
-    top: 2px;
+    top: 0;
 }
 .attachment-loaded .glyphicon-remove:hover {
     color: #333;
@@ -5215,6 +5219,9 @@ a.disabled:focus {
 }
 .fs-tag-name:hover[href="#"] {
     cursor: default;
+}
+.fs-tag-name .glyphicon {
+    top: -1px;
 }
 .fs-tag-md {
     padding: 5px 7px 5px 7px;
