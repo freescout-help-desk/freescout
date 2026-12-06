@@ -2148,6 +2148,12 @@ function convEditorInit()
 		// Autosave to be able to populate customer placeholders in the body
 		autosaveDraft();
 
+		// In an existing conversation #to is a single <select> with the addresses
+		// of the same customer: the customer does not change, keep the sidebar.
+		if (!$('#to').prop('multiple')) {
+			return;
+		}
+
 		var to = $('#to').val();
 		//var clean_customer = true;
 		// Do not clean customer info if customer has not changed
