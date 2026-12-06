@@ -10,6 +10,7 @@
     --fs-accent:          #2563eb;
     --fs-accent-hover:    #1d4ed8;
     --fs-accent-text:     #1f49ad;   /* text on soft accent backgrounds */
+    --fs-accent-text-soft:   #5b7fd0;
     --fs-accent-soft:     #e8eefc;   /* selected folder, active nav item */
     --fs-accent-ring:     rgba(25, 90, 240, 0.18);
     --fs-selection-bg:    #bcd0fb;   /* selected text */
@@ -85,6 +86,7 @@
     --fs-nav-hover:       #22262e;
     --fs-nav-accent-text: #bcd0ff;
     --fs-nav-accent-soft: #1b2a4a;
+    --fs-accent-text-soft:   var(--fs-accent-text);
 }
 
 /* Remove black outline when clicking on links in Chrome */
@@ -1374,10 +1376,6 @@ https://github.com/freescout-help-desk/freescout/issues/4354
     -webkit-box-shadow: none;
     box-shadow: none;
 }
-.note-btn i.glyphicon {
-    position: relative;
-    top: 2px;
-}
 .note-btn.btn-sm {
     font-size: 14px;
     line-height: 18px;
@@ -1867,7 +1865,7 @@ table.table-conversations td.conv-attachment {
     margin: 0;
 }
 .table-conversations .conv-current {
-    width: 2px;
+    width: 3px;
     position: relative;
 }
 .table-conversations .conv-cb {
@@ -2817,7 +2815,7 @@ button.conv-checkbox-clear {
 }
 .thread-type-message .thread-person {
     /*color: #8494a4;*/
-    color: var(--fs-accent-text);
+    color: var(--fs-accent-text-soft);
 }
 /*.thread-type-draft {
     background-color: #e9f2fb;
@@ -2825,7 +2823,7 @@ button.conv-checkbox-clear {
     box-shadow:inset 5px 0 0 0 #3197d6* /
 }*/
 .thread-type-draft .thread-person {
-    color: var(--fs-accent-text);
+    color: var(--fs-accent-text-soft);
     margin-right: 10px;
 }
 .thread-type-draft .thread-header {
