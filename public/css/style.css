@@ -6415,3 +6415,78 @@ html.fs-switching *::after {
         padding: 30px 13px 0;
     }
 }
+
+/* Narrow desktop, 1001-1180px (https://github.com/freescout-help-desk/freescout/issues/5890).
+   The desktop table is already on, but the 260px sidebar is still visible (it is hidden
+   only below 992px), so the content area is just ~700-900px wide. The fixed columns
+   (260 + 160 + 86 + 138 + ...) did not fit: the subject column collapsed, the headers overlapped
+   and the table got wider than the viewport. Narrower columns, smaller paddings. */
+@media (min-width: 1001px) and (max-width: 1180px) {
+    .content-2col:not(:has(#conv-layout)) {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+
+    #conversations-bulk-actions.affix {
+        right: 16px;
+    }
+
+    .table-conversations col.conv-customer,
+    .table-conversations th.conv-customer {
+        width: 190px;
+    }
+    .table-conversations .conv-owner {
+        width: 128px;
+    }
+    .table-conversations .conv-number {
+        width: 80px;
+    }
+    .table-conversations .conv-date {
+        width: 120px;
+    }
+
+    /* Customer: smaller left/right paddings and gap after the avatar */
+    .table.table-conversations th.conv-customer {
+        padding-right: 8px;
+    }
+    .table-conversations td.conv-customer a {
+        gap: 10px;
+        padding-right: 8px;
+    }
+
+    /* Owner, number and date: smaller horizontal paddings in the header and in the cells */
+    .table.table-conversations th.conv-owner,
+    .table.table-conversations th.conv-number {
+        padding-left: 8px;
+        padding-right: 8px;
+    }
+    .table.table-conversations th.conv-date {
+        padding-left: 8px;
+        padding-right: 12px;
+    }
+    .table-conversations td.conv-owner a,
+    .table-conversations td.conv-number a,
+    .table-conversations td.conv-date a {
+        padding-left: 8px;
+        padding-right: 8px;
+    }
+    .table-conversations .conv-date a,
+    .table.table-conversations tr.has-date-actor td.conv-date a {
+        padding-right: 12px !important;
+    }
+    .conv-date-actor {
+        margin: 0 12px 0 8px;
+        max-width: 100px;
+    }
+}
+
+/* 1001-1100px: the avatar is decorative, drop it to give the name and the subject more room */
+@media (min-width: 1001px) and (max-width: 1100px) {
+    .table-conversations col.conv-customer,
+    .table-conversations th.conv-customer {
+        width: 150px;
+    }
+    .table-conversations td.conv-customer .conv-customer-avatar {
+        display: none;
+    }
+}
