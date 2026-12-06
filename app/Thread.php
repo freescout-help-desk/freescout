@@ -1526,22 +1526,21 @@ class Thread extends Model
      */
     public function fetchBody()
     {
-        $mailbox = null;
+        $message = null;
+        $mail_date = $this->getMailDate();
 
-        // The conversation may has been moved from another mailbox.
-        if (!empty($this->conversation->meta['orig_mailbox_id'])) {
-            $mailbox = Mailbox::find($this->conversation->meta['orig_mailbox_id']);
-        }
+        foreach ($this->getFetchMailboxes() as $mailbox) {
+            $message = \MailHelper::fetchMessage($mailbox, $this->message_id, $mail_date);
 
-        if (!$mailbox) {
-            $mailbox = $this->conversation->mailbox;
-        }
-        $message = \MailHelper::fetchMessage($mailbox, $this->message_id, $this->getMailDate());
+            // Try without limiting by date.
+            // https://github.com/freescout-helpdesk/freescout/issues/3658
+            if (!$message) {
+                $message = \MailHelper::fetchMessage($mailbox, $this->message_id);
+            }
 
-        // Try without limiting by date.
-        // https://github.com/freescout-helpdesk/freescout/issues/3658
-        if (!$message) {
-            $message = \MailHelper::fetchMessage($mailbox, $this->message_id);
+            if ($message) {
+                break;
+            }
         }
 
         if (!$message) {
@@ -1555,6 +1554,44 @@ class Thread extends Model
         }
 
         return $body;
+    }
+
+    /**
+     * Mailboxes in which the email of the thread can be fetched.
+     * The conversation may have been moved between mailboxes:
+     * the mailbox it was in when the thread was created goes first.
+     * https://github.com/freescout-help-desk/freescout/issues/5883
+     */
+    public function getFetchMailboxes()
+    {
+        $mailbox_ids = [];
+
+        // The first move after the thread holds the mailbox the conversation was moved from.
+        $move = Thread::where('conversation_id', $this->conversation_id)
+            ->where('action_type', self::ACTION_TYPE_MOVED_FROM_MAILBOX)
+            ->where('id', '>', $this->id)
+            ->orderBy('id')
+            ->first();
+        if ($move && is_numeric($move->action_data)) {
+            $mailbox_ids[] = (int)$move->action_data;
+        }
+
+        $mailbox_ids[] = (int)$this->conversation->mailbox_id;
+
+        // The email may have been fetched by the previous mailbox after the move.
+        if (!empty($this->conversation->meta['orig_mailbox_id'])) {
+            $mailbox_ids[] = (int)$this->conversation->meta['orig_mailbox_id'];
+        }
+
+        $mailboxes = [];
+        foreach (array_unique($mailbox_ids) as $mailbox_id) {
+            $mailbox = Mailbox::find($mailbox_id);
+            if ($mailbox) {
+                $mailboxes[] = $mailbox;
+            }
+        }
+
+        return $mailboxes;
     }
 
     public function parseHeaders()
