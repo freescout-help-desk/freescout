@@ -445,7 +445,13 @@ class ConversationsController extends Controller
                     $conversation->has_attachments = true;
                     $thread->has_attachments = true;
                     foreach ($orig_attachments as $attachment) {
-                        $attachments[] = $attachment->duplicate();
+                        $attachment_copy = $attachment->duplicate();
+                        if ($attachment_copy) {
+                            // The copy is a fresh upload of the current user.
+                            $attachment_copy->user_id = auth()->id();
+                            $attachment_copy->save();
+                        }
+                        $attachments[] = $attachment_copy;
                     }
                 }
             }
@@ -1333,8 +1339,11 @@ class ConversationsController extends Controller
                                 }
                             }
                         } else {
+                            // Bind only fresh uploads of the current user,
+                            // attachments uploaded by other users must not be taken over.
                             Attachment::whereIn('id', $attachments_info['attachments'])
                                 ->where('thread_id', null)
+                                ->where('user_id', $user->id)
                                 ->update(['thread_id' => $thread->id]);
                         }
                     }
@@ -1745,9 +1754,11 @@ class ConversationsController extends Controller
                     $response['status'] = 'success';
 
                     // Set thread_id for uploaded attachments
+                    // Bind only fresh uploads of the current user.
                     if ($attachments_info['attachments']) {
                         Attachment::whereIn('id', $attachments_info['attachments'])
                             ->where('thread_id', null)
+                            ->where('user_id', $user->id)
                             ->update(['thread_id' => $thread->id]);
                     }
 
