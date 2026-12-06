@@ -5806,6 +5806,10 @@ a.disabled:focus {
     background-color: var(--fs-hover);
 }
 
+.table.table-conversations tbody .conv-row:not(.conv-active):not(.selected):hover {
+    background-color: var(--fs-hover);
+}
+
 .table.table-conversations tbody .conv-active:hover {
     background-color: var(--fs-row-active-hover);
 }
