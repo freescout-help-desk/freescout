@@ -1671,6 +1671,13 @@ https://github.com/freescout-help-desk/freescout/issues/4354
 }
 
 /**
+ * Tables
+ */
+.table {
+    background-color: var(--fs-surface);
+}
+
+/**
  * Conversations list
  */
 .mailbox-toolbar {
@@ -6008,6 +6015,12 @@ a.disabled:focus {
         display: block;
         min-width: 0;
         overflow: hidden;
+        /* The counter badge is taller than the text line and was clipped by overflow: hidden.
+           Padding gives it room; the negative margin keeps the layout height unchanged. */
+        padding-top: 3px;
+        padding-bottom: 3px;
+        margin-top: -3px;
+        margin-bottom: -3px;
     }
 
     .table-conversations td.conv-customer a,
