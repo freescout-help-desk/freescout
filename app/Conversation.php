@@ -1825,10 +1825,26 @@ class Conversation extends Model
         }
 
         // Move all threads from old to new conversation.
+        $moved_threads_count = 0;
         foreach ($second_conversation->threads as $thread) {
+            if (!in_array($thread->type, [Thread::TYPE_LINEITEM, Thread::TYPE_NOTE])
+                && $thread->state == Thread::STATE_PUBLISHED
+            ) {
+                $moved_threads_count++;
+            }
             $thread->conversation_id = $this->id;
             $thread->setMeta(Thread::META_PREV_CONVERSATION, $second_conversation->id);
             $thread->save();
+        }
+
+        // Moving threads does not invoke ThreadObserver::created(),
+        // so we update threads_count manually here.
+        if ($moved_threads_count) {
+            $this->threads_count += $moved_threads_count;
+            $this->save();
+
+            $second_conversation->threads_count -= $moved_threads_count;
+            $second_conversation->save();
         }
 
         // Add record to the new conversation.
