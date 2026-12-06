@@ -34,6 +34,15 @@
         $conversations = \Eventy::filter('conversations_table.preload_table_data', $conversations);
         $show_assigned = ($folder->type == App\Folder::TYPE_ASSIGNED || $folder->type == App\Folder::TYPE_CLOSED || !array_key_exists($folder->type, App\Folder::$types));
 
+        $folder_action_label = '';
+        if (!empty($folder->id) && $folder->total_count) {
+            if ($folder->type == App\Folder::TYPE_DELETED) {
+                $folder_action_label = __('Empty Trash');
+            } elseif ($folder->type == App\Folder::TYPE_SPAM) {
+                $folder_action_label = __('Delete All');
+            }
+        }
+
         if (!isset($params)) {
             $params = [];
         }
@@ -77,7 +86,7 @@
 
     <table class="table-conversations table @if (!empty($params['show_mailbox']))show-mailbox @endif" data-page="{{ (int)request()->get('page', 1) }}" @foreach ($params as $param_name => $param_value) data-param_{{ $param_name }}="{{ $param_value }}" @endforeach @if (!empty($conversations_filter)) @foreach ($conversations_filter as $filter_field => $filter_value) data-filter_{{ $filter_field }}="{{ $filter_value }}" @endforeach @endif @foreach ($sorting as $sorting_name => $sorting_value) data-sorting_{{ $sorting_name }}="{{ $sorting_value }}" @endforeach >
         @if (!empty($folder->id) && count($conversations))
-            <caption class="conv-table-caption"><div class="conv-table-title"><h1>{{ $folder->getTypeName() }}</h1><span class="conv-table-count">{{ __(':count conversations', ['count' => $conversations->total()]) }}</span></div></caption>
+            <caption class="conv-table-caption @if ($folder_action_label) conv-table-caption-with-action @endif"><div class="conv-table-title"><h1>{{ $folder->getTypeName() }}</h1><span class="conv-table-count">{{ __(':count conversations', ['count' => $conversations->total()]) }}</span>@if ($folder_action_label)<a href="#" class="btn btn-primary conv-table-action mailbox-empty-folder">{{ $folder_action_label }}</a>@endif</div></caption>
         @endif
         <colgroup>
             {{-- todo: without this column table becomes not 100% wide --}}

@@ -5826,6 +5826,10 @@ a.disabled:focus {
     color: var(--fs-text-muted);
     font-size: 14px;
 }
+.conv-table-title .conv-table-action {
+    align-self: center;
+    margin-inline-start: auto;
+}
 
 .table.table-conversations tbody .conv-row:not(.conv-active) {
     background-color: var(--fs-surface);
@@ -6393,5 +6397,21 @@ html.fs-switching *::after {
         position: static;
         width: auto;
         text-align: right;
+    }
+}
+
+/* The compact Empty Trash action is only for the compact header. */
+@media (min-width: 992px) {
+    .sidebar-buttons .folder-clear-action {
+        display: none !important;
+    }
+}
+
+/* 992-1000px: keep the Deleted heading and action visible even though the mobile list is active. */
+@media (min-width: 992px) and (max-width: 1000px) {
+    .table-conversations .conv-table-caption-with-action {
+        box-sizing: border-box;
+        display: block;
+        padding: 30px 13px 0;
     }
 }
