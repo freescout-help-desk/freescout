@@ -1883,6 +1883,7 @@ function showNoteForm()
 			.addClass('conv-note-block')
 			.removeClass('conv-forward-block')
 			.children().find(":input[name='is_note']:first").val(1);
+		$('#body').attr('data-parsley-required', 'true');
 		$('#conv-subject').addClass('action-visible');
 		reply_block.children().find(":input[name='thread_id']:first").val('');
 		reply_block.children().find(":input[name='subtype']:first").val('');
@@ -1936,6 +1937,7 @@ function showReplyForm(data, scroll_offset)
 		.removeClass('conv-note-block')
 		.removeClass('conv-forward-block')
 		.children().find(":input[name='is_note']:first").val('');
+	$('#body').attr('data-parsley-required', 'true');
 	$('#conv-subject').addClass('action-visible');
 	$(".conv-reply-block :input[name='thread_id']:first").val('');
 	$(".conv-reply-block :input[name='subtype']:first").val('');
@@ -5229,6 +5231,9 @@ function showForwardForm(data, reply_block)
 	reply_block.children().find(":input[name='to_email[]']:first").removeClass('hidden').removeClass('parsley-exclude').next('.select2:first').show();
 	reply_block.addClass('inactive');
 	reply_block.addClass('conv-forward-block');
+	// A forward already carries the original message and attachments,
+	// so an extra note is optional (issue #5879).
+	$('#body').removeAttr('data-parsley-required');
 	$(".conv-actions .conv-reply:first").addClass('inactive');
 
 	if (data && typeof(data.to) != "undefined") {
