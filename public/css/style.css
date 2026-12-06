@@ -1290,6 +1290,11 @@ a h4 {
     text-align: center;
     height: 20px;
     margin-right: -7px !important;
+    /* Centre the number vertically regardless of the inherited line-height */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
 }
 .dash-card-inactive-content {
     display: none;
@@ -5267,6 +5272,7 @@ a.disabled:focus {
     font-size: 15px;
     padding: 4px 6px 4px 6px;
     vertical-align: inherit;
+    border-radius: var(--fs-radius-sm);
 }
 #send_test_log,
 #fetch_test_log {
