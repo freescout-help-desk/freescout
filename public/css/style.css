@@ -670,7 +670,7 @@ a.navbar-brand:hover img {
 	color: var(--fs-nav-text);
 }
 .navbar-nav .dropdown-toggle .glyphicon {
-	top: 3px;
+	top: 1px;
 }
 .navbar-nav .photo-sm {
     margin-right: 2px;
@@ -5030,7 +5030,8 @@ a.disabled:focus {
     display: inline-block;
 }
 .panel-wizard {
-    background-color: #f8f9f9;
+    /*background-color: #f8f9f9;*/
+    background-color: var(--fs-surface);
     -webkit-box-shadow:0 0 10px rgba(0,0,0,.2);
     box-shadow:0 0 10px rgba(0,0,0,.2);
 }

@@ -2034,6 +2034,7 @@ th {
   border-bottom-color: var(--fs-border);
   color: var(--fs-text-muted);
   font-weight: var(--fs-weight-medium);
+  background: var(--fs-surface);
 }
 .table > caption + thead > tr:first-child > th,
 .table > colgroup + thead > tr:first-child > th,
@@ -2071,6 +2072,9 @@ th {
 .table-bordered > thead > tr > th,
 .table-bordered > thead > tr > td {
   border-bottom-width: 2px;
+}
+.table-striped {
+  background-color: var(--fs-surface);
 }
 .table-striped > tbody > tr:nth-of-type(odd) {
   background-color: #f9f9f9;
