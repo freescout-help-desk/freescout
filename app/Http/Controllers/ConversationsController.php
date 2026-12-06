@@ -3777,16 +3777,15 @@ class ConversationsController extends Controller
             }
         }
 
+        // Non-admin users are allowed to see "invisible" customers when creating conversations:
+        // when the Customer Visibility setting limits customers to the accessible mailboxes,
+        // a customer from an inaccessible mailbox becomes accessible to the user as soon as
+        // the user creates a conversation with this customer. So there is no can('view') check
+        // when a customer is found by email or phone below.
         if (!$customer && $request->to_email) {
             // Try to get customer by email.
             $customer = Customer::getByEmail($request->to_email);
             if ($customer) {
-                if (!$user->can('view', $customer)) {
-                    return [
-                        'status' => 'error',
-                        'msg' => __('Inaccessible customer'),
-                    ];
-                }
                 $customer_email = $request->to_email;
             }
         }
@@ -3795,12 +3794,6 @@ class ConversationsController extends Controller
         if (!$customer && $request_phone) {
             $customer = Customer::findByPhone($request_phone);
             if ($customer) {
-                if (!$user->can('view', $customer)) {
-                    return [
-                        'status' => 'error',
-                        'msg' => __('Inaccessible customer'),
-                    ];
-                }
                 $customer_email = $customer->getMainEmail();
             }
         }
