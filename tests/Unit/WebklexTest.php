@@ -175,4 +175,17 @@ class WebklexTest extends FixtureWebklexMessage {
         self::assertSame('Company Test', $message->getTo()[0]->personal);
         self::assertSame('Test', $message->getCc()[0]->personal);
     }
+
+
+    /**
+     * Single-part message sent by HCL Notes: the "name" parameter of the X-KeepSent header
+     * must not turn the HTML body into an attachment named "$KeepSent".
+     */
+    public function testXKeepSentHeader() {
+        $message = $this->getFixture("issue-hcl-notes-keepsent.eml");
+
+        self::assertSame(0, $message->getAttachments()->count());
+        self::assertTrue($message->hasHTMLBody());
+        self::assertStringContainsString("Hello from HCL Notes", $message->getHTMLBody());
+    }
 }

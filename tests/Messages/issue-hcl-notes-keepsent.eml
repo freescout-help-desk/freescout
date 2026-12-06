@@ -1,0 +1,15 @@
+Subject: HCL Notes message with the X-KeepSent header
+X-KeepSent: 4F68FC0E:8985F8A6-C1258EC3:00348DA2;
+ type=4; name=$KeepSent
+To: test@example.org
+X-Mailer: HCL Notes Release 14.0FP3 November 18, 2024
+Message-ID: <OF4F68FC0E.8985F8A6-ONC1258EC3.00348DA2-C1258EC3.003525D3@example.org>
+From: "Test Sender" <sender@example.org>
+Date: Fri, 4 Dec 2026 10:40:30 +0100
+MIME-Version: 1.0
+Content-Disposition: inline
+Content-Type: text/html;
+	charset=UTF-8
+Content-Transfer-Encoding: base64
+
+PGh0bWw+PGJvZHk+PHA+SGVsbG8gZnJvbSBIQ0wgTm90ZXM8L3A+PC9ib2R5PjwvaHRtbD4NCg==
