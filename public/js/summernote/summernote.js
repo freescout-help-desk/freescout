@@ -2400,9 +2400,23 @@ var WrappedRange = /** @class */ (function () {
             }
         }
 
+        // Inserting a block splits the paragraph and pads its empty left part with <br>.
+        var padding_brs = [];
         var result = childNodes.reverse().map(function (childNode) {
-            return rng.insertNode(childNode, !dom.isInline(childNode));
+            var node = rng.insertNode(childNode, !dom.isInline(childNode));
+            var prev = node.previousSibling;
+            if (!dom.isInline(node) && prev && dom.isPara(prev) && prev.childNodes.length == 1 && dom.isBR(prev.firstChild)) {
+                padding_brs.push(prev.firstChild);
+            }
+            return node;
         }).reverse();
+
+        // Nodes pasted before the block go in front of the padding <br>, which then adds an extra empty line.
+        padding_brs.forEach(function (br) {
+            if (br.previousSibling && br.parentNode && br.parentNode.lastChild == br) {
+                br.parentNode.removeChild(br);
+            }
+        });
 
         if (prev_to_remove) {
             prev_to_remove.remove();
