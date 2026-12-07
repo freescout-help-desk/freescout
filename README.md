@@ -41,6 +41,7 @@ If you want to support the project feel free to **star this repository**. It hel
   * Modern OAuth authentication for Microsoft Office 365 and Google Workspace.
   * [Progressive Web App](https://freescout.net/progressive-app/) for phones and desktops (installable from browser and sending Web Push notifications).
   * Native [S3 storage](https://github.com/freescout-help-desk/S3Storage) support.
+  * [MCP Server](https://freescout.net/mcp-server/).
   * Fully supports screen readers (for visually impaired).
   * Web installer & updater.
   * Starred conversations.
