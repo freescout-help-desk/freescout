@@ -185,6 +185,25 @@
 .dm .table-striped > tbody > tr:nth-of-type(odd) {
     background-color: #191a1e;
 }
+.dm table.dataTable tbody tr {
+    background-color: var(--fs-surface);
+}
+.dm table.dataTable.stripe tbody tr.odd {
+    background-color: var(--fs-surface-alt);
+}
+.dm table.dataTable.hover tbody tr:hover {
+    background-color: var(--fs-hover);
+}
+.dm table.dataTable thead th {
+    border-bottom-color: var(--fs-border);
+}
+.dm table.dataTable.row-border tbody td {
+    border-top-color: var(--fs-border);
+}
+.dm #laravel-logs a.llv-active {
+    background-color: var(--fs-row-active);
+    border-color: var(--fs-border-strong);
+}
 .dm .table > thead > tr > td.active,
 .dm .table > tbody > tr > td.active,
 .dm .table > tfoot > tr > td.active,
@@ -949,6 +968,27 @@
     color: #b3b3b3;
     background-color: #16171b;
     border-color: #393b3f;
+}
+.dm .dataTables_wrapper .dataTables_paginate .paginate_button {
+    color: var(--fs-text-soft) !important;
+}
+.dm .dataTables_wrapper .dataTables_paginate .paginate_button:hover {
+    color: var(--fs-text) !important;
+    background: var(--fs-hover);
+    border-color: var(--fs-border-strong);
+}
+.dm .dataTables_wrapper .dataTables_paginate .paginate_button.current,
+.dm .dataTables_wrapper .dataTables_paginate .paginate_button.current:hover {
+    color: var(--fs-accent-text) !important;
+    background: var(--fs-accent-soft);
+    border-color: var(--fs-accent-soft);
+}
+.dm .dataTables_wrapper .dataTables_paginate .paginate_button.disabled,
+.dm .dataTables_wrapper .dataTables_paginate .paginate_button.disabled:hover,
+.dm .dataTables_wrapper .dataTables_paginate .paginate_button.disabled:active {
+    color: var(--fs-text-muted) !important;
+    background: transparent;
+    border-color: transparent;
 }
 .dm .pager li > a,
 .dm .pager li > span {
@@ -1750,19 +1790,15 @@
     border-bottom: 1px solid #35373b;
     border-left: 1px solid #393b40;
 }
-.dm #conv-list-col {
+.dm #conv-list-col:not(.loaded) {
     background: linear-gradient(100deg,
             rgba(255, 255, 255, 0) 30%,
-            rgba(255, 255, 255, .85) 50%,
+            rgba(255, 255, 255, .06) 50%,
             rgba(255, 255, 255, 0) 70%) 120% 0 / 200% 100% no-repeat,
-        url("../../img/conv-list.png") 0 54px repeat-y #16171b;
-}
-.dm #conv-list-col-toggle {
-    border-left: 1px solid #393b40;
-    border-bottom: 1px solid #35373b;
+        url("../../img/conv-list-dark.png") 0 54px repeat-y #16171b;
 }
 .dm #conv-list-col-toggle:hover {
-    background-color: #1c1e21;
+    background-color: var(--fs-hover);
 }
 @media (max-width:991px) {
 .dm .sidebar-2col {
