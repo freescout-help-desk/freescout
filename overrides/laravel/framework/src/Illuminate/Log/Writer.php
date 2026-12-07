@@ -212,7 +212,7 @@ class Writer implements LogContract, PsrLoggerInterface
      */
     public function useFiles($path, $level = 'debug')
     {
-        $this->monolog->pushHandler($handler = new StreamHandler($path, $this->parseLevel($level)));
+        $this->monolog->pushHandler($handler = new SafeStreamHandler($path, $this->parseLevel($level)));
 
         $handler->setFormatter($this->getDefaultFormatter());
     }
@@ -228,7 +228,7 @@ class Writer implements LogContract, PsrLoggerInterface
     public function useDailyFiles($path, $days = 0, $level = 'debug')
     {
         $this->monolog->pushHandler(
-            $handler = new RotatingFileHandler($path, $days, $this->parseLevel($level))
+            $handler = new SafeRotatingFileHandler($path, $days, $this->parseLevel($level))
         );
 
         $handler->setFormatter($this->getDefaultFormatter());
