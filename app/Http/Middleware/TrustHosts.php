@@ -52,8 +52,14 @@ class TrustHosts
         $app_host = mb_strtolower(\Helper::getDomain());
 
         // Do not check during installation process.
-        if (// Right after finishing installation.
-            ($app_host == 'example.com' && preg_match("#^install/#", $request->path()))
+        $subdirectory = \Helper::getSubdirectory();
+        if ($subdirectory) {
+            $subdirectory_regex = '('.preg_quote(trim($subdirectory, '/').'/', '#').')?';
+        }
+
+        if (// Right after finishing installation
+            // Only "install/..." and "subdirectory/install/..." paths.
+            ($app_host == 'example.com' && preg_match("#^".$subdirectory_regex."install/#", $request->path()))
             // Beginning of installation.
             || (\Helper::isInstaller() && !\Helper::isInstalled())
         ) {
