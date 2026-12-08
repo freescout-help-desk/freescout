@@ -6272,9 +6272,9 @@ a.disabled:focus {
     width: 19px;
 }
 
-html[data-fs-mode="light"] .appearance-toggle .appearance-icon-light,
-html:not([data-fs-mode]) .appearance-toggle .appearance-icon-light,
-html[data-fs-mode="dark"] .appearance-toggle .appearance-icon-dark,
+html[data-fs-mode="light"] .appearance-toggle .appearance-icon-dark,
+html:not([data-fs-mode]) .appearance-toggle .appearance-icon-dark,
+html[data-fs-mode="dark"] .appearance-toggle .appearance-icon-light,
 html[data-fs-mode="auto"] .appearance-toggle .appearance-icon-auto {
     display: inline-block;
 }
