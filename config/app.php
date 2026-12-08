@@ -561,6 +561,16 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | "Spread the Word" dialog
+    |--------------------------------------------------------------------------
+    | A dialog asking to share a link to FreeScout is shown once to each
+    | administrator on the Dashboard. Set to false to never show it.
+    |-------------------------------------------------------------------------
+    */
+    'show_spread_the_word_dialog' => env('APP_SHOW_SPREAD_THE_WORD_DIALOG', true),
+
+    /*
+    |--------------------------------------------------------------------------
     | Limit non-admin users to only see customers with conversations
     | in mailboxes they are assigned to. This option does not affect admin users.
     | 

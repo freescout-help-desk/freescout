@@ -457,6 +457,11 @@ $(document).ready(function(){
 		setTimeout(adjustCustomerSidebarHeight, 2000);
 		watchCustomerSidebarHeight();
 	}
+
+	$('#spread-the-word-trigger').click(function(e) {
+		showSpreadTheWordDialog();
+		e.preventDefault();
+	});
 });
 
 /*function applyVoidLinks()
@@ -6889,4 +6894,9 @@ function initMergeCustomers()
 			}
 		});
 	});
+}
+
+function showSpreadTheWordDialog()
+{
+	$('#spread-the-word-modal').modal('show');
 }

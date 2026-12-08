@@ -69,8 +69,16 @@
 </div>
 @endsection
 
+@section('body_bottom')
+    @include('partials/spread_the_word_modal')
+@endsection
 
 @section('javascript')
     @parent
     initDashboard();
+    @if (!empty($show_spread_the_word_dialog))
+        $(document).ready(function(){
+            showSpreadTheWordDialog();
+        });
+    @endif
 @endsection

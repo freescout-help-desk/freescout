@@ -35,7 +35,17 @@ class SecureController extends Controller
         // Sort by name.
         $mailboxes = \Eventy::filter('dashboard.mailboxes', $mailboxes->sortBy('name'));
 
-        return view('secure/dashboard', ['mailboxes' => $mailboxes]);
+        // Show "Spread the Word" dialog to the user only once.
+        $show_spread_the_word_dialog = false;
+        if ($user->shouldShowSpreadTheWordDialog()) {
+            $user->markSpreadTheWordDialogShown();
+            $show_spread_the_word_dialog = true;
+        }
+
+        return view('secure/dashboard', [
+            'mailboxes'                   => $mailboxes,
+            'show_spread_the_word_dialog' => $show_spread_the_word_dialog,
+        ]);
     }
 
     /**

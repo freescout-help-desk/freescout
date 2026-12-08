@@ -6283,6 +6283,31 @@ html[data-fs-mode="auto"] .appearance-toggle .appearance-icon-auto {
     display: none;
 }
 
+#spread-the-word-modal .spread-the-word-buttons .btn {
+    min-width: 140px;
+    margin: 0 5px 10px 5px;
+    color: #fff;
+    font-weight: bold;
+}
+#spread-the-word-modal .spread-the-word-facebook {
+    background-color: #1877f2;
+    border-color: #1877f2;
+}
+#spread-the-word-modal .spread-the-word-facebook:hover,
+#spread-the-word-modal .spread-the-word-facebook:focus {
+    background-color: #1465d0;
+    border-color: #1465d0;
+}
+#spread-the-word-modal .spread-the-word-x {
+    background-color: #000;
+    border-color: #000;
+}
+#spread-the-word-modal .spread-the-word-x:hover,
+#spread-the-word-modal .spread-the-word-x:focus {
+    background-color: #333;
+    border-color: #333;
+}
+
 @media (max-width: 767px) {
     /* The menu sits in the collapsed nav, so the label is shown next to the icon */
     .appearance-toggle .appearance-label {

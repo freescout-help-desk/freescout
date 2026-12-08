@@ -59,6 +59,11 @@ class User extends Authenticatable
     /**
      * Statuses.
      */
+    // "Spread the Word" dialog settings.
+    const META_SPREAD_THE_WORD_SHOWN = 'stw';
+    const SPREAD_THE_WORD_MIN_DAYS = 7;
+    const SPREAD_THE_WORD_MIN_REPLIES = 10;
+
     const STATUS_ACTIVE = 1;
     const STATUS_DISABLED = 2;
     const STATUS_DELETED = 3;
@@ -120,7 +125,7 @@ class User extends Authenticatable
      * @var array
      */
     protected $hidden = [
-        'password', 'remember_token',
+        'password', 'remember_token', 'meta',
     ];
 
     /**
@@ -132,6 +137,7 @@ class User extends Authenticatable
 
     protected $casts = [
         'permissions' => 'array',
+        'meta' => 'array',
     ];
     
     public function __construct(array $attributes = array())
@@ -224,6 +230,114 @@ class User extends Authenticatable
     public function isAdmin()
     {
         return $this->role == self::ROLE_ADMIN;
+    }
+
+    /**
+     * Get all user meta values as array.
+     *
+     * @return array
+     */
+    public function getMetas()
+    {
+        return is_array($this->meta) ? $this->meta : [];
+    }
+
+    /**
+     * Set all user meta values (the user is not saved).
+     *
+     * @param array $data
+     */
+    public function setMetas($data)
+    {
+        $this->meta = $data;
+    }
+
+    /**
+     * Get user meta value.
+     *
+     * @param string $key
+     * @param mixed  $default
+     *
+     * @return mixed
+     */
+    public function getMeta($key, $default = null)
+    {
+        $metas = $this->getMetas();
+
+        if (isset($metas[$key])) {
+            return $metas[$key];
+        } else {
+            return $default;
+        }
+    }
+
+    /**
+     * Set user meta value (the user is not saved).
+     *
+     * @param string $key
+     * @param mixed  $value
+     */
+    public function setMeta($key, $value)
+    {
+        $metas = $this->getMetas();
+        $metas[$key] = $value;
+        $this->setMetas($metas);
+    }
+
+    /**
+     * Check if "Spread the Word" dialog should be shown to the user.
+     *
+     * The dialog is shown only once to an administrator who has been using
+     * the app for a while: the account is old enough and the user has sent
+     * enough replies to customers.
+     *
+     * @return bool
+     */
+    public function shouldShowSpreadTheWordDialog()
+    {
+        if (!config('app.show_spread_the_word_dialog')) {
+            return false;
+        }
+
+        if (!$this->isAdmin()) {
+            return false;
+        }
+
+        // The dialog has already been shown.
+        if ($this->getMeta(self::META_SPREAD_THE_WORD_SHOWN)) {
+            return false;
+        }
+
+        // The account is too new.
+        if (!$this->created_at
+            || $this->created_at->gt(Carbon::now()->subDays(self::SPREAD_THE_WORD_MIN_DAYS))
+        ) {
+            return false;
+        }
+
+        if ($this->created_at->lt(Carbon::now()->subDays(50))) {
+            return true;
+        }
+
+        // Not enough replies sent. Fetch only the needed number of IDs
+        // (uses the [created_by_user_id, created_at] index).
+        $replies_count = Thread::where('created_by_user_id', $this->id)
+            ->where('type', Thread::TYPE_MESSAGE)
+            ->where('state', Thread::STATE_PUBLISHED)
+            ->take(self::SPREAD_THE_WORD_MIN_REPLIES)
+            ->pluck('id')
+            ->count();
+
+        return $replies_count >= self::SPREAD_THE_WORD_MIN_REPLIES;
+    }
+
+    /**
+     * Remember that "Spread the Word" dialog has been shown to the user.
+     */
+    public function markSpreadTheWordDialogShown()
+    {
+        $this->setMeta(self::META_SPREAD_THE_WORD_SHOWN, Carbon::now()->timestamp);
+        $this->save();
     }
 
     /**

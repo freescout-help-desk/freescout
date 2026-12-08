@@ -311,6 +311,10 @@
             <div class="footer">
                 @if (!\Eventy::filter('footer.text', ''))
                     &copy; 2018-{{ date('Y') }} <a href="{{ config('app.freescout_url') }}" target="blank">{{ \Config::get('app.name') }}</a> — {{ __('Free open source help desk & shared mailbox') }}
+                    @if (Route::is('dashboard'))
+                        <br/>
+                        <a href="#" id="spread-the-word-trigger"><u>{{ __('Spread the Word') }}</u></a>
+                    @endif
                 @else
                     {!! \Eventy::filter('footer.text', '') !!}
                 @endif
