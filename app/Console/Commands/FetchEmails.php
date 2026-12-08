@@ -1373,15 +1373,35 @@ class FetchEmails extends Command
     public function saveBounceData($new_thread, $bounced_message_id, $from)
     {
         // Try to find bounced thread by Message-ID.
+        // Message-ID of the bounced email is taken from the incoming (unauthenticated) email,
+        // so it must be signed by FreeScout: the hash is verified the same way as for replies.
+        // The bounced thread must also belong to the mailbox the bounce has been fetched from.
         $bounced_thread = null;
         if ($bounced_message_id) {
             $prefixes = [
                 $this->formatMessageIdPrefix(\MailHelper::MESSAGE_ID_PREFIX_REPLY_TO_CUSTOMER),
                 $this->formatMessageIdPrefix(\MailHelper::MESSAGE_ID_PREFIX_AUTO_REPLY),
             ];
-            preg_match('/^('.implode('|', $prefixes).')\-(\d+)\-/', $bounced_message_id, $matches);
-            if (!empty($matches[2])) {
-                $bounced_thread = Thread::find($matches[2]);
+            preg_match('/^('.implode('|', $prefixes).')\-(\d+)\-([a-z0-9]+)(?:@|$)/', $bounced_message_id, $matches);
+            if (!empty($matches[2]) && !empty($matches[3])) {
+                // No backward compatibility for unsigned Message-IDs for security reasons.
+                if (strlen($matches[3]) == 16
+                    && \MailHelper::checkMessageIdHash($matches[3], \MailHelper::getMessageIdHash($matches[2]))
+                ) {
+                    $candidate_thread = Thread::find($matches[2]);
+
+                    if ($candidate_thread
+                        && $candidate_thread->conversation
+                        && $new_thread->conversation
+                        && (int)$candidate_thread->conversation->mailbox_id === (int)$new_thread->conversation->mailbox_id
+                    ) {
+                        $bounced_thread = $candidate_thread;
+                    } else {
+                        $this->line('['.date('Y-m-d H:i:s').'] Bounced thread does not belong to the mailbox the bounce was fetched from: '.$bounced_message_id);
+                    }
+                } else {
+                    $this->line('['.date('Y-m-d H:i:s').'] Invalid hash in the bounced Message-ID: '.$bounced_message_id);
+                }
             }
         }
 
