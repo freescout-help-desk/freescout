@@ -2414,6 +2414,8 @@ button.conv-checkbox-clear {
 .conv-numnav i {
     cursor: pointer;
     font-size: 15px;
+    position: relative;
+    top: -2px;
 }
 .conv-numnav i:hover {
     color: #364a5a;
@@ -2678,7 +2680,7 @@ button.conv-checkbox-clear {
     color: #a5b2bd;
 }
 .thread-to-first .glyphicon {
-    top: 2px;
+    top: -1px;
 }
 .thread-to-first:hover {
     text-decoration: none;
