@@ -482,6 +482,8 @@
             "vendor/laravel/framework/src/Illuminate/Validation/Factory.php",
             "vendor/laravel/framework/src/Illuminate/Validation/ValidationRuleParser.php",
             "vendor/laravel/framework/src/Illuminate/Validation/DatabasePresenceVerifier.php",
+            "vendor/laravel/framework/src/Illuminate/Validation/ValidationData.php",
+            "vendor/laravel/framework/src/Illuminate/Validation/Validator.php",
             "vendor/laravel/framework/src/Illuminate/Foundation/Validation/ValidatesRequests.php",
             "vendor/chumper/zipper/src/Chumper/Zipper/Zipper.php",
             "vendor/psy/psysh/src/Shell.php",
