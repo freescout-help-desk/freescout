@@ -579,7 +579,8 @@ class CustomersController extends Controller
         $this->checkLimitVisibility($customer2);
 
         // Ensure customers are different
-        if ($id === $customer2->id) {
+        // Compare as integers: $id comes from the route as a string, and not_in is now strict.
+        if ((int) $id === (int) $customer2->id) {
             return redirect()->back()->with('error', __('Cannot merge the same customer'));
         }
 
