@@ -81,9 +81,13 @@ class ValidationData
     {
         $results = [];
 
-        $value = Arr::get($masterData, $attribute, '__missing__');
+        // Use a unique object as the "missing" marker: a user can submit the literal
+        // string "__missing__" as a value (GHSA-f3ph-5p6j-34xr).
+        $missing = new \stdClass;
 
-        if ($value !== '__missing__') {
+        $value = Arr::get($masterData, $attribute, $missing);
+
+        if ($value !== $missing) {
             Arr::set($results, $attribute, $value);
         }
 
