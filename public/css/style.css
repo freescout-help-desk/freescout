@@ -10,7 +10,7 @@
     --fs-accent:          #2563eb;
     --fs-accent-hover:    #1d4ed8;
     --fs-accent-text:     #1f49ad;   /* text on soft accent backgrounds */
-    --fs-accent-text-soft:   #5b7fd0;
+    --fs-accent-text-soft:   #3f64b8;
     --fs-accent-soft:     #e8eefc;   /* selected folder, active nav item */
     --fs-accent-ring:     rgba(25, 90, 240, 0.18);
     --fs-selection-bg:    #bcd0fb;   /* selected text */
@@ -32,6 +32,7 @@
     --fs-text:            #111827;
     --fs-text-soft:       #374151;
     --fs-text-muted:      #6b7280;
+    --fs-text-faint:      #8190a0;   /* secondary hints: help text, disabled labels (about 3.3:1 on white, below AA 4.5) */
     --fs-icon:            #4b5563;
 
     /* Thread tints in a conversation */
@@ -87,6 +88,7 @@
     --fs-nav-accent-text: #bcd0ff;
     --fs-nav-accent-soft: #1b2a4a;
     --fs-accent-text-soft:   var(--fs-accent-text);
+    --fs-text-faint:      var(--fs-text-muted);
 }
 
 /* Remove black outline when clicking on links in Chrome */
@@ -267,7 +269,7 @@ body.user-is-guest {
 }
 .sidebar-menu > li > a:hover .glyphicon {
     text-decoration: none;
-    color: #72808e;
+    color: var(--fs-text-faint);
 }
 .sidebar-menu .active a,
 .sidebar-menu .active .glyphicon {
@@ -319,7 +321,7 @@ body.user-is-guest {
     background-color: #fff;
 }
 .sidebar-menu a.no-active {
-    color: #93a1af;
+    color: var(--fs-text-faint);
 }
 .sidebar-buttons {
     padding-left: 15px;
@@ -706,7 +708,7 @@ a.navbar-brand:hover img {
 }
 .dropdown-menu a.disabled,
 .dropdown-menu a.disabled:hover {
-    color: #a5b2bd;
+    color: var(--fs-text-faint);
     background-color: transparent;
 }
 .nav-user {
@@ -777,7 +779,7 @@ select.placeholdered {
     margin-left: -1px;
 }
 label.disabled {
-    color: #93a1af;
+    color: var(--fs-text-faint);
 }
 label.checkbox,
 label.radio {
@@ -914,7 +916,7 @@ select[multiple].input-md {
     height: auto;
 }
 .btn-group-xs .btn-default {
-    color: #72808e;
+    color: var(--fs-text-faint);
 }
 .btn-group-xs .btn-default:hover {
     color: #4f5d6b;
@@ -930,7 +932,7 @@ select[multiple].input-md {
     border-radius: 3px;
 }
 .form-help {
-    color: #93a1af;
+    color: var(--fs-text-faint);
     display: block;
     font-size: 13.4px;
     margin: 4px 0 0;
@@ -948,7 +950,7 @@ select[multiple].input-md {
     border-radius: 14px;
 }
 .btn-trans {
-    color: #93a1af;
+    color: var(--fs-text-faint);
     background-color: transparent;
     border-color: #d3dae0;
 }
@@ -1052,7 +1054,7 @@ a h4 {
     white-space: nowrap;
 }
 .card > p {
-    color: #93a1af;
+    color: var(--fs-text-faint);
     font-size: 14px;
     margin: 0 0 0 66px;
 }
@@ -1236,7 +1238,7 @@ a h4 {
     font-weight: var(--fs-weight-strong);
 }
 .dash-card a.dash-card-list-item {
-    color: #93a1af;
+    color: var(--fs-text-faint);
 }
 .dash-card a.dash-card-list-item:hover {
     text-decoration: underline;
@@ -1264,7 +1266,7 @@ a h4 {
     border-color: var(--fs-border);
 }
 .dash-card .waiting-since {
-    color: #93a1af;
+    color: var(--fs-text-faint);
     font-size: 12.4px;
     margin-left: 4px;
 }
@@ -1323,7 +1325,7 @@ a h4 {
 .dash-card a.dash-card-item-empty,
 .dash-card a.dash-card-item-empty:hover,
 .dash-card a.dash-card-item-empty:focus {
-    color: #93a1af;
+    color: var(--fs-text-faint);
 }
 
 @media (max-width:582px) {
@@ -1364,7 +1366,7 @@ https://github.com/freescout-help-desk/freescout/issues/4354
 .note-editor .btn-default:hover {
     background-color: #e6e6e6;
     border-color: #e6e6e6;
-    color: #72808e;
+    color: var(--fs-text-faint);
 }
 .note-editor .note-actions .btn-default.active,
 .note-editor .note-actions .btn-default:hover {
@@ -1418,7 +1420,7 @@ https://github.com/freescout-help-desk/freescout/issues/4354
     /*border-top: 1px solid #ddd;*/
     background-color: #f9fafa;
     text-align: right;
-    color: #72808e;
+    color: var(--fs-text-faint);
 }
 .note-bottom-div {
     margin: 0 4px;
@@ -1457,7 +1459,7 @@ https://github.com/freescout-help-desk/freescout/issues/4354
     color: #53b961;
 }
 .draft-saved {
-    color: #a5b2bd;
+    color: var(--fs-text-faint);
     font-size: 12.4px;
     float: left;
     position: relative;
@@ -1601,7 +1603,7 @@ https://github.com/freescout-help-desk/freescout/issues/4354
     color: #b6bec6;
 }
 .customer-social-profiles a:hover {
-    color: #72808e;
+    color: var(--fs-text-faint);
     text-decoration: none;
 }
 .profile-preview {
@@ -1635,11 +1637,11 @@ https://github.com/freescout-help-desk/freescout/issues/4354
     /*white-space: nowrap;*/
     display: block;
     margin-top: 2px;
-    color: #93a1af;
+    color: var(--fs-text-faint);
     line-height: 16px;
 }
 .customer-contacts li a:hover {
-    color: #93a1af;
+    color: var(--fs-text-faint);
 }
 .customer-contacts li i {
     color: #b5c1cc;
@@ -1657,7 +1659,7 @@ https://github.com/freescout-help-desk/freescout/issues/4354
 }
 .customer-section {
     margin-top: 9px;
-    color: #93a1af;
+    color: var(--fs-text-faint);
     word-wrap: break-word;
 }
 .customer-extra .customer-section {
@@ -1668,7 +1670,7 @@ https://github.com/freescout-help-desk/freescout/issues/4354
 .customer-divider {
     display: block;
     text-align: center;
-    color: #93a1af;
+    color: var(--fs-text-faint);
     font-size: 1.5em;
     margin: 12px 0 18px;
     line-height: 6px;
@@ -1854,7 +1856,7 @@ table.table-conversations td.conv-subject {
     /*padding-bottom: 6px;*/
 }
 table.table-conversations td.conv-attachment {
-    color: #93a1af;
+    color: var(--fs-text-faint);
     vertical-align: top;
     padding: 23px 0 0 0;
     text-align: center;
@@ -1876,7 +1878,7 @@ table.table-conversations td.conv-attachment {
     font-size: 13.4px;
 }
 .table-conversations .conv-spam td p {
-    color: #93a1af;
+    color: var(--fs-text-faint);
 }
 .table-conversations td .conv-preview {
     color: #7f8896;
@@ -1916,7 +1918,7 @@ table.table-conversations td.conv-attachment {
     margin-bottom: -1px;
 }
 .table-conversations .conv-spam .conv-customer a {
-    color: #93a1af;
+    color: var(--fs-text-faint);
 }
 .table-conversations .conv-attachment {
     width: 20px;
@@ -1932,7 +1934,7 @@ table.table-conversations td.conv-attachment {
 .table-conversations .conv-attachment-mobile
 {
     font-size: 12px;
-    color: #93a1af;
+    color: var(--fs-text-faint);
     margin-right: 3px;
     display:none;
 }
@@ -1945,7 +1947,7 @@ table.table-conversations td.conv-attachment {
 .table-conversations .conv-thread-count span {
     background: #f8f9f9;
     border: 1px solid #d6dde3;
-    color: #a5b2bd;
+    color: var(--fs-text-faint);
     font-size: 11px;
     font-weight: 400;
     padding: .1em .4em;
@@ -1990,7 +1992,7 @@ table.table-conversations td.conv-attachment {
 .table-conversations .conv-number i {
     font-size: 10px;
     margin-right: 2px;
-    color: #93a1af;
+    color: var(--fs-text-faint);
 }
 .table-conversations .conv-date {
     width: 138px;
@@ -2008,28 +2010,28 @@ table.table-conversations td.conv-attachment {
     font-weight: var(--fs-weight-body);
 }
 .table-conversations .glyphicon-earphone {
-    color: #93a1af;
+    color: var(--fs-text-faint);
 }
 .table-conversations .glyphicon-comment {
-    color: #93a1af;
+    color: var(--fs-text-faint);
 }
 .table-pager {
     float: right;
 }
 .table-pager a.pager-nav {
     display: inline-block;
-    color: #a5b2bd;
+    color: var(--fs-text-faint);
     padding: 4px 0;
     width: 25px;
     line-height: 24px;
     font-size: 16px;
 }
 .table-pager a.pager-nav.disabled {
-    color: #a5b2bd;
+    color: var(--fs-text-faint);
     opacity: 0.3;
 }
 .table-pager a.pager-nav.disabled:hover {
-    color: #a5b2bd;
+    color: var(--fs-text-faint);
 }
 .table-pager a.pager-nav:hover {
     color: #333;
@@ -2187,7 +2189,7 @@ button.conv-checkbox-clear {
     }
     /* The link's ellipsis truncates the assignee, so it gets the assignee's style */
     .table-conversations td.conv-customer a {
-        color: #93a1af;
+        color: var(--fs-text-faint);
         font-weight: normal;
     }
     .conv-customer-line {
@@ -2198,7 +2200,7 @@ button.conv-checkbox-clear {
         font-weight: bold;
     }
     .conv-spam .conv-customer-line {
-        color: #93a1af;
+        color: var(--fs-text-faint);
     }
     /* Leave room for the counter and the assignee */
     .conv-customer-name {
@@ -2402,7 +2404,7 @@ button.conv-checkbox-clear {
     float: right;
     margin: 0 -145px 0 8px;
     position: relative;
-    color: #93a1af;
+    color: var(--fs-text-faint);
     top: 5px;
 }
 .conv-numnav strong {
@@ -2575,7 +2577,7 @@ button.conv-checkbox-clear {
     height: 22px;
 }
 .customer-trigger a {
-    color: #93a1af;
+    color: var(--fs-text-faint);
 }
 .customer-trigger a:hover,
 .customer-trigger a:focus {
@@ -2677,7 +2679,7 @@ button.conv-checkbox-clear {
 .thread-info-icon,
 .thread-to-first {
     margin-right: 1px;
-    color: #a5b2bd;
+    color: var(--fs-text-faint);
 }
 .thread-to-first .glyphicon {
     top: -1px;
@@ -2693,7 +2695,7 @@ button.conv-checkbox-clear {
     line-height: 14px;
 }
 .thread-recipients strong {
-    color: #72808e;
+    color: var(--fs-text-faint);
 }
 .thread-recipients .text-warning strong {
     color: inherit;
@@ -2721,7 +2723,7 @@ button.conv-checkbox-clear {
 .thread-meta {
     font-size: 12.5px;
     margin: 15px 0 0 0;
-    color: #a5b2bd;
+    color: var(--fs-text-faint);
     display: block;
 }
 .thread-meta .glyphicon {
@@ -2735,7 +2737,7 @@ button.conv-checkbox-clear {
     cursor: pointer;
     /*right: 5px;*/
     right: 7px;
-    color: #a5b2bd;
+    color: var(--fs-text-faint);
 }
 .thread-options .dropdown-toggle {
     /*padding: 4px 8px;*/
@@ -2776,7 +2778,7 @@ button.conv-checkbox-clear {
 .thread-type-lineitem .thread-message {
     padding-top: 12px;
     padding-bottom: 9px;
-    color: #a5b2bd;
+    color: var(--fs-text-faint);
     font-size: 12px;
 }
 .thread-type-lineitem .thread-header {
@@ -2873,7 +2875,7 @@ button.conv-checkbox-clear {
     padding-left: 3px;
 }
 .thread-attachments i.glyphicon-paperclip {
-    color: #a5b2bd;
+    color: var(--fs-text-faint);
     font-size: 14px;
     position: absolute;
     top: 12px;
@@ -2886,7 +2888,7 @@ button.conv-checkbox-clear {
 .thread-attachments a.disabled,
 .thread-attachments a.disabled:hover,
 .thread-attachments a.disabled:focus {
-    color: #93a1af;
+    color: var(--fs-text-faint);
     text-decoration: none;
     cursor: default;
 }
@@ -2929,7 +2931,7 @@ button.conv-checkbox-clear {
     position: absolute;
     left: 20px;
     padding: 1px 5px;
-    color: #a5b2bd;
+    color: var(--fs-text-faint);
     text-align: center;
     top: 75px;
 }*/
@@ -3904,7 +3906,7 @@ ul.sidebar-block-list {
 }
 .select2-container--default .select2-selection--multiple .select2-selection__choice__remove {
     float: right;
-    color: #a5b2bd;
+    color: var(--fs-text-faint);
     margin-right: 0;
     margin-left: 2px;
 }
@@ -4024,7 +4026,7 @@ ul.sidebar-block-list {
     margin: 0;
 }
 .web-notifications-header a {
-    color: #93a1af;
+    color: var(--fs-text-faint);
 }
 .web-notifications-header a:hover,
 .web-notifications-header a:focus {
@@ -4105,7 +4107,7 @@ ul.sidebar-block-list {
     font-size: 13px;
 }
 .web-notification-msg-preview {
-    color: #93a1af;
+    color: var(--fs-text-faint);
     font-size: 13.4px;
     overflow: hidden!important;
     -o-text-overflow: ellipsis!important;
@@ -4197,7 +4199,7 @@ ul.sidebar-block-list {
     margin-top: 2px;
 }
 .module-details {
-    color: #93a1af;
+    color: var(--fs-text-faint);
 }
 .module-wrap {
     margin-left: 144px;
@@ -4277,23 +4279,23 @@ ul.sidebar-block-list {
     background-color: #f1f3f5;
 }
 .customers-pager a.disabled {
-    color: #93a1af;
+    color: var(--fs-text-faint);
     opacity: 0.3;
 }
 .customers-pager a {
-    color: #93a1af;
+    color: var(--fs-text-faint);
     padding-right: 8px;
     text-decoration: none !important;
 }
 .customers-pager a.disabled:hover {
-    color: #93a1af;
+    color: var(--fs-text-faint);
 }
 .customers-pager a:hover {
     color: #333;
 }
 /* Customers list: table view */
 .customers-view-switch {
-    color: #93a1af;
+    color: var(--fs-text-faint);
     cursor: pointer;
     margin-left: 6px;
     font-size: 13px;
@@ -4320,7 +4322,7 @@ ul.sidebar-block-list {
     padding-top: 8px;
     padding-bottom: 8px;
     border-bottom: 1px solid #ddd;
-    color: #93a1af;
+    color: var(--fs-text-faint);
 }
 .customers-list-row,
 .customers-list-row:hover,
@@ -4414,7 +4416,7 @@ ul.sidebar-block-list {
     position: absolute;
     left: 19px;
     padding: 6px 10px;
-    color: #a5b2bd;
+    color: var(--fs-text-faint);
 }
 .panel-sortable .handle .glyphicon {
     font-size: 9px;
@@ -4659,7 +4661,7 @@ body.print {
     flex: 1;
 }
 .icon-info {
-    color: #a5b2bd;
+    color: var(--fs-text-faint);
     cursor: help;
     display: inline-block;
     font-size: 15px;
@@ -4672,7 +4674,7 @@ body.print {
     top: 0;
 }
 .help-icon {
-    color: #a5b2bd;
+    color: var(--fs-text-faint);
     cursor: pointer;
     display: inline-block;
     font-size: 15px;
@@ -4680,7 +4682,7 @@ body.print {
 }
 a.help-icon:focus,
 a.help-icon:hover {
-    color: #a5b2bd;
+    color: var(--fs-text-faint);
     text-decoration: none;
 }
 .popover {
@@ -4690,16 +4692,16 @@ a.help-icon:hover {
 }
 .descr-block {
     margin: 20px;
-    color: #93a1af;
+    color: var(--fs-text-faint);
 }
 .block-help {
-    color: #93a1af;
+    color: var(--fs-text-faint);
     display: block;
     font-size: 13.4px;
     margin: 4px 0 9px;
 }
 .block-help a {
-    color: #93a1af;
+    color: var(--fs-text-faint);
 }
 .block-help a:hover {
     color: var(--fs-link-hover);
@@ -4733,7 +4735,7 @@ a.help-icon:hover {
 .help-link,
 .help-link:hover,
 .help-link:focus {
-    color: #93a1af!important;
+    color: var(--fs-text-faint)!important;
 }
 .help-link:hover {
     text-decoration: underline;
@@ -4741,7 +4743,7 @@ a.help-icon:hover {
 .link-grey,
 .link-grey:hover,
 .link-grey:focus {
-    color: #93a1af!important;
+    color: var(--fs-text-faint)!important;
     text-decoration: none!important;
 }
 .link-grey:hover {
@@ -4750,7 +4752,7 @@ a.help-icon:hover {
 }
 .link-grey-blue,
 .link-grey-blue:focus {
-    color: #93a1af!important;
+    color: var(--fs-text-faint)!important;
     text-decoration: none!important;
 }
 .link-grey-blue:hover {
@@ -4779,7 +4781,7 @@ a.help-icon:hover {
     font-size: 21px;
 }
 .wizard-header p {
-    color: #93a1af;
+    color: var(--fs-text-faint);
     font-size: 15px;
     margin: 0;
 }
@@ -4871,10 +4873,10 @@ a.help-icon:hover {
 }
 .empty-content i {
     font-size: 57px;
-    color: #a5b2bd;
+    color: var(--fs-text-faint);
 }
 .empty-content p {
-    color: #a5b2bd;
+    color: var(--fs-text-faint);
     font-size: 16px;
     padding: 0 5%;
 }
@@ -4951,7 +4953,7 @@ a.text-danger:focus {
 a.selected,
 a.selected:hover,
 a.selected:focus {
-    color: #93a1af;
+    color: var(--fs-text-faint);
     text-decoration: none;
 }
 .break-words {
@@ -5007,7 +5009,7 @@ a.disabled:focus {
 }
 .icon-large {
     font-size: 57px;
-    color: #a5b2bd;
+    color: var(--fs-text-faint);
 }
 #user-photo-delete {
     line-height: 25px;
@@ -5193,7 +5195,7 @@ a.disabled:focus {
     position: absolute;
     top: 0;
     right: 7px;
-    color: #93A1AF;
+    color: var(--fs-text-faint);
 }
 .alert .glyphicon {
     vertical-align: text-top;
@@ -5339,7 +5341,7 @@ a.disabled:focus {
     border-radius: 0;
 }
 .chat-preview {
-    color: #93a1af;
+    color: var(--fs-text-faint);
     font-size: 13.4px;
     display: inline-block;
     padding-top: 1px;
@@ -6035,10 +6037,21 @@ a.disabled:focus {
         margin-bottom: -3px;
     }
 
-    .table-conversations td.conv-customer a,
+    .table-conversations td.conv-customer a {
+        padding-bottom: 19px;
+        padding-top: 19px;
+    }
     .table-conversations td.conv-subject a {
-        padding-bottom: 16px;
-        padding-top: 16px;
+        margin-top: 0;
+        padding-bottom: 15px;
+        padding-top: 15px;
+    }
+    /* The star lines up with the first line of the subject */
+    table.table-conversations td.conv-attachment {
+        padding-top: 14px;
+    }
+    .table.table-conversations tr.has-date-actor td.conv-date a {
+        margin-top: 15px;
     }
 
     .table-conversations .conv-date {

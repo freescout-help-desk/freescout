@@ -78,6 +78,11 @@
         $columns[] = 'date';
 
         $col_counter = 6;
+
+        $active_count = null;
+        if (isset($folder->active_count) && !$folder->isIndirect()) {
+            $active_count = $folder->getActiveCount();
+        }
     @endphp
 
     @if (empty($is_ajax))
@@ -86,7 +91,7 @@
 
     <table class="table-conversations table @if (!empty($params['show_mailbox']))show-mailbox @endif" data-page="{{ (int)request()->get('page', 1) }}" @foreach ($params as $param_name => $param_value) data-param_{{ $param_name }}="{{ $param_value }}" @endforeach @if (!empty($conversations_filter)) @foreach ($conversations_filter as $filter_field => $filter_value) data-filter_{{ $filter_field }}="{{ $filter_value }}" @endforeach @endif @foreach ($sorting as $sorting_name => $sorting_value) data-sorting_{{ $sorting_name }}="{{ $sorting_value }}" @endforeach >
         @if (!empty($folder->id) && count($conversations))
-            <caption class="conv-table-caption @if ($folder_action_label) conv-table-caption-with-action @endif"><div class="conv-table-title"><h1>{{ $folder->getTypeName() }}</h1><span class="conv-table-count">{{ __(':count conversations', ['count' => $conversations->total()]) }}</span>@if ($folder_action_label)<a href="#" class="btn btn-primary conv-table-action mailbox-empty-folder">{{ $folder_action_label }}</a>@endif</div></caption>
+            <caption class="conv-table-caption @if ($folder_action_label) conv-table-caption-with-action @endif"><div class="conv-table-title"><h1>{{ $folder->getTypeName() }}</h1><span class="conv-table-count">{{ __(':count conversations', ['count' => ($active_count != null ? $active_count : $conversations->total())]) }}{{--@if ($active_count && $conversations->total() != $active_count) &nbsp;·&nbsp; {{ $active_count }} {{ __('active') }} @endif--}}</span>@if ($folder_action_label)<a href="#" class="btn btn-primary conv-table-action mailbox-empty-folder">{{ $folder_action_label }}</a>@endif</div></caption>
         @endif
         <colgroup>
             {{-- todo: without this column table becomes not 100% wide --}}
@@ -261,8 +266,8 @@
                         @if ($conversations->total())
                             {!! __safe_raw_html(':count conversations', ['count' => '<strong>'.$conversations->total().'</strong>']) !!}&nbsp;·&nbsp; 
                         @endif
-                        @if (isset($folder->active_count) && !$folder->isIndirect())
-                            <strong>{{ $folder->getActiveCount() }}</strong> {{ __('active') }}&nbsp;·&nbsp; 
+                        @if ($active_count)
+                            <strong>{{ $active_count }}</strong> {{ __('active') }}&nbsp;·&nbsp; 
                         @endif
                         @if ($conversations)
                             <strong>{{ $conversations->firstItem() }}</strong>-<strong>{{ $conversations->lastItem() }}</strong>
