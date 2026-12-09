@@ -645,6 +645,11 @@ class FetchEmails extends Command
             // Detect prev thread
             $is_reply = false;
             $prev_thread = null;
+            // The previous thread was found by an unsigned Message-ID and the sender is not listed
+            // in the conversation, but has an address on the same domain as the customer side
+            // (a member of a group the customer wrote to): the customer and CC must not be changed.
+            // https://github.com/freescout-help-desk/freescout/issues/5898
+            $prev_thread_restricted = false;
             $user_id = null;
             $user = null; // for user reply only
             $message_from_customer = true;
@@ -780,17 +785,6 @@ class FetchEmails extends Command
 
             $prev_message_ids = array_values(array_unique($prev_message_ids));
 
-            // To and Cc of the email and the mailbox's own addresses: used to recognize
-            // replies from members of a group (distribution list) the customer wrote to.
-            // https://github.com/freescout-help-desk/freescout/issues/5898
-            $participant_recipients = array_values(array_unique(array_merge(
-                $this->formatEmailList($message->getTo()),
-                $this->formatEmailList($message->getCc())
-            )));
-            $participant_own_emails = array_map(function ($value) {
-                return Email::sanitizeEmail($value);
-            }, $mailbox->getEmails());
-
             # Try to get the thread traversing the possible prev_message_ids
             foreach ($prev_message_ids as $i => $prev_message_id) {
 
@@ -798,6 +792,7 @@ class FetchEmails extends Command
                 // Becomes true only if previous thread has been found by a Message-ID
                 // signed by FreeScout (hash is verified).
                 $prev_thread_verified = false;
+                $prev_thread_restricted = false;
                 if (!$prev_message_id) {
                     continue;
                 }
@@ -913,7 +908,10 @@ class FetchEmails extends Command
                             // could hijack the conversation and replace its customer.
                             $prev_thread = Thread::where('message_id', $prev_message_id)->first();
 
-                            if ($prev_thread && !$this->isConversationParticipant($prev_thread->conversation, $from, $participant_recipients, $participant_own_emails)) {
+                            if ($prev_thread
+                                && !$this->isConversationParticipant($prev_thread->conversation, $from)
+                                && !$this->isConversationColleague($prev_thread->conversation, $from, $mailbox->getEmails())
+                            ) {
                                 $this->line('['.date('Y-m-d H:i:s').'] Sender '.$from.' is not a participant of the conversation found by unhashed Message-ID: '.$prev_message_id);
                                 $prev_thread = null;
                             }
@@ -1035,11 +1033,17 @@ class FetchEmails extends Command
                         // A thread found by an unhashed Message-ID must belong to a conversation
                         // in which the sender participates (see above).
                         if ($prev_thread && !$prev_thread_verified
-                            && !$this->isConversationParticipant($prev_thread->conversation, $from, $participant_recipients, $participant_own_emails)
+                            && !$this->isConversationParticipant($prev_thread->conversation, $from)
                         ) {
-                            $this->line('['.date('Y-m-d H:i:s').'] Sender '.$from.' is not a participant of the conversation found by Message-ID. Ignoring the thread.');
-                            $prev_thread = null;
-                            $is_reply = false;
+                            if ($this->isConversationColleague($prev_thread->conversation, $from, $mailbox->getEmails())) {
+                                // Member of a group the customer wrote to: keep the thread,
+                                // but do not let the sender replace the customer or change CC.
+                                $prev_thread_restricted = true;
+                            } else {
+                                $this->line('['.date('Y-m-d H:i:s').'] Sender '.$from.' is not a participant of the conversation found by Message-ID. Ignoring the thread.');
+                                $prev_thread = null;
+                                $is_reply = false;
+                            }
                         }
                     }
 
@@ -1213,6 +1217,7 @@ class FetchEmails extends Command
                 'attachments' => $attachments,
                 'message'     => $message,
                 'is_bounce'   => $is_bounce,
+                'keep_customer' => $prev_thread_restricted,
                 'message_from_customer' => $message_from_customer,
                 'user'        => $user,
                 'date'        => $date,
@@ -1262,7 +1267,7 @@ class FetchEmails extends Command
                     // SendAutoReply listener will check bounce flag and will not send an auto reply if this is an auto responder.
                     // The bounce flag has to be set before the thread events are fired,
                     // so it is passed to saveCustomerThread().
-                    $new_thread = $this->saveCustomerThread($mailbox, $data['message_id'], $data['prev_thread'], $data['from'], $data['to'], $data['cc'], $data['bcc'], $data['subject'], $data['body'], $data['attachments'], $data['message']->getHeader(), $data['date'], !empty($data['is_bounce']));
+                    $new_thread = $this->saveCustomerThread($mailbox, $data['message_id'], $data['prev_thread'], $data['from'], $data['to'], $data['cc'], $data['bcc'], $data['subject'], $data['body'], $data['attachments'], $data['message']->getHeader(), $data['date'], !empty($data['is_bounce']), !empty($data['keep_customer']));
                 } else {
                     $this->line('['.date('Y-m-d H:i:s').'] Hook fetch_emails.should_save_thread returned false. Skipping message.');
                     $this->setSeen($message, $mailbox);
@@ -1463,21 +1468,12 @@ class FetchEmails extends Command
      * the customer, one of the customer's emails or is mentioned in From, To,
      * Cc or Bcc of any of the conversation's threads.
      *
-     * A member of a group (Google Group, distribution list) the customer wrote to
-     * is not listed in the conversation directly, but replies to the same email
-     * with the group address in To or Cc. So the sender is also accepted if the
-     * email is addressed to an address the customer wrote to (other than the
-     * mailbox's own addresses and the customer's addresses).
-     * https://github.com/freescout-help-desk/freescout/issues/5898
-     *
      * @param Conversation $conversation
      * @param string       $email
-     * @param array        $recipients  To and Cc of the incoming email
-     * @param array        $own_emails  Mailbox email and aliases
      *
      * @return bool
      */
-    public function isConversationParticipant($conversation, $email, $recipients = [], $own_emails = [])
+    public function isConversationParticipant($conversation, $email)
     {
         $email = Email::sanitizeEmail($email);
 
@@ -1510,7 +1506,7 @@ class FetchEmails extends Command
             return true;
         }
 
-        $threads = Thread::select(['id', 'type', 'from', 'to', 'cc', 'bcc'])
+        $threads = Thread::select(['id', 'from', 'to', 'cc', 'bcc'])
             ->where('conversation_id', $conversation->id)
             ->whereIn('type', [Thread::TYPE_MESSAGE, Thread::TYPE_CUSTOMER])
             ->where('state', Thread::STATE_PUBLISHED)
@@ -1526,38 +1522,76 @@ class FetchEmails extends Command
             }
         }
 
-        // The sender is not listed in the conversation: check if the email is addressed
-        // to a group the customer wrote to.
-        $recipients = array_filter(array_map([Email::class, 'sanitizeEmail'], (array)$recipients));
-        if (!$recipients) {
+        return false;
+    }
+
+    /**
+     * Check if the email address belongs to the same domain as someone on the customer side
+     * of the conversation: the customer, the customer's emails or addresses mentioned in
+     * customer's emails (From, To, Cc, Bcc), except for the mailbox's own addresses.
+     *
+     * It is used for replies from members of a group (Google Group, distribution list)
+     * the customer wrote to: such members are not listed in the conversation directly
+     * and the group membership can not be checked. A conversation found this way must
+     * not change its customer or CC.
+     * https://github.com/freescout-help-desk/freescout/issues/5898
+     *
+     * @param Conversation $conversation
+     * @param string       $email
+     * @param array        $own_emails  Mailbox email and aliases
+     *
+     * @return bool
+     */
+    public function isConversationColleague($conversation, $email, $own_emails = [])
+    {
+        $email = Email::sanitizeEmail($email);
+
+        if (!$conversation || !$email || !strstr($email, '@')) {
             return false;
         }
 
-        // Addresses which do not prove membership in a group.
-        $excluded = array_filter(array_map([Email::class, 'sanitizeEmail'], array_merge(
-            (array)$own_emails,
-            [$email, $conversation->customer_email]
-        )));
+        $domain = strtolower(substr(strrchr($email, '@'), 1));
+        if (!$domain) {
+            return false;
+        }
+
+        $own_emails = array_map('strtolower', array_filter(array_map([Email::class, 'sanitizeEmail'], (array)$own_emails)));
+
+        $emails = array_merge(
+            [$conversation->customer_email],
+            $conversation->getCcArray(),
+            $conversation->getBccArray()
+        );
+
         if ($conversation->customer_id) {
-            $excluded = array_merge(
-                $excluded,
+            $emails = array_merge(
+                $emails,
                 Email::where('customer_id', $conversation->customer_id)->pluck('email')->toArray()
             );
         }
-        $excluded = array_map('strtolower', $excluded);
 
-        // Addresses the customer wrote to or copied: group addresses.
-        $group_emails = array_merge($conversation->getCcArray(), $conversation->getBccArray());
+        $threads = Thread::select(['id', 'from', 'to', 'cc', 'bcc'])
+            ->where('conversation_id', $conversation->id)
+            ->where('type', Thread::TYPE_CUSTOMER)
+            ->where('state', Thread::STATE_PUBLISHED)
+            ->get();
+
         foreach ($threads as $thread) {
-            if ($thread->type == Thread::TYPE_CUSTOMER) {
-                $group_emails = array_merge($group_emails, (array)$thread->getTo(), (array)$thread->getCc(), (array)$thread->getBcc());
-            }
+            $emails = array_merge(
+                $emails,
+                [$thread->from],
+                (array)$thread->getTo(),
+                (array)$thread->getCc(),
+                (array)$thread->getBcc()
+            );
         }
-        $group_emails = array_map('strtolower', array_filter(array_map([Email::class, 'sanitizeEmail'], $group_emails)));
 
-        foreach ($recipients as $recipient) {
-            $recipient = strtolower($recipient);
-            if (!in_array($recipient, $excluded) && in_array($recipient, $group_emails)) {
+        foreach ($emails as $value) {
+            $value = strtolower((string)Email::sanitizeEmail($value));
+            if (!$value || in_array($value, $own_emails) || !strstr($value, '@')) {
+                continue;
+            }
+            if (strtolower(substr(strrchr($value, '@'), 1)) === $domain) {
                 return true;
             }
         }
@@ -1568,7 +1602,7 @@ class FetchEmails extends Command
     /**
      * Save email from customer as thread.
      */
-    public function saveCustomerThread($mailbox, $message_id, $prev_thread, $from, $to, $cc, $bcc, $subject, $body, $attachments, $headers, $date, $is_bounce = false)
+    public function saveCustomerThread($mailbox, $message_id, $prev_thread, $from, $to, $cc, $bcc, $subject, $body, $attachments, $headers, $date, $is_bounce = false, $keep_customer = false)
     {
         // Fetch date & time setting.
         $use_mail_date_on_fetching = config('app.use_mail_date_on_fetching');
@@ -1584,11 +1618,22 @@ class FetchEmails extends Command
         }
         $conv_cc = $cc;
         $prev_conv_cc = $conv_cc;
+        // To addresses which are added to the conversation CC.
+        $new_cc = array_diff($to, $mailbox->getEmails());
 
         // Customers are created before with email and name
         $customer = Customer::create($from);
         if ($prev_thread) {
             $conversation = $prev_thread->conversation;
+
+            // The sender is not listed in the conversation (a member of a group the customer wrote to):
+            // To and Cc of the email are not trusted, so the conversation CC stays as it was.
+            // https://github.com/freescout-help-desk/freescout/issues/5898
+            if ($keep_customer) {
+                $conv_cc = $conversation->getCcArray();
+                $prev_conv_cc = $conv_cc;
+                $new_cc = [];
+            }
 
             // If reply came from another customer: change customer, add original as CC.
             // If FreeScout will not change the customer, the reply will be shown 
@@ -1630,10 +1675,10 @@ class FetchEmails extends Command
         }
 
         // Save extra recipients to CC, but do not add the mailbox itself as a CC.
-        $conversation->setCc(array_merge($conv_cc, array_diff($to, $mailbox->getEmails())));
+        $conversation->setCc(array_merge($conv_cc, $new_cc));
         // BCC should keep BCC of the first email,
         // so we change BCC only if it contains emails.
-        if ($bcc) {
+        if ($bcc && !$keep_customer) {
             $conversation->setBcc($bcc);
         }
         $conversation->customer_email = $from;
@@ -1747,7 +1792,8 @@ class FetchEmails extends Command
         // Change customer when reply to the conversation from a completely new email is received.
         // Check From, To, Cc and Bcc in all previous threads.
         if ($prev_customer_id) {
-            $change_customer = true;
+            // A sender who is not listed in the conversation never replaces the customer.
+            $change_customer = !$keep_customer;
 
             $prev_threads = Thread::select(['id', 'from', 'to', 'cc', 'bcc'])
                 ->where('conversation_id', $conversation->id)
@@ -1755,6 +1801,9 @@ class FetchEmails extends Command
                 ->get();
 
             foreach ($prev_threads as $prev_thread) {
+                if (!$change_customer) {
+                    break;
+                }
                 if ($prev_thread->id == $thread->id) {
                     continue;
                 }
@@ -1777,7 +1826,7 @@ class FetchEmails extends Command
                 // Return original customer back.
                 $conversation->customer_id = $prev_customer_id;
                 $conversation->customer_email = $prev_customer_email;
-                $conversation->setCc(array_merge($prev_conv_cc, array_diff($to, $mailbox->getEmails())));
+                $conversation->setCc(array_merge($prev_conv_cc, $new_cc));
                 $conversation->save();
             }
         }
