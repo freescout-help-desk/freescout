@@ -984,6 +984,10 @@ class Customer extends Model
             $customer->save();
         }
 
+        if ($customer->wasRecentlyCreated) {
+            $customer->addChannelFromData($data);
+        }
+
         if (empty($email_obj->id) || !$email_obj->customer_id || $email_obj->customer_id != $customer->id) {
             // Email may have been set in setData().
             $save_email = true;
@@ -1153,6 +1157,8 @@ class Customer extends Model
         $customer->setData($data);
 
         $customer->save();
+
+        $customer->addChannelFromData($data);
 
         \Eventy::action('customer.created', $customer);
 
@@ -1679,6 +1685,17 @@ class Customer extends Model
 
         // Create (returns null if the channel ID belongs to another customer).
         return CustomerChannel::create($this->id, $channel, $channel_id);
+    }
+
+    /**
+     * Modules pass 'channel' and 'channel_id' when creating a customer
+     * and expect the customer to be linked to the channel ID.
+     */
+    protected function addChannelFromData($data)
+    {
+        if (!empty($data['channel']) && !empty($data['channel_id'])) {
+            $this->addChannel($data['channel'], $data['channel_id']);
+        }
     }
 
     /**
