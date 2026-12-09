@@ -303,6 +303,10 @@ class User extends Authenticatable
             return false;
         }
 
+        if (\Helper::isInApp()) {
+            return false;
+        }
+
         // The dialog has already been shown.
         if ($this->getMeta(self::META_SPREAD_THE_WORD_SHOWN)) {
             return false;
