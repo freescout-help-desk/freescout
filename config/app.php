@@ -385,6 +385,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Trusted internal email domains (comma separated, for example: company.com).
+    |
+    | Replies to an existing conversation from members of a group (Google Group,
+    | distribution list) the customer wrote to are not linked to the conversation,
+    | as the sender is not listed in it. If the sender's email is on one of these
+    | domains and someone on the customer side of the conversation has an address
+    | on the same domain, the reply is added to the conversation, but it does not
+    | change the conversation's customer or CC.
+    | https://github.com/freescout-help-desk/freescout/issues/5898
+    |
+    | Empty by default: only the senders listed in the conversation are accepted.
+    |-------------------------------------------------------------------------
+    */
+    'trusted_reply_domains'    => array_values(array_filter(array_map('trim', explode(',', strtolower((string)env('APP_TRUSTED_REPLY_DOMAINS', '')))))),
+
+    /*
+    |--------------------------------------------------------------------------
     | Don't add quotes around date in the SINCE IMAP instruction on fetching.
     | https://github.com/freescout-help-desk/freescout/issues/4175
     |

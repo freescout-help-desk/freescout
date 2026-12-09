@@ -1526,9 +1526,10 @@ class FetchEmails extends Command
     }
 
     /**
-     * Check if the email address belongs to the same domain as someone on the customer side
-     * of the conversation: the customer, the customer's emails or addresses mentioned in
-     * customer's emails (From, To, Cc, Bcc), except for the mailbox's own addresses.
+     * Check if the email address is on a trusted internal domain (APP_TRUSTED_REPLY_DOMAINS)
+     * and someone on the customer side of the conversation has an address on the same domain:
+     * the customer, the customer's emails or addresses mentioned in customer's emails
+     * (From, To, Cc, Bcc), except for the mailbox's own addresses.
      *
      * It is used for replies from members of a group (Google Group, distribution list)
      * the customer wrote to: such members are not listed in the conversation directly
@@ -1551,7 +1552,8 @@ class FetchEmails extends Command
         }
 
         $domain = strtolower(substr(strrchr($email, '@'), 1));
-        if (!$domain) {
+        $trusted_domains = array_map('strtolower', (array)config('app.trusted_reply_domains'));
+        if (!$domain || !in_array($domain, $trusted_domains)) {
             return false;
         }
 
