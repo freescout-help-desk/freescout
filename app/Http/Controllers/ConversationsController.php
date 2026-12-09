@@ -2201,6 +2201,8 @@ class ConversationsController extends Controller
                         }
                         $thread->save();
 
+                        $response['body'] = \Eventy::filter('thread.body_output', $response['body'], $thread, $thread->conversation, $thread->conversation->mailbox);
+
                         $response['status'] = 'success';
                     } else {
                         $response['msg'] = __('Message cannot be empty');
