@@ -215,11 +215,32 @@ class Kernel extends ConsoleKernel
 
             // Let System page show queue:work status when the web server can't run `ps`.
             // https://github.com/freescout-help-desk/freescout/issues/5869
-            if (in_array('schedule:run', $_SERVER['argv'] ?? []) || \Helper::isRoute('system.cron')) {
+            $is_schedule_run_cli = in_array('schedule:run', $_SERVER['argv'] ?? []);
+            if ($is_schedule_run_cli || \Helper::isRoute('system.cron')) {
                 $now = time();
-                Option::set('queue_work_last_run', $now);
-                if (count($running_commands) == 1) {
-                    Option::set('queue_work_last_successful_run', $now);
+                try {
+                    Option::set('queue_work_last_run', $now);
+                    if (count($running_commands) == 1) {
+                        Option::set('queue_work_last_successful_run', $now);
+                    }
+                } catch (\Throwable $e) {
+                    // This is status info for the System page only,
+                    // it must never break the scheduler.
+                }
+
+                // `schedule:run` executes scheduled commands in the foreground and waits
+                // for them to finish (queue:work runs up to an hour, fetch-emails up to
+                // fetch_max_execution_time). The DB connection opened by Option::set() above
+                // would stay open and idle all that time in every schedule:run process,
+                // quickly exceeding "max_user_connections" on shared hosting.
+                // Laravel reconnects automatically if the connection is needed again.
+                // https://github.com/freescout-help-desk/freescout/issues/5907
+                if ($is_schedule_run_cli) {
+                    try {
+                        \DB::disconnect();
+                    } catch (\Throwable $e) {
+                        // Do nothing.
+                    }
                 }
             }
 
