@@ -98,6 +98,22 @@ class SendNotificationToUsers implements ShouldQueue
             return;
         }
 
+        // Thread used to determine the sender name of the notification.
+        // Line items are skipped.
+        // Determined before limiting conversation history below.
+        //
+        // We need another variable in addition to $last_threads as
+        // some notification emails are sent for a line item (for example "Conversation assigned...").
+        //
+        // https://github.com/freescout-help-desk/freescout/issues/5908
+        $from_thread = $this->threads->first(function ($thread) {
+            return $thread->type != Thread::TYPE_LINEITEM
+                || $thread->action_type == Thread::ACTION_TYPE_USER_CHANGED;
+        });
+        if (!$from_thread) {
+            $from_thread = $last_thread;
+        }
+
         // Limit conversation history
         if (config('app.email_user_history') == 'last') {
             $this->threads = $this->threads->slice(0, 2);
@@ -157,7 +173,7 @@ class SendNotificationToUsers implements ShouldQueue
             // Respect "From Name" = "Custom Name" mailbox setting.
             $mailbox_from_name = $mailbox->name;
             if ($mailbox->from_name == \App\Mailbox::FROM_NAME_CUSTOM && $mailbox->from_name_custom) {
-                $custom_from_name = $mailbox->getMailFrom(null, $this->conversation, $last_thread)['name'] ?? '';
+                $custom_from_name = $mailbox->getMailFrom(null, $this->conversation, $from_thread)['name'] ?? '';
                 if (trim($custom_from_name) !== '') {
                     $mailbox_from_name = $custom_from_name;
                 }
@@ -165,10 +181,10 @@ class SendNotificationToUsers implements ShouldQueue
 
             // If this is notification on message from customer, set customer as sender name
             $from_name = '';
-            if ($last_thread->type == Thread::TYPE_CUSTOMER) {
+            if ($from_thread->type == Thread::TYPE_CUSTOMER) {
                 $from_name = '';
-                if ($last_thread->customer) {
-                    $from_name = $last_thread->customer->getFullName(true, true);
+                if ($from_thread->customer) {
+                    $from_name = $from_thread->customer->getFullName(true, true);
                 }
                 if ($from_name) {
                     $from_name = $from_name.' '.__('via').' '.$mailbox_from_name;
