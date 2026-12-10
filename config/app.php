@@ -248,6 +248,7 @@ return [
         'alert_fetch_period' => ['default' => 15], // min
         'email_branding'     => ['default' => true],
         'open_tracking'      => ['default' => true],
+        'mail_validate_cert' => ['default' => true],
         'subscription_defaults' => ['default' => []],
     ],
 

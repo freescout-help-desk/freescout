@@ -225,6 +225,7 @@ class SettingsController extends Controller
                     'mail_username'   => Option::get('mail_username', \Config::get('mail.username')),
                     'mail_password'   => \Helper::decrypt(Option::get('mail_password', \Config::get('mail.password'))),
                     'mail_encryption' => Option::get('mail_encryption', \Config::get('mail.encryption')),
+                    'mail_validate_cert' => Option::get('mail_validate_cert', true),
                     'fetch_schedule'  => config('app.fetch_schedule'),
                     //'use_mail_date_on_fetching'             => config('app.use_mail_date_on_fetching'),
                 ];

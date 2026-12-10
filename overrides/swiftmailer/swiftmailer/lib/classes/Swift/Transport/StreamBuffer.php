@@ -261,8 +261,11 @@ class Swift_Transport_StreamBuffer extends Swift_ByteStream_AbstractFilterableIn
             $timeout = $this->params['timeout'];
         }
         $options = [];
+        // Validate TLS certificates by default (both for SSL and STARTTLS).
+        // Certificate validation can be disabled per mailbox / for system emails
+        // via 'stream_context_options' (see \App\Misc\Mail::getSmtpStreamOptions()).
         // https://github.com/freescout-helpdesk/freescout/issues/2714
-        $options['ssl'] = ['verify_peer' => false, 'verify_peer_name' => false, 'allow_self_signed' => true];
+        $options['ssl'] = ['verify_peer' => true, 'verify_peer_name' => true, 'allow_self_signed' => false];
         if (!empty($this->params['sourceIp'])) {
             $options['socket']['bindto'] = $this->params['sourceIp'].':0';
         }
