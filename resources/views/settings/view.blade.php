@@ -24,7 +24,9 @@
     <div class="row-container form-container">
         <div class="row">
             <div class="col-xs-12">
-                @include(\Eventy::filter('settings.view', 'settings/'.$section, $section))
+                <div class="row">
+                    @include(\Eventy::filter('settings.view', 'settings/'.$section, $section))
+                </div>
             </div>
         </div>
     </div>

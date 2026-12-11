@@ -5149,12 +5149,14 @@ a.disabled:focus {
     font-size: 0.7em;
 }
 .subheader {
-    background-color: var(--fs-surface-alt);
-    padding: 10px;
+    background-color: color-mix(in srgb, var(--fs-accent) 9%, var(--fs-surface));
+    padding: 10px 12px;
     margin-bottom: 20px;
-    border: 1px solid var(--fs-border);
+    border: 1px solid color-mix(in srgb, var(--fs-accent) 16%, var(--fs-surface));
+    border-left: 4px solid color-mix(in srgb, var(--fs-accent) 70%, var(--fs-text-soft));
     border-radius: var(--fs-radius);
-    color: var(--fs-text);
+    color: color-mix(in srgb, var(--fs-accent-text) 65%, var(--fs-text));
+    font-weight: var(--fs-weight-strong);
 }
 .glyphicon-spin {
      -webkit-animation: spin 1500ms  infinite linear;
