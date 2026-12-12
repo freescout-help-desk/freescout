@@ -52,6 +52,25 @@ class SendNotificationToUsers implements ShouldQueue
      */
     public function handle()
     {
+        // Notifications are sent in the language of each user.
+        // queue:work keeps running after this job, so the language has to be restored,
+        // otherwise next jobs use the language of the last notified user.
+        $locale = app()->getLocale();
+
+        try {
+            $this->sendNotifications();
+        } finally {
+            app()->setLocale($locale);
+        }
+    }
+
+    /**
+     * Send notification emails to users.
+     *
+     * @return void
+     */
+    protected function sendNotifications()
+    {
         $mailbox = $this->conversation->mailbox;
 
         // Configure mail driver according to Mailbox settings
@@ -77,6 +96,22 @@ class SendNotificationToUsers implements ShouldQueue
         // https://github.com/freescout-help-desk/freescout/issues/4806
         if ($last_thread->isBounce() && strstr($last_thread->body, 'message limit exceeded')) {
             return;
+        }
+
+        // Thread used to determine the sender name of the notification.
+        // Line items are skipped.
+        // Determined before limiting conversation history below.
+        //
+        // We need another variable in addition to $last_threads as
+        // some notification emails are sent for a line item (for example "Conversation assigned...").
+        //
+        // https://github.com/freescout-help-desk/freescout/issues/5908
+        $from_thread = $this->threads->first(function ($thread) {
+            return $thread->type != Thread::TYPE_LINEITEM
+                || $thread->action_type == Thread::ACTION_TYPE_USER_CHANGED;
+        });
+        if (!$from_thread) {
+            $from_thread = $last_thread;
         }
 
         // Limit conversation history
@@ -138,7 +173,7 @@ class SendNotificationToUsers implements ShouldQueue
             // Respect "From Name" = "Custom Name" mailbox setting.
             $mailbox_from_name = $mailbox->name;
             if ($mailbox->from_name == \App\Mailbox::FROM_NAME_CUSTOM && $mailbox->from_name_custom) {
-                $custom_from_name = $mailbox->getMailFrom(null, $this->conversation, $last_thread)['name'] ?? '';
+                $custom_from_name = $mailbox->getMailFrom(null, $this->conversation, $from_thread)['name'] ?? '';
                 if (trim($custom_from_name) !== '') {
                     $mailbox_from_name = $custom_from_name;
                 }
@@ -146,10 +181,10 @@ class SendNotificationToUsers implements ShouldQueue
 
             // If this is notification on message from customer, set customer as sender name
             $from_name = '';
-            if ($last_thread->type == Thread::TYPE_CUSTOMER) {
+            if ($from_thread->type == Thread::TYPE_CUSTOMER) {
                 $from_name = '';
-                if ($last_thread->customer) {
-                    $from_name = $last_thread->customer->getFullName(true, true);
+                if ($from_thread->customer) {
+                    $from_name = $from_thread->customer->getFullName(true, true);
                 }
                 if ($from_name) {
                     $from_name = $from_name.' '.__('via').' '.$mailbox_from_name;

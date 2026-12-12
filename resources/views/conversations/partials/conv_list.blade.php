@@ -28,7 +28,7 @@
                 
                 @if (!empty($chat_mode))
                     <br/>
-                    <span class="chat-tags"><span class="fs-tag fs-tag-sm">{{ $conv->getChannelName() }}</span>@if (!$conv->user_id)<span class="fs-tag fs-tag-sm fs-tag-green">{{ __('Unassigned') }}</span>@endif</span>
+                    <span class="chat-tags"><span class="fs-tag fs-tag-sm"><span class="fs-tag-name">{{ $conv->getChannelName() }}</span></span>@if (!$conv->user_id)<span class="fs-tag fs-tag-sm fs-tag-green"><span class="fs-tag-name">{{ __('Unassigned') }}</span></span>@endif</span>
                 @endif
                 
             </a>

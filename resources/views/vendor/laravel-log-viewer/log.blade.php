@@ -30,7 +30,7 @@
     }
 
     #laravel-logs {
-        padding: 0 15px 15px;
+        padding: 0;
     }
     #laravel-logs .sidebar {
         /*font-size: 0.85rem;*/

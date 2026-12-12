@@ -979,6 +979,9 @@ class Customer extends Model
             $new = true;
         }
 
+        // Customer::addChannelFromData() links only newly created customers.
+        $is_new_customer = !$customer->id;
+
         // Set empty fields
         if ($customer->setData($data, false) || !$customer->id) {
             $customer->save();
@@ -1006,6 +1009,10 @@ class Customer extends Model
         }
 
         // Todo: check phone uniqueness.
+
+        if ($is_new_customer) {
+            $customer->addChannelFromData($data);
+        }
 
         if ($new) {
             \Eventy::action('customer.created', $customer);
@@ -1153,6 +1160,8 @@ class Customer extends Model
         $customer->setData($data);
 
         $customer->save();
+
+        $customer->addChannelFromData($data);
 
         \Eventy::action('customer.created', $customer);
 
@@ -1679,6 +1688,34 @@ class Customer extends Model
 
         // Create (returns null if the channel ID belongs to another customer).
         return CustomerChannel::create($this->id, $channel, $channel_id);
+    }
+
+    /**
+     * Link a newly created customer to the channel ID passed in $data (channel + channel_id)
+     * https://github.com/freescout-help-desk/freescout/pull/5906
+     *
+     * channel_id is not fillable and is not stored in customers table,
+     * so it is taken from $data, not from the model.
+     *
+     * @return CustomerChannel|null
+     */
+    public function addChannelFromData($data)
+    {
+        if (!$this->id || !is_array($data)) {
+            return null;
+        }
+        if (empty($data['channel']) || !isset($data['channel_id'])) {
+            return null;
+        }
+        if (!is_scalar($data['channel']) || !is_scalar($data['channel_id'])) {
+            return null;
+        }
+        $channel_id = trim((string)$data['channel_id']);
+        if ($channel_id === '') {
+            return null;
+        }
+
+        return $this->addChannel($data['channel'], $channel_id);
     }
 
     /**

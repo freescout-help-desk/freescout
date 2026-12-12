@@ -817,7 +817,9 @@ trait ValidatesAttributes
             return count(array_diff($value, $parameters)) == 0;
         }
 
-        return ! is_array($value) && in_array((string) $value, $parameters);
+        // Strict comparison: numeric strings must not match loosely ("01", "1.0", " 1", "1e0" vs "1").
+        // https://github.com/advisories/GHSA-h2hg-mfj4-rg7q
+        return ! is_array($value) && in_array((string) $value, $parameters, true);
     }
 
     /**

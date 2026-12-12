@@ -416,6 +416,8 @@ $(document).ready(function(){
 	webNotificationsInit();
 	initAccordionHeading();
 	initMuteMailbox();
+	appearanceInit();
+	navSearchInit();
 
 	// Search button
 	$('#search-dt').click(function() {
@@ -453,7 +455,13 @@ $(document).ready(function(){
 	if ($('#conv-layout-customer').length && $(window).outerWidth() >= 1100 && $('.conv-sidebar-block').length > 2) {
 		adjustCustomerSidebarHeight();
 		setTimeout(adjustCustomerSidebarHeight, 2000);
-	}                                                   
+		watchCustomerSidebarHeight();
+	}
+
+	$('#spread-the-word-trigger').click(function(e) {
+		showSpreadTheWordDialog();
+		e.preventDefault();
+	});
 });
 
 /*function applyVoidLinks()
@@ -1881,6 +1889,7 @@ function showNoteForm()
 			.addClass('conv-note-block')
 			.removeClass('conv-forward-block')
 			.children().find(":input[name='is_note']:first").val(1);
+		$('#body').attr('data-parsley-required', 'true');
 		$('#conv-subject').addClass('action-visible');
 		reply_block.children().find(":input[name='thread_id']:first").val('');
 		reply_block.children().find(":input[name='subtype']:first").val('');
@@ -1934,6 +1943,7 @@ function showReplyForm(data, scroll_offset)
 		.removeClass('conv-note-block')
 		.removeClass('conv-forward-block')
 		.children().find(":input[name='is_note']:first").val('');
+	$('#body').attr('data-parsley-required', 'true');
 	$('#conv-subject').addClass('action-visible');
 	$(".conv-reply-block :input[name='thread_id']:first").val('');
 	$(".conv-reply-block :input[name='subtype']:first").val('');
@@ -2145,6 +2155,12 @@ function convEditorInit()
 	$("#to").on('change', function(event) {
 		// Autosave to be able to populate customer placeholders in the body
 		autosaveDraft();
+
+		// In an existing conversation #to is a single <select> with the addresses
+		// of the same customer: the customer does not change, keep the sidebar.
+		if (!$('#to').prop('multiple')) {
+			return;
+		}
 
 		var to = $('#to').val();
 		//var clean_customer = true;
@@ -4703,6 +4719,75 @@ function showBrowserNotification(text, url)
 	});
 }
 
+// Light / Dark / Match my device menu in the top bar.
+// The dm class of <html> is added on the server for "dark" and by a script in <head> for "auto"
+// (layouts/app.blade.php), here it is added when the mode is switched.
+function appearanceInit()
+{
+	var $html = $('html:first');
+	var dark_query = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
+	function applyMode(mode) {
+		var dark = (mode == 'dark' || (mode == 'auto' && dark_query && dark_query.matches));
+		if (dark != $html.hasClass('dm')) {
+			// Switch instantly instead of fading every colour separately.
+			$html.addClass('fs-switching').toggleClass('dm', dark);
+			window.requestAnimationFrame(function() {
+				window.requestAnimationFrame(function() {
+					$html.removeClass('fs-switching');
+				});
+			});
+		}
+		$html.attr('data-fs-mode', mode);
+		$('.appearance-choice').attr('aria-checked', 'false').filter('[data-mode="' + mode + '"]').attr('aria-checked', 'true');
+	}
+
+	$('.appearance-choice').click(function(e) {
+		var mode = $(this).attr('data-mode');
+		document.cookie = 'fs_color_mode=' + mode + '; path=/; max-age=31536000; SameSite=Lax' + (location.protocol == 'https:' ? '; Secure' : '');
+		applyMode(mode);
+		e.preventDefault();
+	});
+
+	// "Match my device" follows the device setting.
+	if (dark_query && dark_query.addEventListener) {
+		dark_query.addEventListener('change', function() {
+			if ($html.attr('data-fs-mode') == 'auto') {
+				applyMode('auto');
+			}
+		});
+	}
+
+	applyMode($html.attr('data-fs-mode') || 'light');
+}
+
+// Ctrl/Cmd+K focuses the search box in the top bar.
+function navSearchInit()
+{
+	var $input = $('.nav-search-form input[name="q"]:first');
+	if (!$input.length) {
+		return;
+	}
+	/*if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '')) {
+		$('.nav-search-kbd').text('⌘K');
+	}*/
+	$(document).on('keydown', function(e) {
+		if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || (e.key != 'k' && e.key != 'K')) {
+			return;
+		}
+		// Not while typing somewhere else: Ctrl+K inserts a link in the reply editor.
+		var active = document.activeElement;
+		if (active && active != document.body && (active.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName))) {
+			return;
+		}
+		if (!$input.is(':visible')) {
+			return;
+		}
+		e.preventDefault();
+		$input.focus().select();
+	});
+}
+
 // Take notifications bell out of the dropdown menu
 function takeNotificationsOut()
 {
@@ -4710,7 +4795,7 @@ function takeNotificationsOut()
 		// Move to the menu
 		var container = $('.navbar-header .web-notifications:first');
 		if (container) {
-			container.prependTo(".navbar-right:first");
+			container.insertAfter(".navbar-right .nav-search:first");
 		}
 	} else {
 		// Move to the header
@@ -5152,6 +5237,9 @@ function showForwardForm(data, reply_block)
 	reply_block.children().find(":input[name='to_email[]']:first").removeClass('hidden').removeClass('parsley-exclude').next('.select2:first').show();
 	reply_block.addClass('inactive');
 	reply_block.addClass('conv-forward-block');
+	// A forward already carries the original message and attachments,
+	// so an extra note is optional (issue #5879).
+	$('#body').removeAttr('data-parsley-required');
 	$(".conv-actions .conv-reply:first").addClass('inactive');
 
 	if (data && typeof(data.to) != "undefined") {
@@ -6687,6 +6775,41 @@ function adjustCustomerSidebarHeight()
 	}
 }
 
+// Sidebar blocks can grow at any time after the page has loaded: modules fill them
+// via AJAX, images load, the customer gets changed. Adjust whenever a block resizes.
+function watchCustomerSidebarHeight()
+{
+	if (typeof(ResizeObserver) == 'undefined' || typeof(MutationObserver) == 'undefined') {
+		return;
+	}
+
+	var sidebar = $('#conv-layout-customer')[0];
+	var resize_observer = new ResizeObserver(function() {
+		adjustCustomerSidebarHeight();
+	});
+
+	$(sidebar).children().each(function() {
+		resize_observer.observe(this);
+	});
+
+	// Blocks added later, e.g. when the whole sidebar is replaced after changing the customer.
+	new MutationObserver(function(mutations) {
+		for (var i = 0; i < mutations.length; i++) {
+			for (var j = 0; j < mutations[i].addedNodes.length; j++) {
+				if (mutations[i].addedNodes[j].nodeType == 1) {
+					resize_observer.observe(mutations[i].addedNodes[j]);
+				}
+			}
+			for (var k = 0; k < mutations[i].removedNodes.length; k++) {
+				if (mutations[i].removedNodes[k].nodeType == 1) {
+					resize_observer.unobserve(mutations[i].removedNodes[k]);
+				}
+			}
+		}
+		adjustCustomerSidebarHeight();
+	}).observe(sidebar, {childList: true});
+}
+
 function closeAllModals()
 {
 	$('.modal').modal('hide');
@@ -6771,4 +6894,9 @@ function initMergeCustomers()
 			}
 		});
 	});
+}
+
+function showSpreadTheWordDialog()
+{
+	$('#spread-the-word-modal').modal('show');
 }

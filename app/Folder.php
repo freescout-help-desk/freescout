@@ -38,11 +38,11 @@ class Folder extends Model
         self::TYPE_UNASSIGNED => 'folder-open',
         self::TYPE_MINE       => 'hand-right',
         self::TYPE_DRAFTS     => 'duplicate',
-        self::TYPE_ASSIGNED   => 'user',
+        self::TYPE_ASSIGNED   => 'contact-round',
         self::TYPE_CLOSED     => 'lock', // lock
         self::TYPE_SPAM       => 'ban-circle',
         self::TYPE_DELETED    => 'trash',
-        self::TYPE_STARRED    => 'star',
+        self::TYPE_STARRED    => 'star-empty',
     ];
 
     // Public non-user specific mailbox types

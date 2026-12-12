@@ -445,7 +445,13 @@ class ConversationsController extends Controller
                     $conversation->has_attachments = true;
                     $thread->has_attachments = true;
                     foreach ($orig_attachments as $attachment) {
-                        $attachments[] = $attachment->duplicate();
+                        $attachment_copy = $attachment->duplicate();
+                        if ($attachment_copy) {
+                            // The copy is a fresh upload of the current user.
+                            $attachment_copy->user_id = auth()->id();
+                            $attachment_copy->save();
+                        }
+                        $attachments[] = $attachment_copy;
                     }
                 }
             }
@@ -838,7 +844,7 @@ class ConversationsController extends Controller
                         }
                     } else {
                         $validator = Validator::make($request->all(), [
-                            'body'     => 'required|string',
+                            'body'     => $is_forward ? 'nullable|string' : 'required|string',
                             'cc'       => 'nullable|array',
                             'bcc'      => 'nullable|array',
                         ]);
@@ -853,7 +859,7 @@ class ConversationsController extends Controller
                     }
                 }
 
-                $body = $request->body;
+                $body = (string)$request->body;
 
                 // Replace base64 images with attachment URLs in case text
                 // was copy and pasted into the editor.
@@ -1333,8 +1339,11 @@ class ConversationsController extends Controller
                                 }
                             }
                         } else {
+                            // Bind only fresh uploads of the current user,
+                            // attachments uploaded by other users must not be taken over.
                             Attachment::whereIn('id', $attachments_info['attachments'])
                                 ->where('thread_id', null)
+                                ->where('user_id', $user->id)
                                 ->update(['thread_id' => $thread->id]);
                         }
                     }
@@ -1745,9 +1754,11 @@ class ConversationsController extends Controller
                     $response['status'] = 'success';
 
                     // Set thread_id for uploaded attachments
+                    // Bind only fresh uploads of the current user.
                     if ($attachments_info['attachments']) {
                         Attachment::whereIn('id', $attachments_info['attachments'])
                             ->where('thread_id', null)
+                            ->where('user_id', $user->id)
                             ->update(['thread_id' => $thread->id]);
                     }
 
@@ -2189,6 +2200,8 @@ class ConversationsController extends Controller
                             $thread->conversation->save();
                         }
                         $thread->save();
+
+                        $response['body'] = \Eventy::filter('thread.body_output', $response['body'], $thread, $thread->conversation, $thread->conversation->mailbox);
 
                         $response['status'] = 'success';
                     } else {
@@ -3516,11 +3529,17 @@ class ConversationsController extends Controller
             }
             // Sanitize $attachments_to_remove list.
             if (count($attachments_to_remove)) {
-                $attachments_check = Attachment::select('id', 'thread_id')
+                $attachments_check = Attachment::select('id', 'thread_id', 'user_id')
                     ->whereIn('id', $attachments_to_remove)
                     ->get();
                 foreach ($attachments_check as $attachment) {
-                    if ($attachment->thread_id && $attachment->thread_id != $thread_id) {
+                    if ($attachment->thread_id) {
+                        // Attachments of other threads must not be deleted.
+                        if ($attachment->thread_id != $thread_id) {
+                            $attachments_to_remove = array_diff($attachments_to_remove, [$attachment->id]);
+                        }
+                    } elseif ($attachment->user_id && (int)$attachment->user_id != (int)auth()->id()) {
+                        // Fresh uploads of other users must not be deleted.
                         $attachments_to_remove = array_diff($attachments_to_remove, [$attachment->id]);
                     }
                 }
@@ -3760,16 +3779,15 @@ class ConversationsController extends Controller
             }
         }
 
+        // Non-admin users are allowed to see "invisible" customers when creating conversations:
+        // when the Customer Visibility setting limits customers to the accessible mailboxes,
+        // a customer from an inaccessible mailbox becomes accessible to the user as soon as
+        // the user creates a conversation with this customer. So there is no can('view') check
+        // when a customer is found by email or phone below.
         if (!$customer && $request->to_email) {
             // Try to get customer by email.
             $customer = Customer::getByEmail($request->to_email);
             if ($customer) {
-                if (!$user->can('view', $customer)) {
-                    return [
-                        'status' => 'error',
-                        'msg' => __('Inaccessible customer'),
-                    ];
-                }
                 $customer_email = $request->to_email;
             }
         }
@@ -3778,12 +3796,6 @@ class ConversationsController extends Controller
         if (!$customer && $request_phone) {
             $customer = Customer::findByPhone($request_phone);
             if ($customer) {
-                if (!$user->can('view', $customer)) {
-                    return [
-                        'status' => 'error',
-                        'msg' => __('Inaccessible customer'),
-                    ];
-                }
                 $customer_email = $customer->getMainEmail();
             }
         }

@@ -21,6 +21,13 @@ use Illuminate\Contracts\Logging\Log as LogContract;
 class Writer implements LogContract, PsrLoggerInterface
 {
     /**
+     * Indicates if the "log file is not writable" notice has been sent to error_log().
+     *
+     * @var bool
+     */
+    protected $fallbackNoticeSent = false;
+
+    /**
      * The Monolog logger instance.
      *
      * @var \Monolog\Logger
@@ -200,7 +207,31 @@ class Writer implements LogContract, PsrLoggerInterface
     {
         $this->fireLogEvent($level, $message = $this->formatMessage($message), $context);
 
-        $this->monolog->{$level}($message, $context);
+        // If the log file can't be opened (for example, logrotate left it with
+        // the wrong owner), Monolog throws on every write and the app goes down
+        // with 500 on every page. Send the record to PHP error_log() instead
+        // and retry the file on the next write.
+        // https://github.com/freescout-help-desk/freescout/issues/5899
+        try {
+            $this->monolog->{$level}($message, $context);
+        } catch (\UnexpectedValueException $e) {
+            if (!$this->fallbackNoticeSent) {
+                error_log('[freescout] '.$e->getMessage());
+                $this->fallbackNoticeSent = true;
+            }
+
+            $levelValue = $this->parseLevel($level);
+
+            error_log(rtrim((string) $this->getDefaultFormatter()->format([
+                'message'    => (string) $message,
+                'context'    => $context,
+                'level'      => $levelValue,
+                'level_name' => MonologLogger::getLevelName($levelValue),
+                'channel'    => $this->monolog->getName(),
+                'datetime'   => new \DateTime(),
+                'extra'      => [],
+            ])));
+        }
     }
 
     /**

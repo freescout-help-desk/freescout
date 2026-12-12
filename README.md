@@ -31,9 +31,10 @@ If you want to support the project feel free to **star this repository**. It hel
 
 ## Features
 
+  * Unlimited support agents, tickets, mailboxes, etc.
   * Omnichannel — FreeScout centralizes in one place all customer conversations received by email, [WhatsApp](https://freescout.net/whatsapp/), Telegram, Facebook, Slack, Live Chat and more.
   * [AI-powered](https://github.com/freescout-help-desk/AiIntegration) and super efficient.
-  * Unlimited support agents, tickets, mailboxes, etc.
+  * [MCP-ready](https://freescout.net/mcp-server/).
   * [Secure](https://freescout.net/security) by design.
   * Mobile-friendly.
   * Multilingual (translated into 33 languages).
@@ -152,3 +153,7 @@ Web installer:
 Login page:
 
 ![Login page](https://freescout-helpdesk.github.io/img/screenshots/freescout-login.png)
+
+## Credits
+
+- Design: **Swift Dev Works** (_swiftdevworks.co.uk_)

@@ -91,7 +91,8 @@
 }
 
 .magic-radio+label:before {
-	border-radius: 50%
+	border-radius: 50%;
+	border-color: var(--fs-border-strong);
 }
 
 .magic-radio+label:after {
@@ -100,11 +101,12 @@
 	width: 8px;
 	height: 8px;
 	border-radius: 50%;
-	background: #3e97eb
+	background: var(--fs-accent);
 }
 
 .magic-radio:checked+label:before {
-	border: 1px solid #3e97eb
+	border: 1px solid #3e97eb;
+	border-color: var(--fs-accent);
 }
 
 .magic-radio:checked[disabled]+label:before {
@@ -116,7 +118,8 @@
 }
 
 .magic-checkbox+label:before {
-	border-radius: 3px
+	border-radius: 5px;
+	border-color: var(--fs-border-strong);
 }
 
 .magic-checkbox+label:after {
@@ -133,7 +136,8 @@
 
 .magic-checkbox:checked+label:before {
 	border: #3e97eb;
-	background: #3e97eb
+	background: var(--fs-accent);
+	border-color: var(--fs-accent);
 }
 
 .magic-checkbox:checked[disabled]+label:before {

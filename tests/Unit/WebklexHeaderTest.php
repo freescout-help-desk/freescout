@@ -80,7 +80,9 @@ class WebklexHeaderTest extends TestCase {
         self::assertInstanceOf(Carbon::class, $date);
         self::assertSame("2022-12-26 08:07:14 GMT-0800", $date->format("Y-m-d H:i:s T"));
 
-        self::assertSame(49, count($header->getAttributes()));
+        // Parameters of non-MIME headers (for example DKIM-Signature: v, a, c, d, s, t, bh, h, b)
+        // are not merged into the common attributes.
+        self::assertSame(40, count($header->getAttributes()));
     }
 
     public function testRfc822ParseHeaders() {
@@ -200,5 +202,31 @@ class WebklexHeaderTest extends TestCase {
 
         $this->assertArrayHasKey('attribute_test', $mock->getAttributes());
         $this->assertEquals('attribute_test_value', $mock->get('attribute_test'));
+    }
+
+    /**
+     * Parameters of non-MIME headers must not become attributes of the message.
+     * HCL Notes adds "X-KeepSent: ...; type=4; name=$KeepSent": its "name" made the body
+     * of a single-part message an attachment named "$KeepSent", and the body was empty.
+     */
+    public function testParametersAreExtractedFromMimeHeadersOnly(): void {
+        $raw_header = "X-KeepSent: 4F68FC0E:8985F8A6-C1258EC3:00348DA2;\r\n type=4; name=\$KeepSent\r\n"
+            . "X-Mailer: HCL Notes Release 14.0FP3 November 18, 2024\r\n"
+            . "MIME-Version: 1.0\r\n"
+            . "Content-Disposition: inline\r\n"
+            . "Content-Type: text/html;\r\n\tcharset=UTF-8\r\n"
+            . "Content-Transfer-Encoding: base64";
+
+        $header = new Header($raw_header);
+
+        // Not taken from X-KeepSent.
+        self::assertNull($header->get("name"));
+        self::assertNull($header->get("type"));
+
+        // Still taken from the MIME headers.
+        self::assertSame("text/html", (string)$header->get("content_type"));
+        self::assertSame("UTF-8", (string)$header->get("charset"));
+        self::assertSame("inline", (string)$header->get("content_disposition"));
+        self::assertSame("base64", (string)$header->get("content_transfer_encoding"));
     }
 }

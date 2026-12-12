@@ -1,7 +1,11 @@
-<!DOCTYPE html>
-<html lang="{{ app()->getLocale() }}" @if (Helper::isLocaleRtl()) dir="rtl" @endif>
+@php $fs_color_mode = \Helper::getColorMode(); @endphp<!DOCTYPE html>
+<html lang="{{ app()->getLocale() }}" class="@if ($fs_color_mode == 'dark') dm @endif" data-fs-mode="{{ $fs_color_mode }}" @if (Helper::isLocaleRtl()) dir="rtl" @endif>
 <head>
     <meta charset="utf-8">
+    @if ($fs_color_mode == 'auto')
+        {{-- Match my device: the server can't know the device setting, so the dm class is added right away, before the page is drawn --}}
+        <script {!! \Helper::cspNonceAttr() !!}>if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches){document.documentElement.classList.add('dm');}</script>
+    @endif
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     {{-- maximum-scale=1 prevents iOS from zooming in on focusing a field (#4698). Android does not zoom in on focus, but disables pinch zoom with maximum-scale. --}}
     <meta name="viewport" content="width=device-width, initial-scale=1{{ \Helper::isAndroid() ? '' : ', maximum-scale=1' }}">
@@ -22,14 +26,14 @@
         <link rel="mask-icon" href="{{ asset('safari-pinned-tab.svg') }}" color="#5bbad5">
     @endif
     <meta name="msapplication-TileColor" content="#da532c">
-    <meta name="theme-color" content="@filter('layout.theme_color', '#ffffff')">
+    <meta name="theme-color" content="@filter('layout.theme_color', '#16181d')">
     @action('layout.head')
     {{-- Styles --}}
     {{-- Conversation page must open immediately, so we are loading scripts present on conversation page --}}
-    {{-- style.css must be the last to able to redefine styles --}}
+    {{-- style.css must be the last to able to redefine styles and dark.css (dark mode) follow it --}}
     @php
         try {
-            $styles= array('/css/fonts.css', '/css/bootstrap.css', '/css/select2/select2.min.css', '/js/featherlight/featherlight.min.css', '/js/featherlight/featherlight.gallery.min.css', '/css/magic-check.css', '/css/style.css' );
+            $styles= array('/css/fonts.css', '/css/bootstrap.css', '/css/select2/select2.min.css', '/js/featherlight/featherlight.min.css', '/js/featherlight/featherlight.gallery.min.css', '/css/magic-check.css', '/css/style.css', '/css/dark.css' );
             if (Helper::isLocaleRtl()) {
                 $styles[] = '/css/bootstrap-rtl.css';
                 $styles[] = '/css/style-rtl.css';
@@ -66,8 +70,12 @@
                                 <i class="glyphicon glyphicon-arrow-left"></i>
                             </a>
                         @else
-                            <a class="navbar-brand" href="{{ route('dashboard') }}" title="{{ __('Dashboard') }}">
-                                <img src="@filter('layout.header_logo', asset('img/logo-brand.svg'))" height="100%" alt="" />
+                            @php
+                                $logo = \Eventy::filter('layout.header_logo', asset('img/logo-brand.svg'))
+                            @endphp
+                            <a class="navbar-brand @if ($logo == asset('img/logo-brand.svg')) logo-standard @endif" href="{{ route('dashboard') }}" title="{{ __('Dashboard') }}">
+                                <img src="{{ $logo }}" height="100%" alt="" />
+                                @if (config('app.show_company_name_in_header'))<span class="navbar-brand-name">{{ \App\Option::getCompanyName() }}</span>@endif
                             </a>
                         @endif
                     </div>
@@ -146,6 +154,33 @@
                             @guest
                                 &nbsp;
                             @else
+                                <li class="dropdown nav-appearance">
+                                    <a href="#" class="dropdown-toggle dropdown-toggle-icon appearance-toggle" data-toggle="dropdown" role="button" aria-expanded="false" aria-haspopup="true" aria-label="{{ __('Appearance') }}" title="{{ __('Appearance') }}">
+                                        <i class="appearance-icon appearance-icon-light" aria-hidden="true"></i><i class="appearance-icon appearance-icon-dark" aria-hidden="true"></i><i class="appearance-icon appearance-icon-auto" aria-hidden="true"></i><span class="appearance-label">{{ __('Appearance') }}</span>
+                                    </a>
+
+                                    <ul class="dropdown-menu dropdown-menu-right appearance-menu" role="menu">
+                                        <li role="none"><a href="#" class="appearance-choice" role="menuitemradio" data-mode="light" aria-checked="true"><i class="appearance-icon appearance-icon-light" aria-hidden="true"></i><span>{{ __('Light') }}</span><i class="appearance-tick" aria-hidden="true"></i></a></li>
+                                        <li role="none"><a href="#" class="appearance-choice" role="menuitemradio" data-mode="dark" aria-checked="false"><i class="appearance-icon appearance-icon-dark" aria-hidden="true"></i><span>{{ __('Dark') }}</span><i class="appearance-tick" aria-hidden="true"></i></a></li>
+                                        <li role="none"><a href="#" class="appearance-choice" role="menuitemradio" data-mode="auto" aria-checked="false"><i class="appearance-icon appearance-icon-auto" aria-hidden="true"></i><span>{{ __('Match my device') }}</span><i class="appearance-tick" aria-hidden="true"></i></a></li>
+                                    </ul>
+                                </li>
+
+                                <li class="nav-search hidden-xs hidden-sm">
+                                    <form class="nav-search-form" role="search" method="get" @if (\Helper::openLinksInNewTab()) target="_blank" @endif action="{{ route('conversations.search') }}">
+                                        <i class="glyphicon glyphicon-search" aria-hidden="true"></i>
+                                        <div class="input-group">
+                                            <input type="search" name="q" autocomplete="off" placeholder="{{ __('Search') }}…" aria-label="{{ __('Search') }}" value="{{ is_string(request()->q) ? request()->q : '' }}">
+                                            <span class="input-group-btn">
+                                                <button class="btn btn-default" type="submit">{{ __('Search') }}</button>
+                                            </span>
+                                        </div>
+                                    </form>
+                                    <ul class="nav-search-menu">
+                                        @include('partials/nav_search_links')
+                                    </ul>
+                                </li>
+
                                 <li class="dropdown web-notifications">
                                     @php
                                         $web_notifications_info = Auth::user()->getWebsiteNotificationsInfo();
@@ -222,7 +257,7 @@
                                     </ul>
                                 </li>
 
-                                <li class="dropdown">
+                                <li class="dropdown hidden-md hidden-lg">
                                     <a href="#" class="dropdown-toggle dropdown-toggle-icon" data-toggle="dropdown" role="button" aria-expanded="false" aria-haspopup="true" v-pre title="{{ __('Search') }}" aria-label="{{ __('Search') }}" id="search-dt">
                                         <i class="glyphicon glyphicon-search"></i>
                                     </a>
@@ -238,11 +273,7 @@
                                                 </div>
                                             </form>
                                         </li>
-                                        <li><a href="{{ route('conversations.search', ['f' => ['following' => 'yes']]) }}"><i class="glyphicon glyphicon-chevron-right"></i> {{ __("Conversations I'm following") }}</a></li>
-                                        <li><a href="{{ route('conversations.search', ['f' => ['assigned' => Auth::user()->id, 'status' => [App\Conversation::STATUS_ACTIVE, App\Conversation::STATUS_PENDING]]]) }}"><i class="glyphicon glyphicon-chevron-right"></i> {{ __('My open conversations') }}</a></li>
-                                        @if (in_array(Route::currentRouteName(), ['mailboxes.view', 'mailboxes.view.folder']))
-                                            <li><a href="{{ route('conversations.search', ['f' => ['mailbox' => app('request')->id]]) }}"><i class="glyphicon glyphicon-chevron-right"></i> {{ __("All from current mailbox") }}</a></li>
-                                        @endif
+                                        @include('partials/nav_search_links')
                                     </ul>
                                 </li>
                             @endguest
@@ -274,11 +305,16 @@
             </div>
         @endif
 
-        @if (!in_array(Route::currentRouteName(), array('mailboxes.view'))
-            && empty(app('request')->x_embed) && empty($__env->yieldContent('no_footer')))
+        @if (!in_array(Route::currentRouteName(), ['mailboxes.view', 'mailboxes.view.folder'])
+            && empty(app('request')->x_embed)
+            && empty($__env->yieldContent('no_footer')))
             <div class="footer">
                 @if (!\Eventy::filter('footer.text', ''))
                     &copy; 2018-{{ date('Y') }} <a href="{{ config('app.freescout_url') }}" target="blank">{{ \Config::get('app.name') }}</a> — {{ __('Free open source help desk & shared mailbox') }}
+                    @if (Route::is('dashboard'))
+                        <br/>
+                        <a href="#" id="spread-the-word-trigger"><u>{{ __('Spread the Word') }}</u></a>
+                    @endif
                 @else
                     {!! \Eventy::filter('footer.text', '') !!}
                 @endif

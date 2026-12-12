@@ -66,16 +66,22 @@ class canInstall
 
         // If there is no file, make extra checks
         // If config is cached env() will always return empty
+        // Use the configured default connection (mysql, pgsql, etc.), not only mysql.
+        $db_default = config('database.default');
+        $db_config = $db_default ? config('database.connections.'.$db_default) : null;
+
         if (config('app.url') && config('app.key')
-            && config('database.default') && config('database.connections.mysql.host')
-            && config('database.connections.mysql.port') && config('database.connections.mysql.database')
-            && config('database.connections.mysql.username') && config('database.connections.mysql.password')
+            && $db_default && is_array($db_config)
+            && !empty($db_config['host']) && !empty($db_config['port'])
+            && !empty($db_config['database']) && !empty($db_config['username']) /*&& !empty($db_config['password'])*/
         ) {
             // Check DB connection
             try {
                 \DB::connection()->getPdo();
             } catch (\Exception $e) {
-                return false;
+                // Fail closed: if the installed state can not be verified (DB error),
+                // treat the app as installed and do not expose the installer.
+                return true;
             }
 
             // Allow to access the last installation page

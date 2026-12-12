@@ -204,6 +204,9 @@ class Mail
 
             \Config::set('mail.driver', $mailbox->getMailDriverName());
             \Config::set('mail.from', $mailbox->getMailFrom($user_from, $conversation));
+            // Always reset stream options, as config persists between emails
+            // sent by the same process (queue:work).
+            \Config::set('mail.stream', self::getSmtpStreamOptions($mailbox->out_validate_cert ?? true));
 
             // SMTP.
             if ($mailbox->out_method == Mailbox::OUT_METHOD_SMTP) {
@@ -229,6 +232,7 @@ class Mail
             // Use default settings
             \Config::set('mail.driver', \Config::get('mail.driver'));
             \Config::set('mail.from', ['address' => self::getSystemMailFrom(), 'name' => '']);
+            \Config::set('mail.stream', self::getSmtpStreamOptions(Option::get('mail_validate_cert', true)));
         }
 
         self::reapplyMailConfig();
@@ -263,6 +267,32 @@ class Mail
     }
 
     /**
+     * Get SMTP stream context options.
+     * TLS certificate is validated unless validation is explicitly disabled.
+     *
+     * @param  bool $validate_cert
+     * @return array
+     */
+    public static function getSmtpStreamOptions($validate_cert = true)
+    {
+        if ($validate_cert === null || $validate_cert === '' || (bool)$validate_cert) {
+            $ssl = [
+                'verify_peer'       => true,
+                'verify_peer_name'  => true,
+                'allow_self_signed' => false,
+            ];
+        } else {
+            $ssl = [
+                'verify_peer'       => false,
+                'verify_peer_name'  => false,
+                'allow_self_signed' => true,
+            ];
+        }
+
+        return ['ssl' => $ssl];
+    }
+
+    /**
      * Set system mail driver for sending system emails to users.
      *
      * @param App\Mailbox $mailbox
@@ -274,6 +304,9 @@ class Mail
             'address' => self::getSystemMailFrom(),
             'name'    => Option::get('company_name', \Config::get('app.name')),
         ]);
+        // Always reset stream options, as config persists between emails
+        // sent by the same process (queue:work).
+        \Config::set('mail.stream', self::getSmtpStreamOptions(Option::get('mail_validate_cert', true)));
 
         // SMTP
         if (\Config::get('mail.driver') == self::MAIL_DRIVER_SMTP) {

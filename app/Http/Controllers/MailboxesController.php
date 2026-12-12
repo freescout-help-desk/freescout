@@ -437,6 +437,13 @@ class MailboxesController extends Controller
             }
         }
 
+        // Checkboxes
+        if ($request->out_method == Mailbox::OUT_METHOD_SMTP) {
+            $request->merge([
+                'out_validate_cert' => (bool)$request->filled('out_validate_cert'),
+            ]);
+        }
+
         // Do not save dummy password.
         if (preg_match("/^\*+$/", $request->out_password ?? '')) {
             $params = $request->except(['out_password']);
@@ -454,6 +461,7 @@ class MailboxesController extends Controller
             'out_username',
             'out_password',
             'out_encryption',
+            'out_validate_cert',
             'send_test_to',
         ]);
 

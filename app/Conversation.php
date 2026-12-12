@@ -1742,8 +1742,10 @@ class Conversation extends Model
             }
         }
 
-        // Remember original mailbox ID.
-        $this->setMeta('orig_mailbox_id', $this->mailbox_id);
+        // Remember original mailbox ID and do not overwrite it when moving again.
+        if (!$this->getMeta('orig_mailbox_id')) {
+            $this->setMeta('orig_mailbox_id', $this->mailbox_id);
+        }
         // We don't know how to replace $this->mailbox object.
         $this->mailbox_id = $mailbox->id;
         // Check assignee.
@@ -1825,10 +1827,26 @@ class Conversation extends Model
         }
 
         // Move all threads from old to new conversation.
+        $moved_threads_count = 0;
         foreach ($second_conversation->threads as $thread) {
+            if (!in_array($thread->type, [Thread::TYPE_LINEITEM, Thread::TYPE_NOTE])
+                && $thread->state == Thread::STATE_PUBLISHED
+            ) {
+                $moved_threads_count++;
+            }
             $thread->conversation_id = $this->id;
             $thread->setMeta(Thread::META_PREV_CONVERSATION, $second_conversation->id);
             $thread->save();
+        }
+
+        // Moving threads does not invoke ThreadObserver::created(),
+        // so we update threads_count manually here.
+        if ($moved_threads_count) {
+            $this->threads_count += $moved_threads_count;
+            $this->save();
+
+            $second_conversation->threads_count -= $moved_threads_count;
+            $second_conversation->save();
         }
 
         // Add record to the new conversation.
@@ -1961,6 +1979,41 @@ class Conversation extends Model
                     continue 2;
                 }
             }
+        }
+    }
+
+    /**
+     * Get users who deleted conversations in one query.
+     */
+    public static function loadDeletedByUsers($conversations)
+    {
+        $ids = $conversations->pluck('id')->unique()->toArray();
+        if (!$ids) {
+            return;
+        }
+
+        $threads = Thread::whereIn('conversation_id', $ids)
+            ->where('action_type', Thread::ACTION_TYPE_DELETED_TICKET)
+            ->orderBy('id')
+            ->get()
+            ->groupBy('conversation_id');
+
+        $user_ids = [];
+        foreach ($threads as $group) {
+            $thread = $group->last();
+            if ($thread && $thread->created_by_user_id) {
+                $user_ids[] = $thread->created_by_user_id;
+            }
+        }
+
+        $users = $user_ids ? User::whereIn('id', array_unique($user_ids))->get()->keyBy('id') : collect();
+
+        foreach ($conversations as $conversation) {
+            $group = $threads->get($conversation->id);
+            $thread = $group ? $group->last() : null;
+            $conversation->setRelation('deleted_by_user', ($thread && isset($users[$thread->created_by_user_id]))
+                ? $users[$thread->created_by_user_id]
+                : null);
         }
     }
 

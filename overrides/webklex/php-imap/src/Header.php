@@ -861,7 +861,13 @@ class Header {
             // Only parse strings and don't parse any attributes like the user-agent
             // https://github.com/Webklex/php-imap/issues/401
             // https://github.com/Webklex/php-imap/commit/e5ad66267382f319f385131cefe5336692a54486
-           if (!in_array($key, ["user-agent", "subject", "received"])) {
+            //
+            // Parameters are extracted only from MIME headers (Content-Type, Content-Disposition, etc.).
+            // Parameters of any other header must not be merged into the common attributes:
+            // for example HCL Notes adds "X-KeepSent: ...; type=4; name=$KeepSent", which made
+            // the "name" of the whole single-part message "$KeepSent", so the message body
+            // was treated as an attachment and the body was empty.
+            if (strpos($key, "content_") === 0 && !in_array($key, ["user-agent", "subject", "received"])) {
                 if (str_contains($value, ";") && str_contains($value, "=")) {
                     $_attributes = $this->read_attribute($value);
                     foreach($_attributes as $_key => $_value) {

@@ -90,6 +90,24 @@
                 @include('partials/field_error', ['field'=>'settings.mail_encryption'])
             </div>
         </div>
+        <div class="form-group{{ $errors->has('settings.mail_validate_cert') ? ' has-error' : '' }}">
+            <label for="mail_validate_cert" class="col-sm-2 control-label">{{ __('Validate Certificate') }}</label>
+
+            <div class="col-sm-6">
+                <div class="controls">
+                    <div class="onoffswitch-wrap">
+                        <div class="onoffswitch">
+                            <input type="checkbox" name="settings[mail_validate_cert]" value="1" id="mail_validate_cert" class="onoffswitch-checkbox" @if (old('settings.mail_validate_cert', $settings['mail_validate_cert']))checked="checked"@endif >
+                            <label class="onoffswitch-label" for="mail_validate_cert"></label>
+                        </div>
+
+                        <i class="glyphicon glyphicon-info-sign icon-info icon-info-inline" data-toggle="popover" data-trigger="hover" data-placement="top" data-content="{{ __('Disable certificate validation if receiving "Certificate failure" error.') }}"></i>
+                    </div>
+                </div>
+
+                @include('partials/field_error', ['field'=>'settings.mail_validate_cert'])
+            </div>
+        </div>
         <hr/>
     </div>
 

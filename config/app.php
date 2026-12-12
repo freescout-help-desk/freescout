@@ -18,7 +18,7 @@ return [
     | or any other location as required by the application or its packages.
     */
 
-    'version' => '1.8.254',
+    'version' => '1.8.255',
 
     /*
     |--------------------------------------------------------------------------
@@ -248,6 +248,7 @@ return [
         'alert_fetch_period' => ['default' => 15], // min
         'email_branding'     => ['default' => true],
         'open_tracking'      => ['default' => true],
+        'mail_validate_cert' => ['default' => true],
         'subscription_defaults' => ['default' => []],
     ],
 
@@ -307,7 +308,7 @@ return [
 
     'customer_allowed_mime_types'    => env('APP_CUSTOMER_ALLOWED_MIME_TYPES') 
                                 ? explode(',', env('APP_CUSTOMER_ALLOWED_MIME_TYPES'))
-                                : ['image/jpg', 'image/jpeg', 'image/gif', 'image/bmp', 'image/x-ms-bmp', 'image/webp', 'audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/ogg', 'audio/x-ms-wma', 'application/pdf', 'text/plain', 'text/csv', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+                                : ['image/jpg', 'image/jpeg', 'image/png', 'image/gif', 'image/bmp', 'image/x-ms-bmp', 'image/webp', 'audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/ogg', 'audio/x-ms-wma', 'application/pdf', 'text/plain', 'text/csv', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
 
     /*
     |--------------------------------------------------------------------------
@@ -382,6 +383,23 @@ return [
     |-------------------------------------------------------------------------
     */
     'use_mail_date_on_fetching'    => env('APP_USE_MAIL_DATE_ON_FETCHING', false),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Trusted internal email domains (comma separated, for example: company.com).
+    |
+    | Replies to an existing conversation from members of a group (Google Group,
+    | distribution list) the customer wrote to are not linked to the conversation,
+    | as the sender is not listed in it. If the sender's email is on one of these
+    | domains and someone on the customer side of the conversation has an address
+    | on the same domain, the reply is added to the conversation, but it does not
+    | change the conversation's customer or CC.
+    | https://github.com/freescout-help-desk/freescout/issues/5898
+    |
+    | Empty by default: only the senders listed in the conversation are accepted.
+    |-------------------------------------------------------------------------
+    */
+    'trusted_reply_domains'    => array_values(array_filter(array_map('trim', explode(',', strtolower((string)env('APP_TRUSTED_REPLY_DOMAINS', '')))))),
 
     /*
     |--------------------------------------------------------------------------
@@ -561,6 +579,16 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | "Spread the Word" dialog
+    |--------------------------------------------------------------------------
+    | A dialog asking to share a link to FreeScout is shown once to each
+    | administrator on the Dashboard. Set to false to never show it.
+    |-------------------------------------------------------------------------
+    */
+    'show_spread_the_word_dialog' => env('APP_SHOW_SPREAD_THE_WORD_DIALOG', true),
+
+    /*
+    |--------------------------------------------------------------------------
     | Limit non-admin users to only see customers with conversations
     | in mailboxes they are assigned to. This option does not affect admin users.
     | 
@@ -648,6 +676,13 @@ return [
     |--------------------------------------------------------------------------
     */
     'allowed_user_agents' => env('APP_ALLOWED_USER_AGENTS', ''),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Show company name in the header.
+    |--------------------------------------------------------------------------
+    */
+    'show_company_name_in_header' => env('APP_SHOW_COMPANY_NAME_IN_HEADER', true),
 
     /*
     |--------------------------------------------------------------------------
