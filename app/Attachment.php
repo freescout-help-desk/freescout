@@ -63,7 +63,8 @@ class Attachment extends Model
      */
     public static function create($file_name, $mime_type, $type, $content, $uploaded_file, $embedded = false, $thread_id = null, $user_id = null, $upload_mode = \Helper::UPLOAD_MODE_DEFAULT)
     {
-        if (!$content && !$uploaded_file) {
+        // Content "0" is valid, so check strictly instead of using empty().
+        if (($content === null || $content === false || $content === '') && !$uploaded_file) {
             return false;
         }
 
@@ -86,7 +87,8 @@ class Attachment extends Model
         // Replace soft hyphens.
         $file_name = str_replace(html_entity_decode('&#xAD;'), '_', $file_name);
 
-        if (!$file_name) {
+        // A file can be named "0".
+        if ($file_name === null || $file_name === false || $file_name === '') {
             if (!$orig_extension) {
                 preg_match("/.*\/([^\/]+)$/", $mime_type, $m);
                 if (!empty($m[1])) {

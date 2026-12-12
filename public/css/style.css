@@ -3201,7 +3201,7 @@ ul.sidebar-block-list {
 .sidebar-block-list .glyphicon {
     margin-right: 4px;
     position: relative;
-    top: 2px;
+    top: -1px;
 }
 .conv-sidebar-block .panel-body {
     border-top: 0!important;
