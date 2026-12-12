@@ -5153,7 +5153,6 @@ a.disabled:focus {
     padding: 10px 12px;
     margin-bottom: 20px;
     border: 1px solid color-mix(in srgb, var(--fs-accent) 16%, var(--fs-surface));
-    border-left: 4px solid color-mix(in srgb, var(--fs-accent) 70%, var(--fs-text-soft));
     border-radius: var(--fs-radius);
     color: color-mix(in srgb, var(--fs-accent-text) 65%, var(--fs-text));
     font-weight: var(--fs-weight-strong);
