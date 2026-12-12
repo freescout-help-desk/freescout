@@ -284,7 +284,10 @@ class Attachment extends Model
         // URL must contain only forward slashes.
         $file_path = str_replace(DIRECTORY_SEPARATOR, '/', $file_path);
 
-        $file_url = self::getDisk()->url($file_path);
+        // Attachments must always be served via application (/storage/attachment/...)
+        // to check the token and permissions, even if they are stored in S3.
+        // So the URL is always built using the local disk.
+        $file_url = Storage::disk(self::DISK)->url($file_path);
 
         // Fix percents.
         // https://github.com/freescout-helpdesk/freescout/issues/3530
