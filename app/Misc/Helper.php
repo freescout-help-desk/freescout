@@ -976,6 +976,24 @@ class Helper
         }
     }
 
+    /**
+     * Same as jsonToArray(), but always returns a list (keys 0, 1, 2...),
+     * so that it is encoded back to a JSON array and not to an object.
+     * For lists of values, like email addresses. Rows which have been saved
+     * as objects with gaps in keys, like {"0":"a@x.com","2":"b@x.com"},
+     * are fixed on read.
+     */
+    public static function jsonToList($json, $exclude_array = [])
+    {
+        $array = self::jsonToArray($json, $exclude_array);
+
+        if (is_array($array)) {
+            return array_values($array);
+        }
+
+        return $array ? [$array] : [];
+    }
+
     public static function getDomain()
     {
         return parse_url(\Config::get('app.url'), PHP_URL_HOST);

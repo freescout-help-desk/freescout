@@ -1261,7 +1261,7 @@ class Conversation extends Model
     {
         $emails_array = self::sanitizeEmails($emails);
         if ($emails_array) {
-            $emails_array = array_unique($emails_array);
+            $emails_array = array_values(array_unique($emails_array));
             $this->cc = \Helper::jsonEncodeUtf8($emails_array);
         } else {
             $this->cc = null;
@@ -1275,7 +1275,7 @@ class Conversation extends Model
     {
         $emails_array = self::sanitizeEmails($emails);
         if ($emails_array) {
-            $emails_array = array_unique($emails_array);
+            $emails_array = array_values(array_unique($emails_array));
             $this->bcc = \Helper::jsonEncodeUtf8($emails_array);
         } else {
             $this->bcc = null;
@@ -1289,7 +1289,7 @@ class Conversation extends Model
      */
     public function getCcArray($exclude_array = [])
     {
-        return \App\Misc\Helper::jsonToArray($this->cc, $exclude_array);
+        return \App\Misc\Helper::jsonToList($this->cc, $exclude_array);
     }
 
     /**
@@ -1299,7 +1299,7 @@ class Conversation extends Model
      */
     public function getBccArray($exclude_array = [])
     {
-        return \App\Misc\Helper::jsonToArray($this->bcc, $exclude_array);
+        return \App\Misc\Helper::jsonToList($this->bcc, $exclude_array);
     }
 
     /**
