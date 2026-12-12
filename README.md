@@ -10,7 +10,7 @@
 
 If you want to support the project feel free to **star this repository**. It helps to increase the visibility of the project and let people know that it is valuable. Thanks for your support!
 
-![FreeScout](https://freescout-helpdesk.github.io/img/screenshots/screenshot.png)
+![FreeScout](https://freescout-helpdesk.github.io/img/screenshots/freescout-screenshot.png)
 
 ## Table of Contents
    * [Demo](#demo)
@@ -126,17 +126,17 @@ Don't miss news, updates and new modules!
 
 ## Screenshots
 
-Dashboard:
+Tickets:
 
-![Dashboard](https://freescout-helpdesk.github.io/img/screenshots/dashboard.png)
+![Tickets](https://freescout-helpdesk.github.io/img/screenshots/tickets.png)
 
 Conversation:
 
-![Conversation](https://freescout-helpdesk.github.io/img/screenshots/conversation.png)
+![Conversation](https://freescout-helpdesk.github.io/img/screenshots/freescout-conversation.png)
 
 Drafting replies with AI:
 
-![Mailbox connection settings page](https://freescout-helpdesk.github.io/img/screenshots/draft-reply-with-ai.png)
+![Drafting replies with AI](https://freescout-helpdesk.github.io/img/screenshots/draft-reply-with-ai.png)
 
 Notifications:
 
@@ -149,10 +149,6 @@ Push notification:
 Web installer:
 
 ![Web installer](https://freescout-helpdesk.github.io/img/screenshots/installer.png)
-
-Login page:
-
-![Login page](https://freescout-helpdesk.github.io/img/screenshots/freescout-login.png)
 
 ## Credits
 
