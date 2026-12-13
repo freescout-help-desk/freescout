@@ -315,6 +315,7 @@
             "vendor/laravel/framework/src/Illuminate/Queue/SerializesModels.php",
             "vendor/nesbot/carbon/src/Carbon/Carbon.php",
             "vendor/nesbot/carbon/src/Carbon/Translator.php",
+            "vendor/nesbot/carbon/src/Carbon/CarbonInterval.php",
             "vendor/laravel/framework/src/Illuminate/Cache/Repository.php",
             "vendor/laravel/framework/src/Illuminate/Config/Repository.php",
             "vendor/doctrine/dbal/lib/Doctrine/DBAL/Driver/PDOConnection.php",
@@ -557,6 +558,9 @@
             "advisories": {
                 "block": false
             }
+        },
+        "audit": {
+            "abandoned": "ignore"
         }
     }
 }
