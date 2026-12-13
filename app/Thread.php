@@ -424,17 +424,33 @@ class Thread extends Model
 
         // Add target="_blank" to external links
         // (or to all links if APP_OPEN_LINKS_IN_NEW_TAB is enabled).
-        $pattern = '/<a(.*?)?href=[\'"]?[\'"]?(.*?)?>/i';
+        // Whole <a ...> tags are matched: the body has been purified, so values of attributes
+        // are double-quoted and the characters <, > and " are encoded in them.
+        $pattern = '/<a(\s[^>]*)?>/i';
 
         $all_links_new_tab = \Helper::openLinksInNewTab();
 
         $body = preg_replace_callback($pattern, function ($m) use ($all_links_new_tab) {
-            $tpl = array_shift($m);
-            $href = trim(isset($m[1]) ? $m[1] : '');
+            $tpl = $m[0];
 
-            if (preg_match('/target=[\'"]?(.*?)[\'"]?/i', $tpl)) {
+            // Read the attributes one by one, so that the text inside values of attributes
+            // (for example, title="a href=...") is never treated as an attribute.
+            $attrs = [];
+            if (!empty($m[1]) && preg_match_all('/\s([^\s"\'<>\/=]+)(?:\s*=\s*"([^"]*)")?/', $m[1], $attr_matches, PREG_SET_ORDER)) {
+                foreach ($attr_matches as $attr_match) {
+                    $attr_name = strtolower($attr_match[1]);
+                    if (!isset($attrs[$attr_name])) {
+                        $attrs[$attr_name] = $attr_match[2] ?? '';
+                    }
+                }
+            }
+
+            // Not a link or the target is already set.
+            if (!isset($attrs['href']) || isset($attrs['target'])) {
                 return $tpl;
             }
+
+            $href = trim(html_entity_decode($attrs['href'], ENT_QUOTES, 'UTF-8'));
 
             // Skip anchor link.
             if ($href && 0 === strpos($href, '#')) {
@@ -446,10 +462,8 @@ class Thread extends Model
                 return $tpl;
             }
 
-            // Add target.
-            return preg_replace_callback('/href=/i', function ($m2) {
-                return sprintf('target="_blank" %s', array_shift($m2));
-            }, $tpl);
+            // Add target right after the tag name, outside of any attribute value.
+            return '<a target="_blank"'.substr($tpl, 2);
 
         }, $body) ?: $body;
 
