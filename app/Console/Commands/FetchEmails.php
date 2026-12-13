@@ -930,6 +930,13 @@ class FetchEmails extends Command
                             $user_id = $user->id;
                             $message_from_customer = false;
                             $is_reply = true;
+
+                            // Disabled and deleted users can not reply by email.
+                            if (!$user->isActive()) {
+                                $this->logError('User is not active and can not reply by email (ID: '.$user_id.')');
+                                $this->setSeen($message, $mailbox);
+                                return;
+                            }
                         }
                     }
                 }
