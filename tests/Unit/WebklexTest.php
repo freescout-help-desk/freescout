@@ -167,6 +167,14 @@ class WebklexTest extends FixtureWebklexMessage {
         self::assertStringNotContainsString('7200', $message->getHtmlBody() ?? '');
     }
 
+    // Binary is not an encoding: the body is sent as is.
+    // https://datatracker.ietf.org/doc/html/rfc2045#section-6.2
+    public function testBinaryTransferEncoding() {
+        $message = Message::fromString("Content-Type: text/html; charset=utf-8\r\nContent-Transfer-Encoding: binary\r\n\r\n<p>Please find the café menu</p>");
+
+        self::assertSame("<p>Please find the café menu</p>", $message->getHTMLBody());
+    }
+
     // https://github.com/freescout-help-desk/freescout/pull/5659
     public function testFromToCc() {
         $message = $this->getFixture("message-7.eml");
