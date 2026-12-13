@@ -3060,6 +3060,18 @@
 .dm {
     color-scheme: dark;
 
+    /* The top bar and hints (light theme: see :root in bootstrap.css) */
+    --fs-nav-bg:          #16181d;
+    --fs-nav-border:      #2a2e37;
+    --fs-nav-text:        #e7e9ec;
+    --fs-nav-text-soft:   #c5c9d0;
+    --fs-nav-icon:        #a8aeb8;
+    --fs-nav-hover:       #22262e;
+    --fs-nav-accent-text: #bcd0ff;
+    --fs-nav-accent-soft: #1b2a4a;
+    --fs-accent-text-soft:   var(--fs-accent-text);
+    --fs-text-faint:      var(--fs-text-muted);
+
     --fs-accent:          #2563eb;   /* button fill: white text stays readable */
     --fs-accent-hover:    #1d4ed8;
     --fs-accent-text:     #bcd0ff;

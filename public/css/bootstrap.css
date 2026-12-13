@@ -3,6 +3,81 @@
  * Copyright 2011-2016 Twitter, Inc.
  * Licensed under MIT (https://github.com/twbs/bootstrap/blob/master/LICENSE)
  */
+/**
+ * Design tokens.
+ */
+:root {
+    /* Brand accent: buttons, links, selected items */
+    --fs-accent:          #2563eb;
+    --fs-accent-hover:    #1d4ed8;
+    --fs-accent-text:     #1f49ad;   /* text on soft accent backgrounds */
+    --fs-accent-text-soft:   #3f64b8;
+    --fs-accent-soft:     #e8eefc;   /* selected folder, active nav item */
+    --fs-accent-ring:     rgba(25, 90, 240, 0.18);
+    --fs-selection-bg:    #bcd0fb;   /* selected text */
+    --fs-selection-text:  #0b1220;
+    --fs-link:            #195af0;   /* link and icon-hover text */
+    --fs-link-hover:      #154cd5;
+
+    /* Surfaces */
+    --fs-page-bg:         #f8f9fb;   /* behind the list and cards */
+    --fs-surface:         #ffffff;   /* top bar, sidebar, cards */
+    --fs-surface-alt:     #f8f9fb;   /* table header and footer rows */
+    --fs-hover:           #f3f5f8;
+    --fs-hover-light:     #eef4ff;
+    --fs-border:          #e3e6ec;
+    --fs-border-strong:   #d3d8e0;
+    --fs-card:            #ffffff;
+
+    /* Text */
+    --fs-text:            #111827;
+    --fs-text-soft:       #374151;
+    --fs-text-muted:      #6b7280;
+    --fs-text-faint:      #8190a0;   /* secondary hints: help text, disabled labels (about 3.3:1 on white, below AA 4.5) */
+    --fs-icon:            #4b5563;
+
+    /* Thread tints in a conversation */
+    --fs-note-bg:         #fffbeb;
+    --fs-note-border:     #f2c14e;
+    --fs-reply-bg:        #f6f8fe;
+
+    /* Conversation lists: rows waiting for your reply (status Active) */
+    --fs-row-active:       #f3f6fe;
+    --fs-row-active-hover: #e9eefc;
+    --fs-row-active-bar:   #2563eb;
+    --fs-subject-list:     #2a3b47;
+
+    /* Status */
+    --fs-success:         #15803d;
+    --fs-success-soft:    #e8f6ed;
+
+    /* Shape and type (regular/medium weights; semibold only for headings) */
+    --fs-radius-sm:       6px;
+    --fs-radius:          8px;
+    --fs-radius-lg:       12px;
+    --fs-shadow-sm:       0 1px 2px rgba(16, 24, 40, 0.05);
+    --fs-shadow-pop:      0 12px 32px rgba(16, 24, 40, 0.14), 0 2px 6px rgba(16, 24, 40, 0.06);
+    --fs-weight-body:     400;
+    --fs-weight-medium:   500;
+    --fs-weight-strong:   600;
+
+    /* The top bar is light in the light theme (dark mode: see .dm in dark.css) */
+    --fs-nav-bg:          #f2f6fa;
+    --fs-nav-border:      #d3dbe6;
+    --fs-nav-text:        #1f2937;
+    --fs-nav-text-soft:   #374151;
+    --fs-nav-icon:        #4b5563;
+    --fs-nav-hover:       #e1e7f0;
+    --fs-nav-accent-text: #1f49ad;
+    --fs-nav-accent-soft: #dbe6fb;
+
+    /* Icons of the Appearance menu (Lucide, ISC licence, see public/fonts/lucide) */
+    --fs-i-moon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' %3E%3Cpath d='M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z' /%3E%3C/svg%3E");
+    --fs-i-sun: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' %3E%3Ccircle cx='12' cy='12' r='4' /%3E%3Cpath d='M12 2v2' /%3E%3Cpath d='M12 20v2' /%3E%3Cpath d='m4.93 4.93 1.41 1.41' /%3E%3Cpath d='m17.66 17.66 1.41 1.41' /%3E%3Cpath d='M2 12h2' /%3E%3Cpath d='M20 12h2' /%3E%3Cpath d='m6.34 17.66-1.41 1.41' /%3E%3Cpath d='m19.07 4.93-1.41 1.41' /%3E%3C/svg%3E");
+    --fs-i-monitor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' %3E%3Crect width='20' height='14' x='2' y='3' rx='2' /%3E%3Cline x1='8' x2='16' y1='21' y2='21' /%3E%3Cline x1='12' x2='12' y1='17' y2='21' /%3E%3C/svg%3E");
+    --fs-i-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' %3E%3Cpath d='M20 6 9 17l-5-5' /%3E%3C/svg%3E");
+}
+
 /*! normalize.css v3.0.3 | MIT License | github.com/necolas/normalize.css */
 html {
   font-family: sans-serif;
