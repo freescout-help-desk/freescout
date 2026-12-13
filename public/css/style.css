@@ -5805,9 +5805,9 @@ a.disabled:focus {
 }
 
 /* =================================================================
-   Folder view: page heading + conversation list as a card
+   Folder view: compact conversation list
    ================================================================= */
-/* Desktop only: on phones FreeScout already shows "Unassigned (3)" in its header */
+/* The heading is shown on desktop only and only when it has an action (Spam, Deleted) */
 .conv-table-caption {
     display: none;
 }
@@ -5817,13 +5817,12 @@ a.disabled:focus {
     display: flex;
     flex-wrap: wrap;
     gap: 6px 12px;
-    margin: 0 0 18px;
+    margin: 0 0 8px;
     text-align: left;
 }
 
 .conv-table-title h1 {
-    font-size: 26px;
-    letter-spacing: -0.02em;
+    font-size: 17px;
     margin: 0;
 }
 
@@ -5833,7 +5832,10 @@ a.disabled:focus {
 }
 .conv-table-title .conv-table-action {
     align-self: center;
+    font-size: 13px;
+    line-height: 1.5;
     margin-inline-start: auto;
+    padding: 3px 10px;
 }
 
 .table.table-conversations tbody .conv-row:not(.conv-active) {
@@ -5957,21 +5959,20 @@ a.disabled:focus {
 }
 
 @media (min-width: 1001px) {
-    /* Desktop only: padded page with the list as a rounded card.
+    /* Desktop only: the list runs edge to edge, other pages are padded.
    (Below 1000px FreeScout switches to its stacked mobile list, left as is.) */
-    .content-2col:not(:has(#conv-layout)) {
+    .content-2col:not(:has(#conv-layout, .table-conversations)) {
         padding: 28px 30px 32px;
     }
 
-    .conv-table-caption {
+    .conv-table-caption-with-action {
         display: table-caption;
+        padding: 8px 13px 0;
     }
 
-    /* FreeScout pins the bulk-actions bar to the right edge when you scroll,
-       sized to the content's inner width; offset it by our right padding so
-       it stays centred over the list. */
-    #conversations-bulk-actions.affix {
-        right: 30px;
+    .table.table-conversations thead th {
+        padding-top: 6px;
+        padding-bottom: 5px;
     }
 
     /* Room for the avatar plus a full name */
@@ -5982,34 +5983,14 @@ a.disabled:focus {
 
     .content-2col .table-conversations {
         background: var(--fs-surface);
-        border: 1px solid var(--fs-border);
+        border: 0;
         border-collapse: separate;
-        border-radius: var(--fs-radius-lg);
         border-spacing: 0;
-        box-shadow: var(--fs-shadow-sm);
     }
 
-    /* The table itself already paints the surface and is clipped by its own
-       rounded border, so header cells must stay transparent: an opaque th
-       background shows up as a square white patch in the rounded corners. */
+    /* The table itself paints the surface, so header cells stay transparent */
     .content-2col .table-conversations thead th {
         background: transparent;
-    }
-
-    .content-2col .table-conversations thead tr:first-child th:first-child {
-        border-top-left-radius: var(--fs-radius-lg);
-    }
-
-    .content-2col .table-conversations thead tr:first-child th:last-child {
-        border-top-right-radius: var(--fs-radius-lg);
-    }
-
-    .content-2col .table-conversations tfoot tr:last-child td:first-child {
-        border-bottom-left-radius: var(--fs-radius-lg);
-    }
-
-    .content-2col .table-conversations tfoot tr:last-child td:last-child {
-        border-bottom-right-radius: var(--fs-radius-lg);
     }
 
     .content-2col .table-conversations tbody tr:last-child td {
@@ -6024,6 +6005,10 @@ a.disabled:focus {
 
     .table-conversations td.conv-customer .conv-customer-avatar {
         display: inline-flex;
+        flex-basis: 30px;
+        font-size: 11px;
+        height: 30px;
+        width: 30px;
     }
 
     .conv-customer-text {
@@ -6039,20 +6024,17 @@ a.disabled:focus {
     }
 
     .table-conversations td.conv-customer a {
-        padding-bottom: 19px;
-        padding-top: 19px;
+        padding-bottom: 10px;
+        padding-top: 10px;
     }
     .table-conversations td.conv-subject a {
         margin-top: 0;
-        padding-bottom: 15px;
-        padding-top: 15px;
+        padding-bottom: 8px;
+        padding-top: 9px;
     }
     /* The star lines up with the first line of the subject */
     table.table-conversations td.conv-attachment {
-        padding-top: 14px;
-    }
-    .table.table-conversations tr.has-date-actor td.conv-date a {
-        margin-top: 15px;
+        padding-top: 8px;
     }
 
     .table-conversations .conv-date {
@@ -6368,7 +6350,7 @@ html.fs-switching *::after {
 }
 .table.table-conversations tr.has-date-actor td.conv-date a {
     line-height: 1.5em;
-    margin-top: 17px;
+    margin-top: 9px;
     padding-top: 0 !important;
     padding-bottom: 0 !important;
     padding-right: 20px !important;
@@ -6453,7 +6435,7 @@ html.fs-switching *::after {
     .table-conversations .conv-table-caption-with-action {
         box-sizing: border-box;
         display: block;
-        padding: 30px 13px 0;
+        padding: 8px 13px 0;
     }
 }
 
@@ -6463,13 +6445,9 @@ html.fs-switching *::after {
    (260 + 160 + 86 + 138 + ...) did not fit: the subject column collapsed, the headers overlapped
    and the table got wider than the viewport. Narrower columns, smaller paddings. */
 @media (min-width: 1001px) and (max-width: 1180px) {
-    .content-2col:not(:has(#conv-layout)) {
+    .content-2col:not(:has(#conv-layout, .table-conversations)) {
         padding-left: 16px;
         padding-right: 16px;
-    }
-
-    #conversations-bulk-actions.affix {
-        right: 16px;
     }
 
     .table-conversations col.conv-customer,
