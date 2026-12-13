@@ -188,4 +188,25 @@ class WebklexTest extends FixtureWebklexMessage {
         self::assertTrue($message->hasHTMLBody());
         self::assertStringContainsString("Hello from HCL Notes", $message->getHTMLBody());
     }
+
+    // Extended "filename*" parameter: charset'language'percent-encoded-value
+    // https://datatracker.ietf.org/doc/html/rfc2231#section-4
+    public function testExtendedAttachmentNames() {
+        $names = [
+            "filename*=utf-8''%C2%A3%20rates.pdf"                         => '£ rates.pdf',
+            "filename*=iso-8859-1'en-US'%A3%20rates.pdf"                  => '£ rates.pdf',
+            "filename*=windows-1251''%EE%F2%F7%E5%F2.pdf"                 => 'отчет.pdf',
+            "filename*0*=iso-8859-1''r%E9; filename*1*=sum%E9.pdf"        => 'résumé.pdf',
+            "filename*=utf-8''C++%20notes.pdf"                            => 'C++ notes.pdf',
+            "filename=\"rates.pdf\"; filename*=utf-8''%C2%A3%20rates.pdf" => '£ rates.pdf',
+            "filename*=utf-8''%C2%A3%20rates.pdf; filename=\"rates.pdf\"" => '£ rates.pdf',
+            "filename=\"it's 'ok' now.pdf\""                              => "it's 'ok' now.pdf",
+        ];
+
+        foreach ($names as $parameters => $name) {
+            $message = Message::fromString("Content-Type: application/pdf\r\nContent-Disposition: attachment; ".$parameters."\r\n\r\ntest");
+
+            self::assertSame($name, $message->getAttachments()->first()->name, $parameters);
+        }
+    }
 }
