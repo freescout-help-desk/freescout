@@ -683,11 +683,14 @@ class Header {
         }
 
         foreach ($values as $address) {
-            foreach (preg_split('/, ?(?=(?:[^"]*"[^"]*")*[^"]*$)/', $address) as $split_address) {
-                $split_address = trim(rtrim($split_address));
-
-                if (strpos($split_address, ",") == strlen($split_address) - 1) {
-                    $split_address = substr($split_address, 0, -1);
+            foreach (self::splitAddresses($address) as $split_address) {
+                // Comment after the address.
+                if (preg_match('/^(.*<[^<>]+>|[^\s<>()"]+@[^\s<>()"]+)\s*\((.*)\)$/s', $split_address, $matches)) {
+                    $split_address = $matches[1];
+                    // If there is no name, the comment is the name: "root@example.org (Cron Daemon)"
+                    if (strpos($split_address, '<') === false || $split_address[0] === '<') {
+                        $split_address = '"'.addcslashes(stripslashes($matches[2]), '"\\').'" <'.trim($split_address, '<>').'>';
+                    }
                 }
                 if (preg_match(
                     '/^(?:(?P<name>.+)\s*)?(?(name)<|<?)(?P<email>[^\s]+?)(?(name)>|>?)$/',
@@ -707,6 +710,39 @@ class Header {
         }
 
         return $addresses;
+    }
+
+    /**
+     * Split the list of addresses. Members of groups are returned without the name of the group:
+     *     Team: john@example.org, jane@example.org;
+     *     undisclosed-recipients:;
+     * https://datatracker.ietf.org/doc/html/rfc5322#section-3.4
+     *
+     * @param string $list
+     *
+     * @return array
+     */
+    private static function splitAddresses(string $list): array {
+        // Separators have no special meaning in quoted strings, comments, angle brackets and encoded words.
+        if (!preg_match_all('/"(?:[^"\\\\]|\\\\.)*"|(\((?:[^()\\\\]|\\\\.|(?1))*\))|<[^<>]*>|=\?[^?\s]+\?[bq]\?[^?]*\?=|[^"(<=,:;]+|./si', $list, $tokens)) {
+            return [];
+        }
+        $tokens = $tokens[0];
+        $last_semicolon = array_search(';', array_reverse($tokens, true), true);
+
+        $addresses = [''];
+        foreach ($tokens as $i => $token) {
+            if ($token === ',' || $token === ';') {
+                $addresses[] = '';
+            } elseif ($token === ':' && $i < $last_semicolon) {
+                // It was the name of a group.
+                $addresses[count($addresses) - 1] = '';
+            } else {
+                $addresses[count($addresses) - 1] .= $token;
+            }
+        }
+
+        return array_filter(array_map('trim', $addresses), 'strlen');
     }
 
     /**
