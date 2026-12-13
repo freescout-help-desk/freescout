@@ -687,9 +687,14 @@ class Header {
                 // Comment after the address.
                 if (preg_match('/^(.*<[^<>]+>|[^\s<>()"]+@[^\s<>()"]+)\s*\((.*)\)$/s', $split_address, $matches)) {
                     $split_address = $matches[1];
+                    $comment = $matches[2];
+                    // Take only the first of several comments, as the IMAP extension does.
+                    if (preg_match('/^\((?:[^()\\\\]|\\\\.|(?R))*\)/s', '('.$comment.')', $first)) {
+                        $comment = substr($first[0], 1, -1);
+                    }
                     // If there is no name, the comment is the name: "root@example.org (Cron Daemon)"
                     if (strpos($split_address, '<') === false || $split_address[0] === '<') {
-                        $split_address = '"'.addcslashes(stripslashes($matches[2]), '"\\').'" <'.trim($split_address, '<>').'>';
+                        $split_address = '"'.addcslashes(stripslashes($comment), '"\\').'" <'.trim($split_address, '<>').'>';
                     }
                 }
                 if (preg_match(
