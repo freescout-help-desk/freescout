@@ -815,6 +815,9 @@ select.form-control {
 /*.btn .glyphicon {
     top: 2px;
 }*/
+.btn small.glyphicon {
+    font-size: 12px;
+}
 select.input-md {
     height: 38px;
 }
@@ -2251,6 +2254,9 @@ button.conv-checkbox-clear {
 .conv-actions .conv-action:hover {
     /*color: #394956;*/
     color: var(--fs-link);
+}
+.conv-actions .conv-action.glyphicon {
+    top: 2px;
 }
 .conv-action.inactive {
     color: #aeb6c0;
@@ -5233,7 +5239,7 @@ a.disabled:focus {
     display: none !important;
 }
 .btn-chat-mode .glyphicon {
-    top: -2px;
+    top: -1px;
 }
 .conv-top-chat {
     line-height: 21px;
