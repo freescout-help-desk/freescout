@@ -99,6 +99,10 @@ class ThreadObserver
 
     public function updated(Thread $thread)
     {
+        if ($thread->isDirty('opened_at') && $thread->state == Thread::STATE_PUBLISHED && !empty($thread->opened_at)) {
+            \App\Events\RealtimeConvThreadOpened::dispatchSelf($thread);
+        }
+
         \Eventy::action('thread.updated', $thread);
     }
 }

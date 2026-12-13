@@ -298,13 +298,13 @@
                 </div>
 
                 @if ($thread->body_original)
-                    <div class='thread-meta'>
+                    <div class='thread-meta thread-meta-edited'>
                         <i class="glyphicon glyphicon-pencil"></i> {{ __("Edited by :whom :when", ['whom' => $thread->getEditedByUserName(), 'when' => App\User::dateDiffForHumansWithHours($thread->edited_at)]) }} &nbsp;<a href="#" class="thread-original-show help-link link-underlined">{{ __("Show Original") }}</a><a href="#" class="thread-original-hide help-link link-underlined hidden">{{ __("Hide") }}</a>
                         <div class="thread-original thread-text hidden">{!! safe_raw_html(\Eventy::filter('thread.body_original_output', $thread->getCleanBodyOriginal(), $thread, $conversation, $mailbox)) !!}</div>
                     </div>
                 @endif
                 @if ($thread->opened_at)
-                    <div class='thread-meta'><i class="glyphicon glyphicon-eye-open"></i> {{ __("Customer viewed :when", ['when' => App\User::dateDiffForHumansWithHours($thread->opened_at)]) }}</div>
+                    @include('conversations/partials/thread_opened')
                 @endif
 
                 @action('thread.meta', $thread, $loop, $threads, $conversation, $mailbox)
