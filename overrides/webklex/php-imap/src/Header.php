@@ -1025,15 +1025,23 @@ class Header {
         $attributes[$key] = $value;
         $result = [];
 
+        $extended = [];
         foreach($attributes as $key => $value) {
+            $is_extended = false;
             if (($pos = strpos($key, "*")) !== false) {
                 $key = substr($key, 0, $pos);
+                $is_extended = true;
             }
             $key = trim(rtrim(strtolower($key)));
 
-            if(!isset($result[$key])) {
+            if (!$is_extended && !empty($extended[$key])) {
+                // "filename*" is preferred to "filename".
+                continue;
+            }
+            if(!isset($result[$key]) || ($is_extended && empty($extended[$key]))) {
                 $result[$key] = "";
             }
+            $extended[$key] = $is_extended;
             $value = trim(rtrim(str_replace(["\r", "\n"], "", $value)));
             if (\Str::startsWith($value, "\"") && \Str::endsWith($value, "\"")) {
                 $value = substr($value, 1, -1);
