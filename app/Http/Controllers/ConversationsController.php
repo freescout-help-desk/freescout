@@ -3610,14 +3610,16 @@ class ConversationsController extends Controller
 
         $conversation = $thread->conversation;
 
+        // Must be checked before any redirect, otherwise the ID and the folder
+        // of a conversation the user can not view would be disclosed.
+        $this->authorize('view', $conversation);
+
         // Only messages sent by this user can be undone. Line items (merge, move, status
         // change records) are created by the user too but are not messages.
         if ($thread->created_by_user_id != \Auth::id() || $thread->type == Thread::TYPE_LINEITEM) {
             \Session::flash('flash_error_floating', __('Sending can not be undone'));
             return redirect()->away($conversation->url($conversation->folder_id));
         }
-
-        $this->authorize('view', $conversation);
 
         if (csrf_token() != $token) {
             //return throw new \Illuminate\Session\TokenMismatchException;
