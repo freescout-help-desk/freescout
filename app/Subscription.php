@@ -164,6 +164,11 @@ class Subscription extends Model
         $users_to_notify = [];
         $thread = null;
 
+        // Ignore imported conversations when they are created.
+        if ($event_type == self::EVENT_TYPE_NEW && $conversation && $conversation->imported) {
+            return true;
+        }
+
         if (isset($threads[0])) {
             $thread = $threads[0];
         } elseif (count($threads)) {
