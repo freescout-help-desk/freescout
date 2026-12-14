@@ -4342,6 +4342,45 @@ function polycastInit()
 			// Play audio notification for chat conversations.
 	        playAudioNotification(data);
 	    });
+
+		channel.on('App\\Events\\RealtimeConvThreadOpened', function(data, event){
+			if (!data
+				|| typeof(data.conversation_id) == "undefined"
+				|| data.conversation_id != getGlobalAttr('conversation_id')
+				|| typeof(data.thread_id) == "undefined"
+				|| !data.thread_id
+				|| typeof(data.thread_opened_html) == "undefined"
+				|| !data.thread_opened_html
+			) {
+				return;
+			}
+
+			var thread_el = $('#thread-'+data.thread_id);
+			if (!thread_el.length) {
+				return;
+			}
+
+			var thread_body = thread_el.find('.thread-body:first');
+			if (!thread_body.length
+				|| thread_body.find('.thread-meta-opened').length
+				|| thread_body.find('.thread-meta .glyphicon-eye-open').length
+			) {
+				return;
+			}
+
+			var opened_el = $(data.thread_opened_html);
+			var edited_meta = thread_body.find('.thread-meta-edited:first');
+			var thread_content = thread_body.find('.thread-content:first');
+			if (edited_meta.length) {
+				edited_meta.after(opened_el);
+			} else if (thread_content.length) {
+				thread_content.after(opened_el);
+			} else {
+				thread_body.append(opened_el);
+			}
+
+			flashElement(opened_el);
+		});
 	}
 
 	// Refresh folders and conversations list
@@ -5463,7 +5502,7 @@ function saveThreadEdit(trigger)
 			if (typeof(response.status) != "undefined" && response.status == 'success') {
 				// Show new body
 				thread_container.find('.thread-body .thread-content:first').html(response.body);
-				thread_container.find('.thread-body .thread-meta:first').remove();
+				thread_container.find('.thread-body .thread-meta-edited').remove();
 				cancelThreadEdit(trigger, thread_container);
 			} else {
 				showAjaxError(response);
