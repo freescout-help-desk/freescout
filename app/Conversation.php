@@ -1934,7 +1934,7 @@ class Conversation extends Model
             return;
         }
 
-        $users = User::whereIn('id', $user_ids)->get();
+        $users = User::whereIn('id', $user_ids)->get()->keyBy('id');
         if (!$users) {
             return;
         }
@@ -1943,12 +1943,8 @@ class Conversation extends Model
             if (empty($conversation->user_id)) {
                 continue;
             }
-            foreach ($users as $user) {
-                if ($user->id == $conversation->user_id) {
-                    $conversation->user = $user;
-
-                    continue 2;
-                }
+            if (isset($users[$conversation->user_id])) {
+                $conversation->user = $users[$conversation->user_id];
             }
         }
     }
@@ -1963,7 +1959,7 @@ class Conversation extends Model
             return;
         }
 
-        $customers = Customer::whereIn('id', $ids)->get();
+        $customers = Customer::whereIn('id', $ids)->get()->keyBy('id');
         if (!$customers) {
             return;
         }
@@ -1972,12 +1968,8 @@ class Conversation extends Model
             if (empty($conversation->customer_id)) {
                 continue;
             }
-            foreach ($customers as $customer) {
-                if ($customer->id == $conversation->customer_id) {
-                    $conversation->customer = $customer;
-
-                    continue 2;
-                }
+            if (isset($customers[$conversation->customer_id])) {
+                $conversation->customer = $customers[$conversation->customer_id];
             }
         }
     }
@@ -2027,7 +2019,7 @@ class Conversation extends Model
             return;
         }
 
-        $mailboxes = Mailbox::whereIn('id', $ids)->get();
+        $mailboxes = Mailbox::whereIn('id', $ids)->get()->keyBy('id');
         if (!$mailboxes) {
             return;
         }
@@ -2036,12 +2028,8 @@ class Conversation extends Model
             if (empty($conversation->mailbox_id)) {
                 continue;
             }
-            foreach ($mailboxes as $mailbox) {
-                if ($mailbox->id == $conversation->mailbox_id) {
-                    $conversation->mailbox = $mailbox;
-
-                    continue 2;
-                }
+            if (isset($mailboxes[$conversation->mailbox_id])) {
+                $conversation->mailbox = $mailboxes[$conversation->mailbox_id];
             }
         }
     }
