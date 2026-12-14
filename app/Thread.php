@@ -325,7 +325,10 @@ class Thread extends Model
         // https://github.com/freescout-help-desk/freescout/issues/5797
         // Step 1: Completely remove the MSO-specific blocks.
         // The 's' flag allows '.' to match newlines, and 'i' makes it case-insensitive.
-        $new_body = preg_replace('/<!--\[if mso\]>.*?<!\[endif\]-->/is', '', $body);
+        // A comment ends at the first "-->", so the match must not run past it
+        // into the next comment when "<![endif]" is HTML-encoded.
+        // https://github.com/freescout-help-desk/freescout/issues/5927
+        $new_body = preg_replace('/<!--\[if mso\]>(?:(?!-->).)*+-->/is', '', $body);
         if ($new_body !== null) {
             $body = $new_body;
         } else {
