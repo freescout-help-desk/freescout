@@ -1849,6 +1849,9 @@ class Conversation extends Model
             $second_conversation->save();
         }
 
+        $this->takeOverMergedState($second_conversation);
+        $this->save();
+
         // Add record to the new conversation.
         Thread::create($this, Thread::TYPE_LINEITEM, '', [
             'created_by_user_id' => $user->id,
@@ -1908,6 +1911,28 @@ class Conversation extends Model
         \Eventy::action('conversation.merged', $this, $second_conversation, $user);
 
         return true;
+    }
+
+    /**
+     * Make the conversation active and take the last reply data from
+     * the merged conversation if it is active or has a newer reply.
+     * Does not save the conversation.
+     */
+    public function takeOverMergedState($second_conversation)
+    {
+        if ($second_conversation->status == self::STATUS_ACTIVE) {
+            $this->status = self::STATUS_ACTIVE;
+            $this->updateFolder();
+        }
+
+        $last_reply_at = $this->last_reply_at ?: $this->created_at;
+        $second_last_reply_at = $second_conversation->last_reply_at ?: $second_conversation->created_at;
+
+        if ($second_last_reply_at && (!$last_reply_at || $second_last_reply_at->gt($last_reply_at))) {
+            $this->last_reply_at = $second_last_reply_at;
+            $this->last_reply_from = $second_conversation->last_reply_from;
+            $this->preview = $second_conversation->preview;
+        }
     }
 
     public function star($user)
