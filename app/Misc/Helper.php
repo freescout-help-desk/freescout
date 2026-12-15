@@ -80,6 +80,12 @@ class Helper
     public static $last_request = [];
 
     /**
+     * Reason why the last Helper::sanitizeRemoteUrl() / Helper::checkUrlHost()
+     * call rejected a URL (empty if the URL was accepted).
+     */
+    public static $last_remote_error = '';
+
+    /**
      * Files with such extensions are being renamed on upload.
      */
     public static $restricted_extensions = [
@@ -2414,6 +2420,7 @@ class Helper
             'response' => '',
             'last_url' => '',
         ];
+        self::$last_remote_error = '';
 
         if (!self::checkUrlHost($url, $throw_exception)) {
             return '';
@@ -2469,11 +2476,13 @@ class Helper
 
         // Sanitize protocol to avoid access to local files.
         if (empty($parts['scheme']) || !in_array($parts['scheme'], ['http', 'https'])) {
+            self::$last_remote_error = 'URL must start with http:// or https://';
             return '';
         }
 
         // Sanitize host.
         if (empty($parts['host'])) {
+            self::$last_remote_error = 'URL does not contain a host name';
             return '';
         }
 
@@ -2560,8 +2569,9 @@ class Helper
 
         foreach ($hosts_to_check as $host_item) {
             if (!self::isSafeHost($host_item, $restricted_hosts, $host_white_list)) {
+                self::$last_remote_error = __('Domain or IP address is not allowed: :%host%. Whitelist it via APP_REMOTE_HOST_WHITE_LIST .env parameter.', ['%host%' => $host_item]);
                 if ($throw_exception) {
-                    throw new \Exception(__('Domain or IP address is not allowed: :%host%. Whitelist it via APP_REMOTE_HOST_WHITE_LIST .env parameter.', ['%host%' => $host_item]), self::EXCEPTION_UNSAFE_URL);
+                    throw new \Exception(self::$last_remote_error, self::EXCEPTION_UNSAFE_URL);
                 } else {
                     return '';
                 }
