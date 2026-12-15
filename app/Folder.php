@@ -309,8 +309,11 @@ class Folder extends Model
             if (!$mine_folder) {
                 if ($folders) {
                     $mine_folder = $folders->firstWhere('type', self::TYPE_MINE);
-                } elseif ($this->mailbox_id) {
-                    $mine_folder = $this->mailbox->folders()->where('type', self::TYPE_MINE)->first();
+                } elseif ($this->mailbox_id && auth()->check()) {
+                    $mine_folder = $this->mailbox->folders()
+                        ->where('type', self::TYPE_MINE)
+                        ->where('user_id', auth()->id())
+                        ->first();
                 }
             }
 
