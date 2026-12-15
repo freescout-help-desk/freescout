@@ -318,6 +318,22 @@ class Thread extends Model
         // Cut out "collapse" class as it hides elements.
         $body = preg_replace("/(<[^<>\r\n]+class=([\"'][^\"']* |[\"']))(collapse|hidden)([\"' ])/", '$1$4', $body) ?: $body;
 
+        // Cut out zero font-size from inline styles, as the font-size meant for the text
+        // is often set in the <style> block, which is not kept, so the text would be invisible.
+        // Elements having a height (spacers, dividers) keep it.
+        // https://github.com/freescout-help-desk/freescout/issues/5928
+        $body = preg_replace_callback("/<[a-z][^<>]*+>/i", function ($m) {
+            if (stripos($m[0], 'font-size') === false
+                || !preg_match("/\sstyle=(\"[^\"]*\"|'[^']*')/i", $m[0], $style)
+                || preg_match("/[\s\"';]height\s*[=:]/i", $m[0])
+            ) {
+                return $m[0];
+            }
+            $new_style = preg_replace("/(?<=[\"';])\s*font-size\s*:\s*0+(\.0*)?([a-z]+|%)?\s*(!\s*important\s*)?(;|(?=[\"']$))/i", '', $style[1]);
+
+            return $new_style === null ? $m[0] : str_replace($style[1], $new_style, $m[0]);
+        }, $body) ?: $body;
+
         // Take care of MSO-comments.
         // https://github.com/freescout-help-desk/freescout/issues/5068
         // With large texts preg_replace() may return null (PCRE limits are hit),
