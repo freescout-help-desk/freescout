@@ -3497,6 +3497,13 @@ class ConversationsController extends Controller
             $query_conversations->where('conversations.user_id', $user->id);
         }
 
+        // Customer profile: pages loaded via ajax must have the same conversations
+        // in the same order as the page rendered by CustomersController.
+        $customer = Customer::find((int)($request->filter['customer_id'] ?? 0));
+        if ($customer && $user->can('view', $customer)) {
+            $query_conversations = $customer->getProfileConversationsQuery($user, !empty($request->filter['cc']));
+        }
+
         if (!empty($request->params['user_id'])) {
             $query_conversations->where('conversations.user_id', (int)$request->params['user_id']);
         }
