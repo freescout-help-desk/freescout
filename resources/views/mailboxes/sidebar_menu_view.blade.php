@@ -1,5 +1,5 @@
 <div class="dropdown sidebar-title sidebar-title-extra @if (!$mailbox->email) sidebar-no-email @endif">
-    @if (isset($folder))<span class="sidebar-title-extra-value active-count">{{ $folder->getTypeName() }} ({{ $folder->active_count }})</span>@endif
+    @if (isset($folder))<span class="sidebar-title-extra-value active-count">{{ $folder->getTypeName() }}@if ($folder->active_count) ({{ $folder->active_count }})@endif</span>@endif
     @action('mailbox.view.before_name', $mailbox)
     <span class="sidebar-title-real mailbox-name">@if ($mailbox->isArchived())<small class="glyphicon glyphicon-lock text-help"></small> @endif{{ ''}}@include('mailboxes/partials/mute_icon', ['mailbox' => $mailbox]){{ $mailbox->name }}</span>
     <span class="sidebar-title-email">{{ $mailbox->email }}</span>
