@@ -1843,7 +1843,7 @@ class Conversation extends Model
         // so we update threads_count manually here.
         if ($moved_threads_count) {
             $this->threads_count += $moved_threads_count;
-            $this->save();
+            //$this->save();
 
             $second_conversation->threads_count -= $moved_threads_count;
             $second_conversation->save();
