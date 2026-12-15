@@ -805,6 +805,8 @@ class Thread extends Model
         } elseif ($this->state == self::STATE_DRAFT) {
             if (empty($this->edited_by_user_id)) {
                 $did_this = __(':person created a draft');
+            } elseif (!$this->created_by_user_cached) {
+                $did_this = __(':person edited a draft');
             } else {
                 $did_this = __(":person edited :creator's draft", ['creator' => $this->created_by_user_cached->getFirstName()]);
             }
