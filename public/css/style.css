@@ -6305,6 +6305,9 @@ html.fs-switching *::after {
 /* Mobile: let the date size to its actual text instead of reserving a fixed
    110px for it. The subject, preview and star stay absolutely positioned. */
 @media (max-width: 1000px) {
+    .table.table-conversations tbody td {
+        border: 0 !important;
+    }
     .table.table-conversations tbody tr {
         display: grid;
         grid-template-columns: minmax(0, 1fr) max-content;
