@@ -442,12 +442,18 @@ abstract class Swift_Transport_AbstractSmtpTransport implements Swift_Transport
 
         if ($caller_function) {
             $exception_type = get_class($e);
-            $last_command = $this->last_command;
             // Remove sensitive data from command.
-            if (strstr($last_command, ':')) {
-                list($last_command) = explode(':', $last_command);
-            } else {
-                list($last_command) = explode(' ', $last_command);
+            // During authentication credentials are sent as bare base64 lines,
+            // so only command names can be included into the message.
+            $last_command = '';
+            if (preg_match('#^(EHLO|HELO|MAIL FROM|RCPT TO|DATA|RSET|NOOP|QUIT|STARTTLS|AUTH|STREAMMESSAGE)(?=[\s:]|$)#', (string) $this->last_command, $m)) {
+                $last_command = $m[1];
+            } elseif (preg_match('#^([A-Z]{3,8})(?=[\s:]|$)#', (string) $this->last_command, $m)) {
+                // Other command name only, without arguments.
+                $last_command = $m[1];
+            } elseif (trim((string) $this->last_command) !== '') {
+                // Not a command (e.g. credentials during authentication).
+                $last_command = '***';
             }
             $e = new $exception_type($caller_function.'(); '.($last_command ? 'Last Command: '.$last_command.'; ' : '').$e->getMessage());
         }

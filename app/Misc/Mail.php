@@ -454,7 +454,14 @@ class Mail
 
     public static function registerSmtpLogger()
     {
-        $logger = new \Swift_Plugins_Loggers_ArrayLogger();
+        // Credentials are removed from each entry, as LoggerPlugin also
+        // appends the whole log to the exception message.
+        $logger = new class extends \Swift_Plugins_Loggers_ArrayLogger {
+            public function add($entry)
+            {
+                parent::add(\App\Misc\Mail::sanitizeSmtpStatusMessage($entry));
+            }
+        };
         \Mail::getSwiftMailer()->registerPlugin(new \Swift_Plugins_LoggerPlugin($logger));
 
         return $logger;
@@ -1598,10 +1605,19 @@ class Mail
     // Sanitize status message - remove SMTP username and password.
     public static function sanitizeSmtpStatusMessage($status_message)
     {
-        $status_message = preg_replace('#(username ")[^"]+(")#', '$1***$2', $status_message ?? '');
-        $status_message = preg_replace("#(Swift_Transport_Esmtp_Auth_LoginAuthenticator\->authenticate\(Object\(Swift_SmtpTransport\), ')[^\']+(', ')[^\']+('\))#", '$1***$2***$3', $status_message ?? '');
+        $patterns = [
+            '#(username ")[^"]+(")#' => '$1***$2',
+            // Arguments of authenticators in stack traces.
+            "#(Authenticator\->authenticate\(Object\(Swift_SmtpTransport\), ')[^']*(', ')[^']*('\))#" => '$1***$2***$3',
+            "#(executeCommand\(')(?!AUTH LOGIN|RSET)[^']*(')#" => '$1***$2',
+            // Credentials in "Last Command".
+            '#(Last Command: )(?!(?:EHLO|HELO|MAIL FROM|RCPT TO|DATA|RSET|NOOP|QUIT|STARTTLS|AUTH|STREAMMESSAGE)[\s;])[^;]+(;)#' => '$1***$2',
+            // Credentials in SMTP log.
+            '#(AUTH (?:PLAIN|XOAUTH2|NTLM) )[A-Za-z0-9+/=]+#' => '$1***',
+            '#^(>> )(?!(?:DATA|RSET|NOOP|QUIT|STARTTLS)\s*$)[A-Za-z0-9+/]+={0,2}(?=\s*$)#m' => '$1***',
+        ];
 
-        return $status_message;
+        return preg_replace(array_keys($patterns), array_values($patterns), $status_message ?? '');
     }
 
     /**
