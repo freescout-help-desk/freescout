@@ -87,6 +87,30 @@ class ThreadCleanBodyTest extends TestCase
     }
 
     /**
+     * Zero font-size is cut out of inline styles, as the font-size set
+     * in the <style> block is not kept. Elements having a height keep it.
+     * https://github.com/freescout-help-desk/freescout/issues/5928
+     */
+    public function testZeroFontSizeIsRemoved()
+    {
+        $body = '<style>.text { font-size: 16px !important; }</style>'
+            .'<table><tr><td class="text" style="font-size:0px;color:#333">FIRST</td></tr>'
+            .'<tr><td style="font-family:\'Arial\', sans-serif; FONT-SIZE: 0 !important"><div class="text">SECOND</div></td></tr>'
+            .'<tr><td height="10" style="font-size:0;line-height:0;">&nbsp;</td></tr>'
+            .'<tr><td style="height:1px;font-size:0px;background-color:#cccccc;">&nbsp;</td></tr></table>'
+            .'<p style=\'font-size:0pt;color:red\'>THIRD</p><p style="font-size:0.8em">FOURTH</p>';
+
+        $clean = (new Thread)->getCleanBody($body);
+
+        $this->assertStringContainsString('<td style="color:#333;">FIRST</td>', $clean);
+        $this->assertStringContainsString('<td style="font-family:Arial, sans-serif;"><div>SECOND</div></td>', $clean);
+        $this->assertStringContainsString('<td style="font-size:0;">', $clean);
+        $this->assertStringContainsString('<td style="height:1px;font-size:0px;background-color:#cccccc;">', $clean);
+        $this->assertStringContainsString('<p style="color:#FF0000;">THIRD</p>', $clean);
+        $this->assertStringContainsString('<p style="font-size:0.8em;">FOURTH</p>', $clean);
+    }
+
+    /**
      * Unsafe HTML is removed by the purifier.
      */
     public function testUnsafeHtmlIsRemoved()
