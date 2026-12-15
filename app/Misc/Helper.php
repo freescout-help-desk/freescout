@@ -2349,10 +2349,10 @@ class Helper
     {
         try {
             // Sanitize URL first.
-            $url = self::sanitizeRemoteUrl($url);
-            if (!$url) {
-                throw new \Exception('[Helper::getRemoteFileContents()] URL points to the local host', 1);
-            }
+            $url = self::sanitizeRemoteUrl($url, true);
+            // if (!$url) {
+            //     throw new \Exception('[Helper::getRemoteFileContents()] URL points to the local host', 1);
+            // }
 
             // Quick check for response code 200 or redirect.
             // 
