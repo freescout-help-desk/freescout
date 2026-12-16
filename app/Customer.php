@@ -1860,15 +1860,19 @@ class Customer extends Model
         $emails = $this->emails()->pluck('email');
 
         return $query->where(function ($query) use ($emails) {
-            // Customer may have no emails.
-            $query->whereRaw('1 = 0');
-
-            foreach ($emails as $email) {
-                // Cc and Bcc are stored as JSON: ["one@example.org","two@example.org"]
-                $like = '%'.\Helper::sqlEscapeLike(\Helper::jsonEncodeUtf8($email)).'%';
-
-                $query->orWhere('conversations.cc', \Helper::sqlLikeOperator(), $like)
-                    ->orWhere('conversations.bcc', \Helper::sqlLikeOperator(), $like);
+            if (count($emails)) {
+                $query->where('conversations.customer_id', '!=', $this->id);
+                $query->where(function ($sub_query) use ($emails) {
+                    foreach ($emails as $email) {
+                        // Cc and Bcc are stored as JSON: ["one@example.org","two@example.org"]
+                        $like = '%'.\Helper::sqlEscapeLike(\Helper::jsonEncodeUtf8($email)).'%';
+                        $sub_query->orWhere('conversations.cc', \Helper::sqlLikeOperator(), $like)
+                                ->orWhere('conversations.bcc', \Helper::sqlLikeOperator(), $like);
+                    }
+                });
+            } else {
+                // Customer may have no emails.
+                $query->whereRaw('1 = 0');
             }
         });
     }
