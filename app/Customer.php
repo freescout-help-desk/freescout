@@ -1853,48 +1853,24 @@ class Customer extends Model
     }
 
     /**
-     * Get query for the conversations lists in the customer profile.
-     *
-     * @param User $user User viewing the list.
-     * @param bool $cc   Get conversations having the customer in Cc or Bcc
-     *                   instead of the conversations of the customer.
+     * Leave only conversations having any of the customer's emails in Cc or Bcc.
      */
-    public function getProfileConversationsQuery($user, $cc = false)
+    public function addCcFilter($query)
     {
-        $query = Conversation::whereIn('conversations.mailbox_id', $user->mailboxesIdsCanView())
-            ->where('conversations.state', Conversation::STATE_PUBLISHED);
+        $emails = $this->emails()->pluck('email');
 
-        if ($cc) {
-            $emails = $this->emails()->pluck('email');
+        return $query->where(function ($query) use ($emails) {
+            // Customer may have no emails.
+            $query->whereRaw('1 = 0');
 
-            $query->where(function ($query) use ($emails) {
-                // Customer may have no emails.
-                $query->whereRaw('1 = 0');
+            foreach ($emails as $email) {
+                // Cc and Bcc are stored as JSON: ["one@example.org","two@example.org"]
+                $like = '%'.\Helper::sqlEscapeLike(\Helper::jsonEncodeUtf8($email)).'%';
 
-                foreach ($emails as $email) {
-                    // Cc and Bcc are stored as JSON: ["one@example.org","two@example.org"]
-                    $like = '%'.\Helper::sqlEscapeLike(\Helper::jsonEncodeUtf8($email)).'%';
-
-                    $query->orWhere('conversations.cc', \Helper::sqlLikeOperator(), $like)
-                        ->orWhere('conversations.bcc', \Helper::sqlLikeOperator(), $like);
-                }
-            });
-        } else {
-            $query->where('conversations.customer_id', $this->id);
-        }
-
-        if ($user->canSeeOnlyAssignedConversations()) {
-            $query->where('conversations.user_id', $user->id);
-        }
-
-        $sorting = Conversation::getConvTableSorting();
-        if ($sorting['sort_by'] == 'date') {
-            $sorting['sort_by'] = 'created_at';
-        }
-
-        // Sorting by ID keeps the order of equal values the same on all pages.
-        return $query->orderBy('conversations.'.$sorting['sort_by'], $sorting['order'])
-            ->orderBy('conversations.id', $sorting['order']);
+                $query->orWhere('conversations.cc', \Helper::sqlLikeOperator(), $like)
+                    ->orWhere('conversations.bcc', \Helper::sqlLikeOperator(), $like);
+            }
+        });
     }
 
     /**
