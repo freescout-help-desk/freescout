@@ -3488,7 +3488,16 @@ class ConversationsController extends Controller
         foreach ($request->filter as $field => $value) {
             switch ($field) {
                 case 'customer_id':
-                    $query_conversations->where('customer_id', $value);
+                    // "Cc" tab in the customer profile.
+                    if (!empty($request->filter['cc'])) {
+                        $customer = Customer::findOrFail($value);
+                        if (!$user->can('view', $customer)) {
+                            \Helper::denyAccess();
+                        }
+                        $customer->addCcFilter($query_conversations);
+                    } else {
+                        $query_conversations->where('customer_id', $value);
+                    }
                     break;
             }
         }

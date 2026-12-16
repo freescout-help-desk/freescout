@@ -1853,6 +1853,27 @@ class Customer extends Model
     }
 
     /**
+     * Leave only conversations having any of the customer's emails in Cc or Bcc.
+     */
+    public function addCcFilter($query)
+    {
+        $emails = $this->emails()->pluck('email');
+
+        return $query->where(function ($query) use ($emails) {
+            // Customer may have no emails.
+            $query->whereRaw('1 = 0');
+
+            foreach ($emails as $email) {
+                // Cc and Bcc are stored as JSON: ["one@example.org","two@example.org"]
+                $like = '%'.\Helper::sqlEscapeLike(\Helper::jsonEncodeUtf8($email)).'%';
+
+                $query->orWhere('conversations.cc', \Helper::sqlLikeOperator(), $like)
+                    ->orWhere('conversations.bcc', \Helper::sqlLikeOperator(), $like);
+            }
+        });
+    }
+
+    /**
      * Get dummy customer.
      */
     public static function getDummyCustomer()

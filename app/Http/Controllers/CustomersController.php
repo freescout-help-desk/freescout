@@ -254,9 +254,16 @@ class CustomersController extends Controller
 
         $this->checkLimitVisibility($customer);
 
-        $query = $customer->conversations()
-            ->where('customer_id', $customer->id)
-            ->whereIn('mailbox_id', auth()->user()->mailboxesIdsCanView())
+        // "Cc" tab.
+        $cc = !empty(request()->cc);
+
+        if ($cc) {
+            $query = $customer->addCcFilter(Conversation::query());
+        } else {
+            $query = $customer->conversations()->where('customer_id', $customer->id);
+        }
+
+        $query->whereIn('mailbox_id', auth()->user()->mailboxesIdsCanView())
             ->where('state', Conversation::STATE_PUBLISHED)
             ->orderBy('created_at', 'desc');
 
@@ -271,6 +278,7 @@ class CustomersController extends Controller
         return view('customers/conversations', [
             'customer'      => $customer,
             'conversations' => $conversations,
+            'cc'            => $cc,
         ]);
     }
 
