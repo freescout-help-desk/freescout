@@ -58,4 +58,45 @@ class ReplySeparationTest extends TestCase
             $this->assertEquals($this->normalizeHtml($body_separated), $this->normalizeHtml($separated_reply));
         }
     }
+
+    // A message forwarded from Gmail and matched to a conversation via References
+    // keeps the forwarded message, while replies are still separated.
+    // https://github.com/freescout-help-desk/freescout/issues/5952
+    public function testGmailForwardIsNotSeparated()
+    {
+        $fetch_emails = new \App\Console\Commands\FetchEmails();
+
+        $forwarded = '<div dir="ltr">The delivery moves to Friday.</div><br>'
+            .'<div class="gmail_quote gmail_quote_container"><div dir="ltr" class="gmail_attr">On Fri, Dec 11, 2026 at 3:00 PM Sender B &lt;b@example.org&gt; wrote:<br></div>'
+            .'<blockquote class="gmail_quote" style="margin:0px 0px 0px 0.8ex;border-left:1px solid rgb(204,204,204);padding-left:1ex"><div dir="ltr">When will it be delivered?</div></blockquote></div>';
+        $forward = '<div class="gmail_quote gmail_quote_container"><div dir="ltr" class="gmail_attr">---------- Forwarded message ---------<br>'
+            .'From: <strong class="gmail_sendername" dir="auto">Sender A</strong> <span dir="auto">&lt;a@example.com&gt;</span><br>'
+            .'Date: Mon, Dec 14, 2026 at 9:00 AM<br>Subject: Re: Order 1001<br>To: Sender B &lt;b@example.org&gt;<br></div><br><br>'
+            .$forwarded.'</div>';
+
+        $body = '<div dir="ltr">Please update using the forwarded email below<br><br>'.$forward.'</div>';
+        $separated_reply = $fetch_emails->separateReply($body, $is_html = true, $is_reply = true);
+        $this->assertStringContainsString('Please update using the forwarded email below', $separated_reply);
+        $this->assertStringContainsString('Forwarded message', $separated_reply);
+        $this->assertStringContainsString('The delivery moves to Friday.', $separated_reply);
+        $this->assertStringContainsString('When will it be delivered?', $separated_reply);
+
+        // Gmail reply quoting a forward.
+        $body = '<div dir="ltr">Thanks, that works.</div><br>'
+            .'<div class="gmail_quote gmail_quote_container"><div dir="ltr" class="gmail_attr">On Tue, Dec 15, 2026 at 10:00 AM Support &lt;support@example.org&gt; wrote:<br></div>'
+            .'<blockquote class="gmail_quote" style="margin:0px 0px 0px 0.8ex;border-left:1px solid rgb(204,204,204);padding-left:1ex">'.$forward.'</blockquote></div>';
+        $separated_reply = $fetch_emails->separateReply($body, $is_html = true, $is_reply = true);
+        $this->assertStringContainsString('Thanks, that works.', $separated_reply);
+        $this->assertStringNotContainsString('Forwarded message', $separated_reply);
+        $this->assertStringNotContainsString('The delivery moves to Friday.', $separated_reply);
+
+        // Outlook reply quoting a forward.
+        $body = 'Hi<hr style="display:inline-block;width:98%" tabindex="-1">'
+            .'<div id="divRplyFwdMsg" dir="ltr"><font face="Calibri, sans-serif" style="font-size:11pt" color="#000000"><b>From:</b> Support<br><b>Sent:</b> ...<br></font></div>'
+            .'<div>Quoted reply'.$forward.'</div>';
+        $separated_reply = $fetch_emails->separateReply($body, $is_html = true, $is_reply = true);
+        $this->assertStringContainsString('Hi', $separated_reply);
+        $this->assertStringNotContainsString('Quoted reply', $separated_reply);
+        $this->assertStringNotContainsString('The delivery moves to Friday.', $separated_reply);
+    }
 }
