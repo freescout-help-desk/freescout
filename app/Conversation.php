@@ -1543,6 +1543,24 @@ class Conversation extends Model
     }
 
     /**
+     * Limit the query to the conversations assigned to the user.
+     * To be used for the users who can see only assigned conversations.
+     * Modules can override the condition via folder.only_assigned_condition filter.
+     *
+     * @return bool Always true: the condition has been applied.
+     */
+    public static function applyOnlyAssignedCondition($query, $user_id)
+    {
+        $applied = \Eventy::filter('folder.only_assigned_condition', false, $query, $user_id);
+        if (!$applied) {
+            $query->where('conversations.user_id', '=', $user_id);
+            $applied = true;
+        }
+
+        return $applied;
+    }
+
+    /**
      * Get query to fetch conversations by folder.
      */
     public static function getQueryByFolder($folder, $user_id)
@@ -1596,11 +1614,7 @@ class Conversation extends Model
         ) {
             if ($user->id == $user_id && $user->canSeeOnlyAssignedConversations()) {
                 if ($folder->type != Folder::TYPE_DRAFTS) {
-                    $assignee_condition_applied = \Eventy::filter('folder.only_assigned_condition', false, $query_conversations, $user_id);
-                    if (!$assignee_condition_applied) {
-                        $query_conversations->where('user_id', '=', $user_id);
-                        $assignee_condition_applied = true;
-                    }
+                    $assignee_condition_applied = self::applyOnlyAssignedCondition($query_conversations, $user_id);
                 } else {
                     // Group the OR condition, otherwise it breaks folder scoping:
                     // (folder AND user_id) OR created_by_user_id.

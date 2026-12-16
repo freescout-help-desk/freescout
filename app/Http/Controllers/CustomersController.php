@@ -257,23 +257,8 @@ class CustomersController extends Controller
         // "Cc" tab.
         $cc = !empty(request()->cc);
 
-        if ($cc) {
-            $query = $customer->addCcFilter(Conversation::query());
-        } else {
-            $query = $customer->conversations()->where('customer_id', $customer->id);
-        }
-
-        $query->whereIn('mailbox_id', auth()->user()->mailboxesIdsCanView())
-            ->where('state', Conversation::STATE_PUBLISHED)
-            ->orderBy('created_at', 'desc');
-
-        $user = auth()->user();
-
-        if ($user->canSeeOnlyAssignedConversations()) {
-            $query->where('user_id', '=', $user->id);
-        }
-
-        $conversations = $query->paginate(Conversation::DEFAULT_LIST_SIZE);
+        $conversations = $customer->getProfileConversationsQuery(auth()->user(), $cc)
+            ->paginate(Conversation::DEFAULT_LIST_SIZE);
 
         return view('customers/conversations', [
             'customer'      => $customer,

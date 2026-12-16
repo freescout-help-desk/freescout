@@ -3479,31 +3479,25 @@ class ConversationsController extends Controller
      */
     public function conversationsFilterQuery($request, $user)
     {
-        // Get IDs of mailboxes to which user has access
-        $mailbox_ids = $user->mailboxesIdsCanView();
-
-        $query_conversations = Conversation::whereIn('conversations.mailbox_id', $mailbox_ids)
-            ->orderBy('conversations.last_reply_at');
-
-        foreach ($request->filter as $field => $value) {
-            switch ($field) {
-                case 'customer_id':
-                    // "Cc" tab in the customer profile.
-                    if (!empty($request->filter['cc'])) {
-                        $customer = Customer::findOrFail($value);
-                        if (!$user->can('view', $customer)) {
-                            \Helper::denyAccess();
-                        }
-                        $customer->addCcFilter($query_conversations);
-                    } else {
-                        $query_conversations->where('customer_id', $value);
-                    }
-                    break;
+        if (!empty($request->filter['customer_id'])) {
+            // Customer profile ("Conversations" and "Cc" tabs): the list must contain
+            // the same conversations in the same order as the page rendered by
+            // CustomersController::conversations().
+            $customer = Customer::findOrFail((int)$request->filter['customer_id']);
+            if (!$user->can('view', $customer)) {
+                \Helper::denyAccess();
             }
-        }
+            $query_conversations = $customer->getProfileConversationsQuery($user, !empty($request->filter['cc']));
+        } else {
+            // Get IDs of mailboxes to which user has access
+            $mailbox_ids = $user->mailboxesIdsCanView();
 
-        if ($user->canSeeOnlyAssignedConversations()) {
-            $query_conversations->where('conversations.user_id', $user->id);
+            $query_conversations = Conversation::whereIn('conversations.mailbox_id', $mailbox_ids)
+                ->orderBy('conversations.last_reply_at');
+
+            if ($user->canSeeOnlyAssignedConversations()) {
+                $query_conversations->where('conversations.user_id', $user->id);
+            }
         }
 
         if (!empty($request->params['user_id'])) {
