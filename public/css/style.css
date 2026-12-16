@@ -2255,6 +2255,14 @@ button.conv-checkbox-clear {
     /*color: #394956;*/
     color: var(--fs-link);
 }
+/* Buttons made as <a><i class="glyphicon"></i></a> must have the same height as <span class="glyphicon"> buttons
+   (line-height of body would make them higher). */
+.conv-actions > a.conv-action {
+    line-height: 1;
+}
+.conv-actions > a.conv-action > .glyphicon {
+    top: 2px;
+}
 .conv-actions .conv-action.glyphicon {
     top: 2px;
 }
@@ -2431,6 +2439,30 @@ button.conv-checkbox-clear {
 }
 .conv-actions {
     display: inline-block;
+    white-space: nowrap;
+}
+.conv-actions .dropdown-menu {
+    white-space: normal;
+}
+/* Toolbar copies of "More Actions" items: shown by fsFitConvToolbar() when there is enough space. */
+.conv-actions .conv-action-copy {
+    display: none;
+}
+.conv-actions .conv-action-copy.conv-copy-on {
+    display: inline-block;
+    animation: conv-copy-fadein 0.3s ease-out;
+}
+@keyframes conv-copy-fadein {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+/* Items moved to the toolbar are hidden in the dropdown. */
+.conv-actions .dropdown-menu > li.conv-copy-li-off {
+    display: none;
 }
 .conv-sidebar-block {
     margin: 20px 10px 5px 10px;

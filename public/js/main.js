@@ -603,6 +603,117 @@ function initMuteMailbox()
 }
 
 
+// Conversation toolbar: "More Actions" items are rendered twice by the server:
+// as dropdown items (li[data-copy-li]) and as toolbar buttons (.conv-action-copy[data-copy]),
+// hidden by default. Here we only toggle visibility depending on the available width.
+// The last items are returned to the dropdown first. Print is always in the dropdown.
+function fsFitConvToolbar()
+{
+	var toolbar = document.getElementById('conv-toolbar');
+	if (!toolbar) {
+		return;
+	}
+	var $toolbar = $(toolbar);
+	var $actions = $toolbar.find('.conv-actions:first');
+	var actions = $actions.get(0);
+	if (!actions) {
+		return;
+	}
+
+	// Units: one dropdown item and its toolbar button(s) (Follow has two).
+	var units = [];
+	var units_by_key = {};
+	$actions.children('.conv-action-copy').each(function() {
+		var key = $(this).attr('data-copy');
+		if (!key) {
+			return;
+		}
+		if (typeof(units_by_key[key]) == 'undefined') {
+			units_by_key[key] = {
+				nodes: $(),
+				li: $actions.find('.dropdown-menu > li').filter(function() {
+					return $(this).attr('data-copy-li') == key;
+				}),
+				on: false
+			};
+			units.push(units_by_key[key]);
+		}
+		units_by_key[key].nodes = units_by_key[key].nodes.add(this);
+	});
+	if (!units.length) {
+		return;
+	}
+
+	// Space available for the buttons.
+	var $list_open = $toolbar.children('#conv-list-open');
+	var $info = $toolbar.children('.conv-info');
+	var avail = $toolbar.width()
+		- ($list_open.length && $list_open.is(':visible') ? $list_open.outerWidth(true) : 0)
+		- ($info.length ? $info.outerWidth(true) : 0);
+
+	var was_on = units.map(function(unit) { return unit.on; });
+
+	// Start with all the buttons and remove the last ones until the rest fit.
+	var count = units.length;
+	units.forEach(function(unit) {
+		unit.nodes.addClass('conv-copy-on');
+	});
+	while (count > 0 && actions.getBoundingClientRect().width > avail - 1) {
+		count--;
+		units[count].nodes.removeClass('conv-copy-on');
+	}
+
+	units.forEach(function(unit, i) {
+		unit.on = (i < count);
+		unit.li.toggleClass('conv-copy-li-off', unit.on);
+		if (was_on[i] && !unit.on) {
+			unit.nodes.tooltip('hide');
+		}
+	});
+}
+
+function fsInitConvToolbar()
+{
+	var toolbar = document.getElementById('conv-toolbar');
+	if (!toolbar) {
+		return;
+	}
+	var scheduled = false;
+	var fit = function() {
+		if (scheduled) {
+			return;
+		}
+		scheduled = true;
+		window.requestAnimationFrame(function() {
+			scheduled = false;
+			fsFitConvToolbar();
+		});
+	};
+
+	// Bootstrap reads tooltip options from data-* attributes, so data-trigger="modal"
+	// (used to open modals) turns the tooltip off. Re-init tooltips of the toolbar copies
+	// with an explicit trigger (it has priority over data attributes).
+	$(toolbar).find('.conv-actions .conv-action-copy').each(function() {
+		$(this).tooltip('destroy').tooltip({container: 'body', placement: 'bottom', trigger: 'hover focus'});
+	});
+
+	// Initial calculation: synchronously to avoid blinking.
+	fsFitConvToolbar();
+
+	if (typeof(window.ResizeObserver) != 'undefined') {
+		// Toolbar width changes (window resize, conversations list toggle) and
+		// .conv-info width changes (assignee name, status, etc.).
+		var observer = new ResizeObserver(fit);
+		observer.observe(toolbar);
+		var info = toolbar.querySelector('.conv-info');
+		if (info) {
+			observer.observe(info);
+		}
+	} else {
+		$(window).on('resize', fit);
+	}
+}
+
 // Initialize bootstrap tooltip for the element
 function initTooltip(selector)
 {
@@ -1285,6 +1396,9 @@ function processMarkup(text)
 function initConversation()
 {
 	$(document).ready(function(){
+
+		// Show as many "More Actions" buttons in the toolbar as fits.
+		fsInitConvToolbar();
 
 		// Change conversation assignee
 	    jQuery(".conv-user li > a").click(function(e){
@@ -5215,6 +5329,8 @@ function followConversation(action)
 					opposite = 'follow';
 					$('#conv-layout').removeClass('conv-following');
 				}
+				// Hide tooltip of the button which is going to be hidden (toolbar copy), otherwise it stays on the screen.
+				$('.conv-follow').tooltip('hide');
 				$('.conv-follow[data-follow-action="'+action+'"]').addClass('hidden');
 				$('.conv-follow[data-follow-action="'+opposite+'"]').removeClass('hidden');
 				fsDoAction('conversation.'+action, {

@@ -2292,6 +2292,22 @@ class Helper
         return (int)request()->cookie('conv_col');
     }
 
+    /**
+     * Capture the output of an action hook (Eventy::action()) instead of printing it.
+     */
+    public static function captureAction($hook, array $args = [])
+    {
+        ob_start();
+        try {
+            \Eventy::action($hook, ...$args);
+        } catch (\Throwable $e) {
+            ob_end_clean();
+            throw $e;
+        }
+
+        return ob_get_clean();
+    }
+
     public static function isDev()
     {
         return config('app.env') != 'production';
