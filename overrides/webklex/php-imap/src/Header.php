@@ -208,7 +208,12 @@ class Header {
             return null;
         }
 
-        return $this->clearBoundaryString($boundary);
+        $boundary = $this->clearBoundaryString($boundary);
+
+        // A boundary which is empty after cleaning (e.g. boundary=";") must be
+        // treated as missing, otherwise Structure::detectParts() loops until
+        // the memory limit is exhausted (fatal error, message is never skipped).
+        return $boundary === '' ? null : $boundary;
     }
 
     /**
