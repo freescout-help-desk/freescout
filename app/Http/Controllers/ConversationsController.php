@@ -3482,8 +3482,16 @@ class ConversationsController extends Controller
         // Get IDs of mailboxes to which user has access
         $mailbox_ids = $user->mailboxesIdsCanView();
 
+        $sorting = Conversation::getConvTableSorting();
+        if ($sorting['sort_by'] == 'date') {
+            $sorting['sort_by'] = 'created_at';
+        }
+
+        // By default must return the same conversations in the same order
+        // as the first page rendered in CustomersController::conversations().
         $query_conversations = Conversation::whereIn('conversations.mailbox_id', $mailbox_ids)
-            ->orderBy('conversations.last_reply_at');
+            ->where('conversations.state', Conversation::STATE_PUBLISHED)
+            ->orderBy('conversations.'.$sorting['sort_by'], $sorting['order']);
 
         foreach ($request->filter as $field => $value) {
             switch ($field) {
