@@ -244,7 +244,7 @@ class Thread extends Model
      */
     public function embeds()
     {
-        return $this->hasMany('App\Attachment')->where('embedded', true);
+        return $this->all_attachments()->where('embedded', true);
     }
 
     /**
@@ -252,7 +252,7 @@ class Thread extends Model
      */
     public function all_attachments()
     {
-        return $this->hasMany('App\Attachment');
+        return $this->hasMany('App\Attachment')->where('draft_removed', false);
     }
 
     /**
@@ -904,7 +904,8 @@ class Thread extends Model
      */
     public function deteleAttachments()
     {
-        Attachment::deleteByIds($this->all_attachments()->pluck('id')->toArray());
+        // Include images kept for Undo until the draft is discarded.
+        Attachment::deleteByThreadIds([$this->id]);
     }
 
     public function isDraft()
