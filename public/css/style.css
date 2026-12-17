@@ -2257,10 +2257,10 @@ button.conv-checkbox-clear {
 }
 /* Buttons made as <a><i class="glyphicon"></i></a> must have the same height as <span class="glyphicon"> buttons
    (line-height of body would make them higher). */
-.conv-actions > a.conv-action {
+.conv-actions a.conv-action {
     line-height: 1;
 }
-.conv-actions > a.conv-action > .glyphicon {
+.conv-actions a.conv-action > .glyphicon {
     top: 2px;
 }
 .conv-actions .conv-action.glyphicon {
@@ -2437,30 +2437,54 @@ button.conv-checkbox-clear {
     margin-right: 7px;
     width: 10px;
 }
+/* Toolbar of the conversation: flex layout, so that the buttons which do not fit are clipped
+   by .conv-actions-copies (see fsFitConvToolbar() in main.js). */
+#conv-toolbar.conv-toolbar-fit {
+    display: flex;
+    align-items: flex-start;
+}
+#conv-toolbar.conv-toolbar-fit #conv-list-open {
+    flex: none;
+}
+#conv-toolbar.conv-toolbar-fit .conv-info {
+    flex: none;
+    margin-left: auto;
+}
 .conv-actions {
-    display: inline-block;
+    display: flex;
+    align-items: flex-start;
+    flex: 0 1 auto;
+    min-width: 0;
+    /* Width of the space between inline-block buttons. */
+    gap: 0.26em;
     white-space: nowrap;
+}
+.conv-actions > * {
+    flex: none;
 }
 .conv-actions .dropdown-menu {
     white-space: normal;
 }
-/* Toolbar copies of "More Actions" items: shown by fsFitConvToolbar() when there is enough space. */
-.conv-actions .conv-action-copy {
+/* Toolbar copies of "More Actions" items. */
+.conv-actions > .conv-actions-copies {
+    display: flex;
+    align-items: flex-start;
+    flex: 0 1 auto;
+    min-width: 0;
+    gap: 0.26em;
+    overflow: hidden;
+}
+.conv-actions-copies:empty {
     display: none;
 }
-.conv-actions .conv-action-copy.conv-copy-on {
-    display: inline-block;
-    animation: conv-copy-fadein 0.3s ease-out;
+.conv-actions-copies > * {
+    flex: none;
 }
-@keyframes conv-copy-fadein {
-    from {
-        opacity: 0;
-    }
-    to {
-        opacity: 1;
-    }
+/* Copy which does not fit into the toolbar. */
+.conv-actions .conv-action-copy.conv-copy-off {
+    display: none;
 }
-/* Items moved to the toolbar are hidden in the dropdown. */
+/* Items shown in the toolbar are hidden in the dropdown. */
 .conv-actions .dropdown-menu > li.conv-copy-li-off {
     display: none;
 }
@@ -4066,7 +4090,7 @@ ul.sidebar-block-list {
     height: 10px;
     position: absolute;
     right: 6px;
-    top: 5px;
+    top: 4px;
 }
 .web-notification-more .btn {
     padding: 7px 0 5px;

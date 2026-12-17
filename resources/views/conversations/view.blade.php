@@ -38,7 +38,7 @@
 
     <div id="conv-layout" class="conv-type-{{ strtolower($conversation->getTypeName()) }} @if ($is_following) conv-following @endif">
         <div id="conv-layout-header">
-            <div id="conv-toolbar">
+            <div id="conv-toolbar" class="conv-toolbar-fit">
                 @if ($conv_col_allowed)
                     <div id="conv-list-open" class="link-grey @if (Helper::isConvListVisible()) hidden @endif" role="button" data-toggle="tooltip" title="{{ __('Conversations') }}">
                         <i class="glyphicon glyphicon-chevron-right"></i>
@@ -102,8 +102,9 @@
                     @action('conversation.action_buttons', $conversation, $mailbox)
 
                     @php
-                        // Toolbar copies of "More Actions" items: hidden by default,
-                        // shown by JS (fsFitConvToolbar) when there is enough space in the toolbar.
+                        // Toolbar copies of "More Actions" items: all of them are shown by default,
+                        // those which do not fit into the toolbar are clipped by .conv-actions-copies (CSS)
+                        // and then hidden by JS (fsFitConvToolbar), which also hides their dropdown items.
                         $copy_prepend = \App\Misc\ConversationActionButtons::prepareModuleDropdownItems(
                             Helper::captureAction('conversation.prepend_action_buttons', [$conversation, $mailbox]),
                             'p'
@@ -118,7 +119,7 @@
                             $copy_append['copies']
                         );
                     @endphp
-                    {!! implode(' ', $copies) !!}
+                    <span class="conv-actions-copies">{!! implode(' ', $copies) !!}</span>
 
                     {{-- More Actions Dropdown --}}
                     <div class="dropdown conv-action" data-toggle="tooltip" title="{{ __('More Actions') }}">

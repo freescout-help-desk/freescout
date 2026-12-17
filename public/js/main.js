@@ -604,26 +604,26 @@ function initMuteMailbox()
 
 
 // Conversation toolbar: "More Actions" items are rendered twice by the server:
-// as dropdown items (li[data-copy-li]) and as toolbar buttons (.conv-action-copy[data-copy]),
-// hidden by default. Here we only toggle visibility depending on the available width.
-// The last items are returned to the dropdown first. Print is always in the dropdown.
+// as dropdown items (li[data-copy-li]) and as toolbar buttons (.conv-action-copy[data-copy]).
+// By default all the copies are shown in the toolbar and those which do not fit
+// are clipped by the .conv-actions-copies container (CSS). Here we hide the clipped copies
+// completely and hide the dropdown items which are shown in the toolbar. Print is always in the dropdown.
 function fsFitConvToolbar()
 {
-	var toolbar = document.getElementById('conv-toolbar');
-	if (!toolbar) {
+	var $wrap = $('#conv-toolbar .conv-actions-copies:first');
+	if (!$wrap.length) {
 		return;
 	}
-	var $toolbar = $(toolbar);
-	var $actions = $toolbar.find('.conv-actions:first');
-	var actions = $actions.get(0);
-	if (!actions) {
+	var $copies = $wrap.children('.conv-action-copy');
+	if (!$copies.length) {
 		return;
 	}
+	var $menu = $wrap.closest('.conv-actions').find('.dropdown-menu:first');
 
 	// Units: one dropdown item and its toolbar button(s) (Follow has two).
 	var units = [];
 	var units_by_key = {};
-	$actions.children('.conv-action-copy').each(function() {
+	$copies.each(function() {
 		var key = $(this).attr('data-copy');
 		if (!key) {
 			return;
@@ -631,42 +631,36 @@ function fsFitConvToolbar()
 		if (typeof(units_by_key[key]) == 'undefined') {
 			units_by_key[key] = {
 				nodes: $(),
-				li: $actions.find('.dropdown-menu > li').filter(function() {
+				li: $menu.children('li').filter(function() {
 					return $(this).attr('data-copy-li') == key;
 				}),
-				on: false
+				was_off: $(this).hasClass('conv-copy-off')
 			};
 			units.push(units_by_key[key]);
 		}
 		units_by_key[key].nodes = units_by_key[key].nodes.add(this);
 	});
-	if (!units.length) {
-		return;
-	}
 
-	// Space available for the buttons.
-	var $list_open = $toolbar.children('#conv-list-open');
-	var $info = $toolbar.children('.conv-info');
-	var avail = $toolbar.width()
-		- ($list_open.length && $list_open.is(':visible') ? $list_open.outerWidth(true) : 0)
-		- ($info.length ? $info.outerWidth(true) : 0);
+	// Show all the copies to measure them.
+	$copies.removeClass('conv-copy-off');
 
-	var was_on = units.map(function(unit) { return unit.on; });
+	var limit = $wrap.get(0).getBoundingClientRect().right;
+	var fits = true;
 
-	// Start with all the buttons and remove the last ones until the rest fit.
-	var count = units.length;
 	units.forEach(function(unit) {
-		unit.nodes.addClass('conv-copy-on');
-	});
-	while (count > 0 && actions.getBoundingClientRect().width > avail - 1) {
-		count--;
-		units[count].nodes.removeClass('conv-copy-on');
-	}
+		// The button which is visible now (Follow/Unfollow: one of them is hidden).
+		var node = unit.nodes.filter(function() {
+			return this.getClientRects().length > 0;
+		}).get(0);
 
-	units.forEach(function(unit, i) {
-		unit.on = (i < count);
-		unit.li.toggleClass('conv-copy-li-off', unit.on);
-		if (was_on[i] && !unit.on) {
+		// Everything after the first copy which does not fit is clipped too.
+		if (fits && node && node.getBoundingClientRect().right > limit + 0.5) {
+			fits = false;
+		}
+		unit.nodes.toggleClass('conv-copy-off', !fits);
+		unit.li.toggleClass('conv-copy-li-off', fits);
+
+		if (!fits && !unit.was_off) {
 			unit.nodes.tooltip('hide');
 		}
 	});
@@ -674,8 +668,8 @@ function fsFitConvToolbar()
 
 function fsInitConvToolbar()
 {
-	var toolbar = document.getElementById('conv-toolbar');
-	if (!toolbar) {
+	var $wrap = $('#conv-toolbar .conv-actions-copies:first');
+	if (!$wrap.length) {
 		return;
 	}
 	var scheduled = false;
@@ -693,22 +687,16 @@ function fsInitConvToolbar()
 	// Bootstrap reads tooltip options from data-* attributes, so data-trigger="modal"
 	// (used to open modals) turns the tooltip off. Re-init tooltips of the toolbar copies
 	// with an explicit trigger (it has priority over data attributes).
-	$(toolbar).find('.conv-actions .conv-action-copy').each(function() {
+	$wrap.children('.conv-action-copy').each(function() {
 		$(this).tooltip('destroy').tooltip({container: 'body', placement: 'bottom', trigger: 'hover focus'});
 	});
 
-	// Initial calculation: synchronously to avoid blinking.
 	fsFitConvToolbar();
 
+	// The width of the container changes when the window is resized, the list of conversations
+	// is toggled, the width of .conv-info is changed (assignee name, status, etc.).
 	if (typeof(window.ResizeObserver) != 'undefined') {
-		// Toolbar width changes (window resize, conversations list toggle) and
-		// .conv-info width changes (assignee name, status, etc.).
-		var observer = new ResizeObserver(fit);
-		observer.observe(toolbar);
-		var info = toolbar.querySelector('.conv-info');
-		if (info) {
-			observer.observe(info);
-		}
+		new ResizeObserver(fit).observe($wrap.get(0));
 	} else {
 		$(window).on('resize', fit);
 	}
