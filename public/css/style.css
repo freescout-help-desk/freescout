@@ -5022,6 +5022,13 @@ a.disabled:focus {
 #conversations-bulk-actions .btn .caret {
     margin-left: 2px;
 }
+@media (min-width: 1001px) {
+    /* The Clear button is hidden here, so the next button starts the group */
+    #conversations-bulk-actions .conv-checkbox-clear + .btn-group > .btn {
+        border-top-left-radius: var(--fs-radius);
+        border-bottom-left-radius: var(--fs-radius);
+    }
+}
 .inline-block {
     display: inline-block;
 }
