@@ -248,6 +248,12 @@ thead .conv-cb label {
     margin-right: 2px;
 }
 
+@media (min-width: 1001px) {
+    #conversations-bulk-actions .conv-checkbox-clear + .btn-group > .btn {
+        border-radius: 0 var(--fs-radius) var(--fs-radius) 0;
+    }
+}
+
 .navbar-toggle {
     left: 0;
 }
