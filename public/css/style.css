@@ -5637,20 +5637,135 @@ a.disabled:focus {
     }
 }
 
-/* "New Conversation" button above the folders (desktop; phones keep the small button) */
-.sidebar-new-conv {
-    align-items: center;
+/* "New Conversation" + icon-only "Mailbox Settings": one markup for desktop and phones */
+.sidebar-new-group {
     display: flex;
-    font-size: 15px;
-    gap: 8px;
-    justify-content: center;
-    margin: 16px 16px 6px;
-    padding: 10px 14px;
 }
 
-.sidebar-new-conv .glyphicon {
-    font-size: 17px;
-    top: 0;
+.sidebar-new-conv-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@media (min-width: 992px) {
+    .sidebar-new-group {
+        margin: 16px 16px 6px;
+        min-width: 0;
+    }
+
+    .sidebar-new-group:not(.has-new) {
+        justify-content: flex-end;
+    }
+
+    /* A long label is truncated instead of pushing the settings button out of the sidebar */
+    .sidebar-new-conv {
+        align-items: center;
+        display: flex;
+        flex: 1 1 auto;
+        float: none;
+        font-size: 15px;
+        gap: 8px;
+        justify-content: center;
+        margin: 0;
+        min-width: 0;
+        overflow: hidden;
+        padding: 10px 14px;
+    }
+
+    .sidebar-new-conv .glyphicon {
+        flex: 0 0 auto;
+        font-size: 17px;
+        top: 0;
+    }
+
+    .sidebar-new-group.has-settings.has-new > .sidebar-new-conv {
+        border-bottom-right-radius: 0 !important;
+        border-top-right-radius: 0 !important;
+    }
+
+    .sidebar-new-settings {
+        display: flex;
+        flex: 0 0 auto;
+        float: none;
+    }
+
+    .sidebar-new-group.has-new > .sidebar-new-settings {
+        margin-left: -1px;
+    }
+
+    .sidebar-new-settings > .btn {
+        align-items: center;
+        display: flex;
+        float: none;
+        justify-content: center;
+        padding: 10px 14px;
+    }
+
+    .sidebar-new-group.has-new > .sidebar-new-settings > .btn {
+        border-bottom-left-radius: 0 !important;
+        border-left: 1px solid rgba(255, 255, 255, .35);
+        border-top-left-radius: 0 !important;
+    }
+
+    .sidebar-new-settings > .btn .glyphicon {
+        font-size: 17px;
+        top: 0;
+    }
+}
+
+/* Phones: the same group becomes compact borderless icon buttons in the header.
+   The remaining .sidebar-buttons (Empty Trash, module buttons) sit to the left of it. */
+@media (max-width: 991px) {
+    .sidebar-new-group {
+        align-items: center;
+        gap: 2px;
+        margin: 0;
+        position: absolute;
+        right: 11px;
+        top: 10px;
+    }
+
+    .sidebar-new-group.has-new.has-settings ~ .sidebar-buttons {
+        right: 83px;
+    }
+
+    .sidebar-new-group:not(.has-new) ~ .sidebar-buttons,
+    .sidebar-new-group:not(.has-settings) ~ .sidebar-buttons {
+        right: 47px;
+    }
+
+    .sidebar-new-group .btn,
+    .sidebar-new-group .btn:hover,
+    .sidebar-new-group .btn:focus,
+    .sidebar-new-group .btn:active,
+    .sidebar-new-group .open > .btn.dropdown-toggle,
+    .sidebar-new-group .btn-group {
+        align-items: center;
+        background: transparent;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+        color: var(--fs-icon);
+        display: flex;
+        float: none;
+        height: 30px;
+        justify-content: center;
+        line-height: 1;
+        margin: 0;
+        padding: 0;
+        width: 34px;
+    }
+
+    .sidebar-new-group .btn .glyphicon {
+        font-size: 18px;
+        top: 1px;
+    }
+
+    .sidebar-new-conv-text {
+        display: none;
+    }
 }
 
 
@@ -5736,7 +5851,6 @@ a.disabled:focus {
 @media (min-width: 992px) {
     .sidebar-buttons {
         background: var(--fs-surface);
-        border-top: 1px solid var(--fs-border);
         padding: 14px 16px;
         width: auto;
     }
@@ -5771,6 +5885,12 @@ a.disabled:focus {
     }
 
     .sidebar-buttons .sidebar-btn-label ~ .caret {
+        display: none;
+    }
+
+    /* Nothing left to show in the bottom bar on desktop
+       (Mailbox Settings moved next to "New Conversation") */
+    .sidebar-buttons:not(:has(> :not(.folder-clear-action))) {
         display: none;
     }
 }

@@ -6,9 +6,23 @@
 </div>
 @php
     $is_in_chat_mode = $is_in_chat_mode ?? (isset($conversation) && $conversation->isInChatMode());
+    $show_settings_btn = Auth::user()->can('viewMailboxMenu', Auth::user());
+    $show_buttons = !$is_in_chat_mode && \Eventy::filter('mailbox.show_buttons', true, $mailbox);
 @endphp
-@if (!$is_in_chat_mode && $mailbox->isOutActive() && \Eventy::filter('mailbox.show_buttons', true, $mailbox))
-    <a class="btn btn-primary sidebar-new-conv hidden-xs hidden-sm" href="{{ route('conversations.create', ['mailbox_id' => $mailbox->id]) }}" role="button"><i class="glyphicon glyphicon-square-pen" aria-hidden="true"></i><span>{{ __("New Conversation") }}</span></a>
+@if ($show_buttons && ($mailbox->isOutActive() || $show_settings_btn))
+    <div class="btn-group sidebar-new-group @if ($mailbox->isOutActive()) has-new @endif @if ($show_settings_btn) has-settings @endif">
+        @if ($mailbox->isOutActive())
+            <a class="btn btn-primary sidebar-new-conv" href="{{ route('conversations.create', ['mailbox_id' => $mailbox->id]) }}" role="button" aria-label="{{ __("New Conversation") }}" data-toggle="tooltip" data-placement="bottom" title="{{ __("New Conversation") }}"><i class="glyphicon glyphicon-square-pen" aria-hidden="true"></i><span class="sidebar-new-conv-text">{{ __("New Conversation") }}</span></a>
+        @endif
+        @if ($show_settings_btn)
+            <div class="btn-group dropdown sidebar-new-settings" data-toggle="tooltip" data-placement="bottom" title="{{ __("Mailbox Settings") }}">
+                <a class="btn btn-primary dropdown-toggle" data-toggle="dropdown" href="#" role="button" aria-label="{{ __("Mailbox Settings") }}"><i class="glyphicon glyphicon-cog" aria-hidden="true"></i></a>
+                <ul class="dropdown-menu dropdown-menu-right" role="menu">
+                    @include("mailboxes/settings_menu", ['is_dropdown' => true])
+                </ul>
+            </div>
+        @endif
+    </div>
 @endif
 <ul class="sidebar-menu @if ($is_in_chat_mode) chats @endif" id="folders">
     @if ($is_in_chat_mode)
@@ -19,7 +33,6 @@
 </ul>
 @if (!$is_in_chat_mode)
     @php
-        $show_settings_btn = Auth::user()->can('viewMailboxMenu', Auth::user());
         $folder_action_label = null;
         $folder_action_icon = null;
         if (isset($folder) && $folder->total_count) {
@@ -32,23 +45,12 @@
             }
         }
     @endphp
-    @if (\Eventy::filter('mailbox.show_buttons', true, $mailbox))
-        <div class="sidebar-buttons btn-group btn-group-justified @if ($show_settings_btn) has-settings @endif">
+    @if ($show_buttons)
+        <div class="sidebar-buttons btn-group btn-group-justified">
             @if ($folder_action_label)
                 <a class="btn btn-trans folder-clear-action mailbox-empty-folder" href="#" title="{{ $folder_action_label }}" aria-label="{{ $folder_action_label }}"><i class="glyphicon glyphicon-{{ $folder_action_icon }}"></i> <span class="sidebar-btn-label">{{ $folder_action_label }}</span></a>
             @endif
-            @if ($show_settings_btn)
-                <div class="btn-group dropdown" data-toggle="tooltip" title="{{ __("Mailbox Settings") }}">
-                    <a class="btn btn-trans dropdown-toggle" data-toggle="dropdown" href="#" aria-label="{{ __("Mailbox Settings") }}"><i class="glyphicon glyphicon-cog"></i> <span class="sidebar-btn-label">{{ __("Mailbox Settings") }}</span> <b class="caret"></b></a>
-                    <ul class="dropdown-menu" role="menu">
-                        @include("mailboxes/settings_menu", ['is_dropdown' => true])
-                    </ul>
-                </div>
-            @endif
             @action('mailbox.sidebar.buttons', $mailbox)
-            @if ($mailbox->isOutActive())
-                <a class="btn btn-trans hidden-md hidden-lg" href="{{ route('conversations.create', ['mailbox_id' => $mailbox->id]) }}" aria-label="{{ __("New Conversation") }}" data-toggle="tooltip" title="{{ __("New Conversation") }}" role="button"><i class="glyphicon glyphicon-square-pen"></i></a>
-            @endif
         </div>
     @endif
     @action('mailbox.after_sidebar_buttons')
