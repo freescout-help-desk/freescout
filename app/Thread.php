@@ -244,7 +244,9 @@ class Thread extends Model
      */
     public function embeds()
     {
-        return $this->all_attachments()->where('embedded', true);
+        return $this->hasMany('App\Attachment')
+            ->where('embedded', true)
+            ->where('removed_from_draft', false);
     }
 
     /**
@@ -252,7 +254,7 @@ class Thread extends Model
      */
     public function all_attachments()
     {
-        return $this->hasMany('App\Attachment')->where('draft_removed', false);
+        return $this->hasMany('App\Attachment')->where('removed_from_draft', false);
     }
 
     /**

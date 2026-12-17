@@ -98,6 +98,27 @@ class ReplyEmbedsTest extends TestCase
         $this->assertRemoved($image);
     }
 
+    public function testReopenedDraftReplacesAnImageWithoutTouchingOtherUploads()
+    {
+        $old = $this->upload();
+        $draft = $this->submit('save_draft', 'Hello<img src="'.$old->url().'">', [$old]);
+        $new = $this->upload();
+        $unsubmitted = $this->upload();
+        $other = $this->upload();
+        $other->user_id = factory(User::class)->create()->id;
+        $other->save();
+
+        $this->submit('send_reply', 'Hello<img src="'.$new->url().'">', [$new, $other], [
+            'thread_id' => $draft['thread_id'],
+        ]);
+
+        $this->assertRemoved($old);
+        $thread = Thread::findOrFail($draft['thread_id']);
+        $this->assertEquals([$new->id], $thread->embeds()->pluck('id')->all());
+        $this->assertNull($unsubmitted->fresh()->thread_id);
+        $this->assertNull($other->fresh()->thread_id);
+    }
+
     public function testAutosaveAllowsUndoAndDiscardCleansUpHiddenImages()
     {
         $image = $this->upload();
@@ -129,6 +150,8 @@ class ReplyEmbedsTest extends TestCase
             'is_create' => 1,
             'multiple_conversations' => 1,
             'subject' => 'Test',
+            'status' => Conversation::STATUS_ACTIVE,
+            'priority' => Conversation::getPriorityDefault(),
             'to' => ['first@example.org', 'second@example.org'],
         ]);
 

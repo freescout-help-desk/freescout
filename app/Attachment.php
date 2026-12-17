@@ -302,7 +302,7 @@ class Attachment extends Model
      * Index inline image references by attachment ID and token. A URL in
      * quoted text, a link or a data attribute does not embed the image.
      */
-    public static function inlineImageReferences($body)
+    public static function inlineImageAttachmentIds($body)
     {
         if (stripos($body, '<img') === false) {
             return [];

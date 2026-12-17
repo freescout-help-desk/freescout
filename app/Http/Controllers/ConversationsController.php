@@ -1767,8 +1767,8 @@ class ConversationsController extends Controller
                     if ($attachments_info['removed_embeds']) {
                         Attachment::where('thread_id', $thread->id)
                             ->whereIn('id', $attachments_info['removed_embeds'])
-                            ->where('draft_removed', false)
-                            ->update(['draft_removed' => true]);
+                            ->where('removed_from_draft', false)
+                            ->update(['removed_from_draft' => true]);
                     }
 
                     // Update folder counter.
@@ -3534,15 +3534,18 @@ class ConversationsController extends Controller
         $attachments = $this->decodeAttachmentsIds($request->attachments ?? []);
         $embeds = $this->decodeAttachmentsIds($request->embeds ?? []);
 
-        // Reopened drafts do not submit hidden inputs for existing inline images.
-        // Only consider the current user's fresh uploads and this draft's files.
-        $uploads = Attachment::whereIn('id', $attachments_all)
-            ->whereNull('thread_id')
-            ->where('user_id', auth()->id());
-        if ($thread_id) {
-            $uploads->orWhere('thread_id', $thread_id);
-        }
-        $uploads = $uploads->get();
+        $uploads = Attachment::where(function ($query) use ($attachments_all, $thread_id) {
+            $query->where(function ($fresh) use ($attachments_all) {
+                $fresh->whereIn('id', $attachments_all)
+                    ->whereNull('thread_id')
+                    ->where('user_id', auth()->id());
+            });
+            // Include all files from this draft because reopened drafts omit
+            // existing inline images from attachments_all.
+            if ($thread_id) {
+                $query->orWhere('thread_id', $thread_id);
+            }
+        })->get();
 
         // Regular attachments are added and removed via the attachment list.
         $regular = $uploads->where('embedded', false)->pluck('id')->all();
@@ -3556,7 +3559,7 @@ class ConversationsController extends Controller
         }
 
         // Deleting an image in the editor leaves its hidden inputs in place.
-        $references = Attachment::inlineImageReferences($body ?? (string)$request->body);
+        $references = Attachment::inlineImageAttachmentIds($body ?? (string)$request->body);
         $restored = [];
         foreach ($inline as $image) {
             if ($references !== null && !isset($references[$image->id][$image->getToken()])) {
@@ -3564,13 +3567,13 @@ class ConversationsController extends Controller
                 continue;
             }
             $result['attachments'][] = $image->id;
-            if ($image->draft_removed) {
+            if ($image->removed_from_draft) {
                 $restored[] = $image->id;
             }
         }
         if ($restored) {
             Attachment::where('thread_id', $thread_id)->whereIn('id', $restored)
-                ->update(['draft_removed' => false]);
+                ->update(['removed_from_draft' => false]);
         }
 
         return $result;
