@@ -3616,17 +3616,17 @@ ul.sidebar-block-list {
     color: #d43f3a;
 }
 .alert-floating.alert-success {
-    background-color: #deffde;
+    background-color: var(--fs-alert-success-bg);
     /*color: #3c763d;*/
-    color: #6ac27b;
+    color: var(--fs-alert-success-text);
     /*border: 1px solid #6ac27b;*/
 }
 /*.alert-floating.alert-danger {
     border: 1px solid #a94442;
 }*/
 .alert-floating.alert-warning {
-    background-color: #fff6e2;
-    color: #b37100;
+    background-color: var(--fs-alert-warning-bg);
+    color: var(--fs-alert-warning-text);
     /*border: 1px solid #f5b126;*/
 }
 .alert-info.alert-striped {
@@ -3641,8 +3641,8 @@ ul.sidebar-block-list {
     padding-top: 6px;
 }
 .alert-danger.alert-light {
-    background-color: #f5e7e9;
-    border-color: #f0d9dc;
+    background-color: var(--fs-alert-danger-bg);
+    border-color: var(--fs-alert-danger-border);
 }
 .alert-note {
     color: #b37100;
