@@ -333,11 +333,7 @@ class CustomersController extends Controller
         });
 
         if ($request->exclude_email) {
-            // Keep customers without emails (allow_non_emails).
-            $customers_query->where(function ($query) use ($request) {
-                $query->where('emails.email', '<>', $request->exclude_email)
-                    ->orWhereNull('emails.email');
-            });
+            $customers_query->where('emails.email', '<>', $request->exclude_email);
         }
 
         if ($request->exclude_id) {
