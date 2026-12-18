@@ -912,8 +912,7 @@ class ConversationsController extends Controller
                 if (!$response['msg']) {
 
                     // Get attachments info
-                    // Delete removed attachments.
-                    $attachments_info = $this->processReplyAttachments($request, $thread->id ?? null);
+                    $attachments_info = $this->processReplyAttachments($request, $thread && $thread->isDraft() ? $thread->id : null, $body);
 
                     // Forwarding and multi-recipient branches copy or re-bind attachments
                     // by client-supplied ids, so accept only the attachments uploaded
@@ -1322,6 +1321,9 @@ class ConversationsController extends Controller
 
                     $response['status'] = 'success';
 
+                    // Only delete inline images once the reply has been saved.
+                    Attachment::deleteByIds($attachments_info['removed_embeds']);
+
                     // Set thread_id for uploaded attachments
                     if ($attachments_info['attachments']) {
                         if ($is_forward) {
@@ -1422,12 +1424,12 @@ class ConversationsController extends Controller
                             // Reload customer, otherwise all recipients will have the same name.
                             $conversation_copy->load('customer');
                             $conversation_copy->customer_email = $customer_email;
-                            $conversation_copy->has_attachments = $conversation->has_attachments;
+                            $conversation_copy->has_attachments = $attachments_info['has_attachments'];
                             $conversation_copy->push();
 
                             $thread_copy->conversation_id = $conversation_copy->id;
                             $thread_copy->customer_id = $customer_tmp->id;
-                            $thread_copy->has_attachments = $conversation->has_attachments;
+                            $thread_copy->has_attachments = $attachments_info['has_attachments'];
                             $thread_copy->setTo($customer_email);
                             // Reload the conversation, otherwise Thread observer will be 
                             // increasing threads_count for the first conversation.
@@ -1587,7 +1589,7 @@ class ConversationsController extends Controller
                 if (!$response['msg']) {
 
                     // Get attachments info
-                    $attachments_info = $this->processReplyAttachments($request, $thread->id ?? null);
+                    $attachments_info = $this->processReplyAttachments($request, $thread && $thread->isDraft() ? $thread->id : null);
 
                     // Conversation
                     $now = date('Y-m-d H:i:s');
@@ -1753,13 +1755,20 @@ class ConversationsController extends Controller
 
                     $response['status'] = 'success';
 
-                    // Set thread_id for uploaded attachments
-                    // Bind only fresh uploads of the current user.
-                    if ($attachments_info['attachments']) {
-                        Attachment::whereIn('id', $attachments_info['attachments'])
-                            ->where('thread_id', null)
+                    // Bind fresh uploads, including images kept for Undo, to the
+                    // draft so discarding it also deletes the hidden files.
+                    $draft_files = array_merge($attachments_info['attachments'], $attachments_info['removed_embeds']);
+                    if ($draft_files) {
+                        Attachment::whereIn('id', $draft_files)
+                            ->whereNull('thread_id')
                             ->where('user_id', $user->id)
                             ->update(['thread_id' => $thread->id]);
+                    }
+                    if ($attachments_info['removed_embeds']) {
+                        Attachment::where('thread_id', $thread->id)
+                            ->whereIn('id', $attachments_info['removed_embeds'])
+                            ->where('removed_from_draft', false)
+                            ->update(['removed_from_draft' => true]);
                     }
 
                     // Update folder counter.
@@ -3510,50 +3519,64 @@ class ConversationsController extends Controller
     /**
      * Process attachments on reply, new conversation, saving draft and forwarding.
      */
-    public function processReplyAttachments($request, $thread_id = null)
+    public function processReplyAttachments($request, $thread_id = null, $body = null)
     {
-        $has_attachments = false;
-        $attachments = [];
-        if (!empty($request->attachments_all)) {
-            $embeds = [];
-            $attachments_all = $this->decodeAttachmentsIds($request->attachments_all);
-            if (!empty($request->attachments)) {
-                $attachments = $this->decodeAttachmentsIds($request->attachments);
-            }
-            if (!empty($request->embeds)) {
-                $embeds = $this->decodeAttachmentsIds($request->embeds);
-            }
-            $attachments_to_remove = array_diff($attachments_all, $attachments);
-            $attachments_to_remove = array_diff($attachments_to_remove, $embeds);
-            if (count($attachments) 
-                && count($attachments) != count($embeds)
-            ) {
-                $has_attachments = true;
-            }
-            // Sanitize $attachments_to_remove list.
-            if (count($attachments_to_remove)) {
-                $attachments_check = Attachment::select('id', 'thread_id', 'user_id')
-                    ->whereIn('id', $attachments_to_remove)
-                    ->get();
-                foreach ($attachments_check as $attachment) {
-                    if ($attachment->thread_id) {
-                        // Attachments of other threads must not be deleted.
-                        if ($attachment->thread_id != $thread_id) {
-                            $attachments_to_remove = array_diff($attachments_to_remove, [$attachment->id]);
-                        }
-                    } elseif ($attachment->user_id && (int)$attachment->user_id != (int)auth()->id()) {
-                        // Fresh uploads of other users must not be deleted.
-                        $attachments_to_remove = array_diff($attachments_to_remove, [$attachment->id]);
-                    }
-                }
-                Attachment::deleteByIds($attachments_to_remove);
-            }
+        $result = [
+            'has_attachments' => false,
+            'attachments'     => [],
+            'removed_embeds'  => [],
+        ];
+        if (empty($request->attachments_all) && !$thread_id) {
+            return $result;
         }
 
-        return [
-            'has_attachments' => $has_attachments,
-            'attachments'     => $attachments,
-        ];
+        $attachments_all = $this->decodeAttachmentsIds($request->attachments_all ?? []);
+        $attachments = $this->decodeAttachmentsIds($request->attachments ?? []);
+        $embeds = $this->decodeAttachmentsIds($request->embeds ?? []);
+
+        $uploads = Attachment::where(function ($query) use ($attachments_all, $thread_id) {
+            $query->where(function ($fresh) use ($attachments_all) {
+                $fresh->whereIn('id', $attachments_all)
+                    ->whereNull('thread_id')
+                    ->where('user_id', auth()->id());
+            });
+            // Include all files from this draft because reopened drafts omit
+            // existing inline images from attachments_all.
+            if ($thread_id) {
+                $query->orWhere('thread_id', $thread_id);
+            }
+        })->get();
+
+        // Regular attachments are added and removed via the attachment list.
+        $regular = $uploads->where('embedded', false)->pluck('id')->all();
+        $result['attachments'] = array_intersect($attachments, $regular);
+        $result['has_attachments'] = !empty($result['attachments']);
+        Attachment::deleteByIds(array_diff(array_intersect($attachments_all, $regular), $attachments, $embeds));
+
+        $inline = $uploads->where('embedded', true);
+        if ($inline->isEmpty()) {
+            return $result;
+        }
+
+        // Deleting an image in the editor leaves its hidden inputs in place.
+        $references = Attachment::inlineImageAttachmentIds($body ?? (string)$request->body);
+        $restored = [];
+        foreach ($inline as $image) {
+            if ($references !== null && !isset($references[$image->id][$image->getToken()])) {
+                $result['removed_embeds'][] = $image->id;
+                continue;
+            }
+            $result['attachments'][] = $image->id;
+            if ($image->removed_from_draft) {
+                $restored[] = $image->id;
+            }
+        }
+        if ($restored) {
+            Attachment::where('thread_id', $thread_id)->whereIn('id', $restored)
+                ->update(['removed_from_draft' => false]);
+        }
+
+        return $result;
     }
 
     /**

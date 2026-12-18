@@ -299,6 +299,39 @@ class Attachment extends Model
     }
 
     /**
+     * Index inline image references by attachment ID and token. A URL in
+     * quoted text, a link or a data attribute does not embed the image.
+     */
+    public static function inlineImageAttachmentIds($body)
+    {
+        if (stripos($body, '<img') === false) {
+            return [];
+        }
+        // Keep the uploads if we cannot reliably inspect the HTML.
+        if (!class_exists('\DOMDocument')) {
+            return null;
+        }
+        $dom = new \DOMDocument();
+        if (!$dom->loadHTML($body, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING)) {
+            return null;
+        }
+
+        $references = [];
+        foreach ($dom->getElementsByTagName('img') as $image) {
+            $url = parse_url(trim($image->getAttribute('src')));
+            if (empty($url['query']) || strpos($url['path'] ?? '', '/storage/'.self::DIRECTORY.'/') === false) {
+                continue;
+            }
+            parse_str($url['query'], $query);
+            if (isset($query['id'], $query['token']) && is_string($query['id']) && is_string($query['token'])) {
+                $references[$query['id']][$query['token']] = true;
+            }
+        }
+
+        return $references;
+    }
+
+    /**
      * Get hashed security token for the attachment.
      */
     public function getToken()
