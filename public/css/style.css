@@ -4900,6 +4900,9 @@ a.help-icon:hover {
     color: #000!important;
     text-decoration: none!important;
 }
+.text-mono:hover {
+    font-family: var(--fs-font-mono) !important;
+}
 #loader-main {
     position: fixed;
     display: none;

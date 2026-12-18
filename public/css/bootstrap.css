@@ -3018,8 +3018,8 @@ fieldset[disabled] .btn-primary:focus,
 .btn-primary.disabled.focus,
 .btn-primary[disabled].focus,
 fieldset[disabled] .btn-primary.focus {
-  background-color: #0078D7;
-  border-color: #2e6da4;
+  background-color: var(--fs-accent);
+  border-color: var(--fs-accent);
 }
 .btn-primary .badge {
   color: #0078D7;
