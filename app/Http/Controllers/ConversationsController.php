@@ -2010,8 +2010,11 @@ class ConversationsController extends Controller
             // Change conversation customer
             case 'conversation_change_customer':
                 $conversation = Conversation::find($request->conversation_id);
-                $customer_email = $request->customer_email;
-                $target_customer = Customer::getByEmail($request->customer_email);
+                $customer_email = Email::sanitizeEmail($request->customer_email);
+                if ($customer_email) {
+                    $customer_email = Email::sanitizeLength($customer_email);
+                }
+                $target_customer = $customer_email ? Customer::getByEmail($customer_email) : null;
 
                 if (!$conversation) {
                     $response['msg'] = __('Conversation not found');
@@ -2026,7 +2029,10 @@ class ConversationsController extends Controller
                 // Allow to change customer when user creates a customer
                 // while changing conversation's customer
                 // and APP_LIMIT_USER_CUSTOMER_VISIBILITY is enabled.
-                if (session()->get('user_created_customer') == $target_customer->id) {
+                if (!$response['msg'] && !$target_customer) {
+                    $response['msg'] = __('Customer not found');
+                }
+                if ($target_customer && session()->get('user_created_customer') == $target_customer->id) {
                     session()->forget('user_created_customer');
                 } else {
                     if (!$response['msg'] && $target_customer && !$user->can('view', $target_customer)) {

@@ -104,7 +104,9 @@ class CustomersController extends Controller
         foreach ((array)$request->emails as $email) {
             $email = Email::sanitizeEmail($email);
             if ($email) {
-                $sanitized_emails[] = $email;
+                // Apply the same length limit as Customer::create() and Email model,
+                // otherwise lookups below do not match the stored (truncated) email.
+                $sanitized_emails[] = Email::sanitizeLength($email);
             }
         }
         $request->merge(['emails' => array_values(array_unique($sanitized_emails))]);
@@ -469,7 +471,9 @@ class CustomersController extends Controller
                 // work with a value which differs from the stored one.
                 $sanitized_email = Email::sanitizeEmail($request->email);
                 if ($sanitized_email) {
-                    $request->merge(['email' => $sanitized_email]);
+                    // Truncate the same way as Customer::create() does before its lookup,
+                    // so that the visibility check below works with the stored email.
+                    $request->merge(['email' => Email::sanitizeLength($sanitized_email)]);
                 }
 
                 $validator_config = [
