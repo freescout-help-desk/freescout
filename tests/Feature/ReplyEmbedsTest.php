@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Attachment;
+use App\Console\Commands\FetchEmails;
 use App\Conversation;
 use App\Customer;
 use App\Mailbox;
@@ -40,7 +41,7 @@ class ReplyEmbedsTest extends TestCase
         return Attachment::create('screen.png', 'image/png', Attachment::TYPE_IMAGE, 'data', null, $embedded, null, $this->user->id);
     }
 
-    private function submit($action, $body, $files = [], $extra = [])
+    private function submit($action, $body, $files = [], $extra = [], $expected_status = 'success')
     {
         $data = [
             'action' => $action,
@@ -62,7 +63,7 @@ class ReplyEmbedsTest extends TestCase
             'X-Requested-With' => 'XMLHttpRequest',
         ]);
         $response->assertStatus(200);
-        $this->assertSame('success', $response->json()['status'], $response->getContent());
+        $this->assertSame($expected_status, $response->json()['status'], $response->getContent());
 
         return $response->json();
     }
@@ -96,6 +97,76 @@ class ReplyEmbedsTest extends TestCase
         $draft = $this->submit('save_draft', 'Hello<img src="'.$image->url().'">', [$image]);
         $this->submit('send_reply', 'Hello', [], ['thread_id' => $draft['thread_id']]);
         $this->assertRemoved($image);
+    }
+
+    public function testPastedImageIsDeletedWithItsReply()
+    {
+        $this->submit('send_reply', 'Hello<img src="data:image/png;base64,cGFzdGVk">');
+
+        $thread = $this->conversation->threads()->firstOrFail();
+        $image = $thread->embeds()->firstOrFail();
+        $this->assertSame('Hello<img src="'.$image->url().'">', $thread->body);
+        $this->assertFalse((bool)$thread->has_attachments);
+        $thread->deleteThread();
+        $this->assertRemoved($image);
+    }
+
+    public function testRejectedReplyDoesNotLeavePastedImagesBehind()
+    {
+        config(['app.max_message_size' => 1]);
+        $count_embeds = function () {
+            return true;
+        };
+        \Eventy::addFilter('attachments.embedded.check_size', $count_embeds);
+        $upload = $this->upload();
+        try {
+            $body = '<img src="data:image/png;base64,'.base64_encode(str_repeat('a', 1024*1024)).'">';
+            $response = $this->submit('send_reply', $body, [], [], 'error');
+        } finally {
+            \Eventy::removeFilter('attachments.embedded.check_size', $count_embeds);
+        }
+
+        $this->assertStringContainsString('Message is too large', $response['msg']);
+        $this->assertEquals([$upload->id], Attachment::where('user_id', $this->user->id)->pluck('id')->all());
+    }
+
+    public function testForwardCopiesPastedImagesAlongsideUploadedFiles()
+    {
+        $file = $this->upload(false);
+        $this->submit('send_reply', 'Hello<img src="data:image/png;base64,cGFzdGVk">', [$file], [
+            'subtype' => Thread::SUBTYPE_FORWARD,
+            'to_email' => ['one@example.org', 'two@example.org'],
+        ]);
+
+        $forwards = Conversation::where('mailbox_id', $this->conversation->mailbox_id)
+            ->where('id', '!=', $this->conversation->id)->get();
+        $this->assertCount(2, $forwards);
+        foreach ($forwards as $forward) {
+            $thread = $forward->threads()->firstOrFail();
+            $image = $thread->embeds()->firstOrFail();
+            $this->assertSame('Hello<img src="'.$image->url().'">', $thread->body);
+            $this->assertEquals(1, $thread->attachments()->count());
+        }
+    }
+
+    public function testFetchedMessagesOwnTheirBase64Images()
+    {
+        $mailbox = $this->conversation->mailbox;
+        $body = 'Hello<img src="data:image/png;base64,cGFzdGVk">';
+        $fetch = new FetchEmails();
+        $incoming = $fetch->saveCustomerThread(
+            $mailbox, uniqid().'@example.org', null, $this->conversation->customer_email,
+            [$mailbox->email], [], [], 'Test', $body, [], '', now()
+        );
+        $reply = $fetch->saveUserThread(
+            $mailbox, uniqid().'@example.org', $incoming, $this->user, $this->user->email,
+            [$mailbox->email], [], [], $body, [], '', now()
+        );
+
+        foreach ([$incoming, $reply] as $thread) {
+            $image = $thread->embeds()->firstOrFail();
+            $this->assertSame('Hello<img src="'.$image->url().'">', $thread->fresh()->body);
+        }
     }
 
     public function testReopenedDraftReplacesAnImageWithoutTouchingOtherUploads()

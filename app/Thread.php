@@ -1687,13 +1687,13 @@ class Thread extends Model
         return $this->type == self::TYPE_MESSAGE;
     }
 
-    public static function replaceBase64ImagesWithAttachments($body, $user_id = null)
+    public static function replaceBase64ImagesWithAttachments($body, $user_id = null, $thread_id = null, &$created_ids = [])
     {
         \Helper::setPcreBacktrackLimit();
 
         $body = preg_replace_callback(
             "#(<img[^<>]+src=[\"'])data:image/([^;]+);base64,([^\"']+)([\"'])#",
-            function ($match) {
+            function ($match) use ($user_id, $thread_id, &$created_ids) {
                 $attachment = null;
                 $data = base64_decode($match[3]);
 
@@ -1705,11 +1705,12 @@ class Thread extends Model
                         $data,
                         $uploaded_file = null,
                         $embedded = true,
-                        $thread_id = null,
-                        $user_id = \Auth::id()
+                        $thread_id,
+                        $user_id ?? \Auth::id()
                     );
                 }
                 if ($attachment) {
+                    $created_ids[] = $attachment->id;
                     return $match[1].$attachment->url().$match[4];
                 } else {
                     return $match[0];

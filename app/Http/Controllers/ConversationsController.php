@@ -861,11 +861,6 @@ class ConversationsController extends Controller
 
                 $body = (string)$request->body;
 
-                // Replace base64 images with attachment URLs in case text
-                // was copy and pasted into the editor.
-                // https://github.com/freescout-helpdesk/freescout/issues/3057
-                $body = Thread::replaceBase64ImagesWithAttachments($body);
-
                 // List of emails.
                 $to_array = [];
                 if ($is_forward) {
@@ -880,6 +875,13 @@ class ConversationsController extends Controller
                     }
                 }
 
+                // Pasted images are converted on the server, so the editor
+                // cannot include their attachment IDs in the request.
+                $pasted_ids = [];
+                if (!$response['msg']) {
+                    $body = Thread::replaceBase64ImagesWithAttachments($body, $user->id, null, $pasted_ids);
+                }
+
                 // Check max. message size.
                 if (!$response['msg'] && !$is_note) {
 
@@ -890,7 +892,7 @@ class ConversationsController extends Controller
 
                         // Calculate attachments size.
                         $attachments_ids = array_merge($request->attachments ?? [], $request->embeds ?? []);
-                        $attachments_ids = $this->decodeAttachmentsIds($attachments_ids);
+                        $attachments_ids = array_merge($this->decodeAttachmentsIds($attachments_ids), $pasted_ids);
 
                         if (count($attachments_ids)) {
                             $attachments_query = Attachment::select('size')->whereIn('id', $attachments_ids);
@@ -904,6 +906,7 @@ class ConversationsController extends Controller
                         }
 
                         if ($message_size*1.37 > $max_message_size*1024*1024) {
+                            Attachment::deleteByIds($pasted_ids);
                             $response['msg'] = __('Message is too large — :info. Please shorten your message or remove some attachments.', ['info' => __('Max. Message Size').': '.$max_message_size.' MB']);
                         }
                     }
@@ -913,6 +916,7 @@ class ConversationsController extends Controller
 
                     // Get attachments info
                     $attachments_info = $this->processReplyAttachments($request, $thread && $thread->isDraft() ? $thread->id : null, $body);
+                    $attachments_info['attachments'] = array_merge($attachments_info['attachments'], $pasted_ids);
 
                     // Forwarding and multi-recipient branches copy or re-bind attachments
                     // by client-supplied ids, so accept only the attachments uploaded
