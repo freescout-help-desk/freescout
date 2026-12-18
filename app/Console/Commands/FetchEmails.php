@@ -1381,13 +1381,16 @@ class FetchEmails extends Command
         ];
         preg_match('/^('.implode('|', $prefixes).')\-(\d+)\-([a-z0-9]{16})@/', $message_id ?? '', $m);
 
-        if (empty($m[2]) || !\MailHelper::checkMessageIdHash($m[3], \MailHelper::getMessageIdHash($m[2]))) {
+        $thread_id = $m[2] ?? null;
+        $message_id_hash = $m[3] ?? null;
+
+        if (empty($thread_id) || !\MailHelper::checkMessageIdHash($message_id_hash, \MailHelper::getMessageIdHash($thread_id))) {
             return false;
         }
 
-        // A reply sent from another mailbox has to be fetched.
+        // A reply sent from the current mailbox must be skipped.
         // https://github.com/freescout-help-desk/freescout/issues/5368
-        $thread = Thread::find($m[2]);
+        $thread = Thread::find($thread_id);
 
         return $thread && $thread->conversation && $thread->conversation->mailbox_id == $mailbox->id;
     }
