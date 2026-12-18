@@ -163,6 +163,46 @@ class ReplyEmbedsTest extends TestCase
         }
     }
 
+    public function testSeparateConversationsUseTheirOwnInlineImages()
+    {
+        $image = $this->upload();
+        $this->submit('send_reply', 'Hello<img src="'.e($image->url()).'">', [$image], [
+            'conversation_id' => null,
+            'is_create' => 1,
+            'multiple_conversations' => 1,
+            'subject' => 'Inline image',
+            'status' => Conversation::STATUS_ACTIVE,
+            'priority' => Conversation::getPriorityDefault(),
+            'to' => ['first@example.org', 'second@example.org'],
+        ]);
+
+        Attachment::deleteByIds([$image->id]);
+        $copy = Conversation::where('mailbox_id', $this->conversation->mailbox_id)
+            ->where('customer_email', 'second@example.org')->firstOrFail();
+        $thread = $copy->threads()->firstOrFail();
+        $embed = $thread->embeds()->firstOrFail();
+        $this->assertTrue($embed->fileExists());
+        $this->assertSame('Hello<img src="'.e($embed->url()).'">', $thread->body);
+    }
+
+    public function testForwardedCopiesUseTheirOwnInlineImages()
+    {
+        $image = $this->upload();
+        $this->submit('send_reply', 'Hello<img src="'.$image->url().'">', [$image], [
+            'subtype' => Thread::SUBTYPE_FORWARD,
+            'to_email' => ['one@example.org', 'two@example.org'],
+        ]);
+
+        $forwards = Conversation::where('mailbox_id', $this->conversation->mailbox_id)
+            ->where('id', '!=', $this->conversation->id)->get();
+        $this->assertCount(2, $forwards);
+        foreach ($forwards as $forward) {
+            $thread = $forward->threads()->firstOrFail();
+            $embed = $thread->embeds()->firstOrFail();
+            $this->assertSame('Hello<img src="'.$embed->url().'">', $thread->body);
+        }
+    }
+
     public function testForwardFromReopenedDraftKeepsOnlyTheRegularAttachment()
     {
         $image = $this->upload();
