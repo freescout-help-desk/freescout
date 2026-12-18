@@ -5669,7 +5669,7 @@ a.disabled:focus {
         gap: 8px;
         justify-content: center;
         margin: 0;
-        min-height: 34px;
+        min-height: 36px;
         min-width: 0;
         overflow: hidden;
     }
@@ -5700,7 +5700,7 @@ a.disabled:focus {
         display: flex;
         float: none;
         justify-content: center;
-        min-height: 34px;
+        min-height: 36px;
     }
 
     .sidebar-new-group.has-new > .sidebar-new-settings > .btn {
