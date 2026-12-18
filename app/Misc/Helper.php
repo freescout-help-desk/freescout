@@ -1982,6 +1982,25 @@ class Helper
     }
 
     /**
+     * Get the name of the OS user the current PHP process runs as.
+     */
+    public static function getProcessUserName()
+    {
+        try {
+            if (function_exists('posix_geteuid') && function_exists('posix_getpwuid')) {
+                $info = @posix_getpwuid(posix_geteuid());
+                if (!empty($info['name'])) {
+                    return (string)$info['name'];
+                }
+            }
+        } catch (\Throwable $e) {
+            // Do nothing.
+        }
+
+        return '';
+    }
+
+    /**
      * Get lines of the process list containing the specified string.
      * Lines have one of the formats: "user pid command" or "pid user time command".
      *

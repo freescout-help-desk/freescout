@@ -222,6 +222,15 @@ class Kernel extends ConsoleKernel
                     Option::set('queue_work_last_run', $now);
                     if (count($running_commands) == 1) {
                         Option::set('queue_work_last_successful_run', $now);
+                    } else {
+                        // Remember why this run was not successful, so that the System page
+                        // can explain the difference between "Last run" and "Last successful run".
+                        // The value has no timestamp: Option::set() does not write an unchanged value.
+                        Option::set('queue_work_last_problem', [
+                            'processes' => count($running_commands),
+                            'ps_ok'     => \Helper::getProcessLines('') !== false,
+                            'user'      => \Helper::getProcessUserName(),
+                        ]);
                     }
                 } catch (\Throwable $e) {
                     // This is status info for the System page only,

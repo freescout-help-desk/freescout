@@ -183,6 +183,41 @@ class SystemController extends Controller
                 $status = 'success';
             }
 
+            // Explain why the last run was not successful.
+            if ($status == 'error' && $command_name == 'queue:work' && $last_run) {
+                $problem = Option::get('queue_work_last_problem');
+                $cron_user = '';
+                $problem_text = '';
+
+                if (is_array($problem)) {
+                    $cron_user = (string)($problem['user'] ?? '');
+                    $params = [
+                        'user'   => htmlspecialchars($cron_user !== '' ? $cron_user : '?'),
+                        'number' => htmlspecialchars((int)($problem['processes'] ?? 0)),
+                    ];
+                    if (empty($problem['ps_ok'])) {
+                        $problem_text = __h('At the last run (cron user: :user) the list of running processes could not be read, so it is unknown whether queue:work is running. Make sure the "ps" command is available for the cron user.', $params);
+                    } elseif ((int)($problem['processes'] ?? 0) > 1) {
+                        $problem_text = __h('At the last run (cron user: :user) :number queue:work processes were found at the same time. They have been restarted.', $params);
+                    } else {
+                        $problem_text = __h('At the last run (cron user: :user) no running queue:work process was found.', $params);
+                    }
+                }
+                if ($problem_text) {
+                    $status_texts[] = '<div class="alert alert-danger alert-narrow margin-bottom-5">'.$problem_text.'</div>';
+                }
+
+                $web_user = \Helper::getProcessUserName();
+                if ($cron_user !== '' && $web_user !== '' && $cron_user !== $web_user) {
+                    $status_texts[] = '<div class="alert alert-danger alert-narrow margin-bottom-5">'.__h('Cron runs as :cron_user, but the web server runs as :web_user. Cron should run as the same user as the web server.', [
+                        'cron_user' => htmlspecialchars($cron_user),
+                        'web_user'  => htmlspecialchars($web_user),
+                    ]).'</div>';
+                }
+
+                $status_texts[] = '<div class="alert alert-danger alert-narrow margin-bottom-5">'.__h('"Last run" is the last time cron executed schedule:run. "Last successful run" is the last time schedule:run found exactly one running queue:work process. If the dates differ, check :path.', ['path' => 'storage/logs/queue-jobs.log']).'</div>';
+            }
+
             // If queue:work is not running, clear cache to let it start if something is wrong with the mutex
             if ($command_name == 'queue:work' && !$last_successful_run) {
                 $status_texts[] = __h('Try to :%a_start%clear cache:%a_end% to force command to start.', ['%a_start%' => '<a href="'.route('system.tools').'" target="_blank">', '%a_end%' => '</a>']);
