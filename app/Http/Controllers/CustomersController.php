@@ -321,9 +321,6 @@ class CustomersController extends Controller
             if ($request->exclude_email) {
                 $query->where('emails.email', '<>', $request->exclude_email);
             }
-            if ($request->exclude_id) {
-                $query->where('customers.id', '<>', $request->exclude_id);
-            }
             if ($request->search_by == 'all' || $request->search_by == 'name') {
                 $query->orWhere('first_name', 'like', '%'.$q.'%')
                     ->orWhere('last_name', 'like', '%'.$q.'%')
@@ -337,6 +334,10 @@ class CustomersController extends Controller
                 $query->where('customers.phones', 'like', '%'.$phone_numeric.'%');
             }
         });
+
+        if ($request->exclude_id) {
+            $customers_query->where('customers.id', '<>', $request->exclude_id);
+        }
 
         if ($limited_visibility) {
             $mailbox_ids = $user->mailboxesIdsCanView();
