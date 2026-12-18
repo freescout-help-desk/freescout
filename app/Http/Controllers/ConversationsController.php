@@ -1335,9 +1335,7 @@ class ConversationsController extends Controller
                                 if ($i == 0) {
                                     Attachment::whereIn('id', $forward_attachments_ids)->update(['thread_id' => $forwarded_thread->id]);
                                 } else {
-                                    foreach ($attachments as $attachment) {
-                                        $attachment->duplicate($forwarded_thread->id);
-                                    }
+                                    $this->copyReplyAttachments($attachments, $forwarded_thread);
                                 }
                             }
                         } else {
@@ -1442,9 +1440,7 @@ class ConversationsController extends Controller
                             // Copy attachments.
                             if (!empty($forward_attachments_ids)) {
                                 $attachments = Attachment::whereIn('id', $forward_attachments_ids)->get();
-                                foreach ($attachments as $attachment) {
-                                    $attachment->duplicate($thread_copy->id);
-                                }
+                                $this->copyReplyAttachments($attachments, $thread_copy);
                             }
 
                             // Events.
@@ -3577,6 +3573,28 @@ class ConversationsController extends Controller
         }
 
         return $result;
+    }
+
+    /**
+     * Each recipient's inline images must still work if the original thread is deleted.
+     */
+    protected function copyReplyAttachments($attachments, $thread)
+    {
+        $urls = [];
+        foreach ($attachments as $attachment) {
+            $copy = $attachment->duplicate($thread->id);
+            if ($copy && $attachment->embedded) {
+                $original_url = $attachment->url();
+                $copy_url = $copy->url();
+                $urls[$original_url] = $copy_url;
+                $urls[e($original_url)] = e($copy_url);
+            }
+        }
+
+        if ($urls) {
+            $thread->body = strtr($thread->body, $urls);
+            $thread->save();
+        }
     }
 
     /**
