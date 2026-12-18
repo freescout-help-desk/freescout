@@ -3298,7 +3298,7 @@ fieldset[disabled] .btn-link:focus {
 .btn-group-sm > .btn {
   height: auto;
   padding: 0 14px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 28px;
   border-radius: 3px;
 }

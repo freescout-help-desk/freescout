@@ -5665,18 +5665,18 @@ a.disabled:focus {
         display: flex;
         flex: 1 1 auto;
         float: none;
-        font-size: 15px;
+        font-size: 14px !important;
         gap: 8px;
         justify-content: center;
         margin: 0;
+        min-height: 34px;
         min-width: 0;
         overflow: hidden;
-        padding: 10px 14px;
     }
 
     .sidebar-new-conv .glyphicon {
         flex: 0 0 auto;
-        font-size: 17px;
+        font-size: 16px;
         top: 0;
     }
 
@@ -5700,7 +5700,7 @@ a.disabled:focus {
         display: flex;
         float: none;
         justify-content: center;
-        padding: 10px 14px;
+        min-height: 34px;
     }
 
     .sidebar-new-group.has-new > .sidebar-new-settings > .btn {
@@ -5710,7 +5710,7 @@ a.disabled:focus {
     }
 
     .sidebar-new-settings > .btn .glyphicon {
-        font-size: 17px;
+        font-size: 16px;
         top: 0;
     }
 }

@@ -10,13 +10,13 @@
     $show_buttons = !$is_in_chat_mode && \Eventy::filter('mailbox.show_buttons', true, $mailbox);
 @endphp
 @if ($show_buttons && ($mailbox->isOutActive() || $show_settings_btn))
-    <div class="btn-group sidebar-new-group @if ($mailbox->isOutActive()) has-new @endif @if ($show_settings_btn) has-settings @endif">
+    <div class="btn-group btn-group-sm sidebar-new-group @if ($mailbox->isOutActive()) has-new @endif @if ($show_settings_btn) has-settings @endif">
         @if ($mailbox->isOutActive())
-            <a class="btn btn-primary sidebar-new-conv" href="{{ route('conversations.create', ['mailbox_id' => $mailbox->id]) }}" role="button" aria-label="{{ __("New Conversation") }}" data-toggle="tooltip" data-placement="bottom" title="{{ __("New Conversation") }}"><i class="glyphicon glyphicon-square-pen" aria-hidden="true"></i><span class="sidebar-new-conv-text">{{ __("New Conversation") }}</span></a>
+            <a class="btn btn-primary btn-sm sidebar-new-conv" href="{{ route('conversations.create', ['mailbox_id' => $mailbox->id]) }}" role="button" aria-label="{{ __("New Conversation") }}" data-toggle="tooltip" data-placement="bottom" title="{{ __("New Conversation") }}"><i class="glyphicon glyphicon-square-pen" aria-hidden="true"></i><span class="sidebar-new-conv-text">{{ __("New Conversation") }}</span></a>
         @endif
         @if ($show_settings_btn)
             <div class="btn-group dropdown sidebar-new-settings" data-toggle="tooltip" data-placement="bottom" title="{{ __("Mailbox Settings") }}">
-                <a class="btn btn-primary dropdown-toggle" data-toggle="dropdown" href="#" role="button" aria-label="{{ __("Mailbox Settings") }}"><i class="glyphicon glyphicon-cog" aria-hidden="true"></i></a>
+                <a class="btn btn-primary btn-sm dropdown-toggle" data-toggle="dropdown" href="#" role="button" aria-label="{{ __("Mailbox Settings") }}"><i class="glyphicon glyphicon-cog" aria-hidden="true"></i></a>
                 <ul class="dropdown-menu dropdown-menu-right" role="menu">
                     @include("mailboxes/settings_menu", ['is_dropdown' => true])
                 </ul>
