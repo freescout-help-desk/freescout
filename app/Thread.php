@@ -1649,6 +1649,12 @@ class Thread extends Model
     // Reply-To header address.
     public function getReplyToHeader()
     {
+        // With the IMAP extension the parser returns From as "reply_to"
+        // when the email has no Reply-To header, so check that the header really exists.
+        if (!preg_match('/^Reply-To:/mi', $this->headers ?? '')) {
+            return '';
+        }
+
         return $this->getHeaderEmail('reply-to');
     }
 
