@@ -27,6 +27,64 @@ class FetchEmails extends Command
 
     const MAX_SLEEP = 500000;
 
+    /*
+     * Sender trust levels (see getSenderTrust()).
+     *
+     * Two addresses are used here:
+     * - $from: the Reply-To address if it is set, otherwise the From address.
+     *   FreeScout uses it as the customer and as the address for auto replies.
+     *   We use Reply-To on purpose: contact forms, Jira and Google Groups send
+     *   "From: noreply@...", and the real customer is in Reply-To.
+     * - $from_header_value: the address from the From header only.
+     *
+     * The problem: anyone can set any Reply-To (for example victim@example.com),
+     * and the email still passes SPF, DKIM and DMARC, because they check only From.
+     * A Message-ID is not secret either: every recipient of the email knows it.
+     * So an email that replies to an unsigned Message-ID must come from a person
+     * who is already in the conversation. If we checked only $from (Reply-To),
+     * an outsider who knows the Message-ID could pretend to be the customer
+     * and change the CC list.
+     *
+     * What we do with an email that replies to an unsigned Message-ID:
+     * - SENDER_PARTICIPANT: From is in the conversation (or there is no
+     *   different Reply-To and that address is in the conversation).
+     *   We trust the email fully.
+     * - SENDER_REPLY_TO: From is not in the conversation, but Reply-To is.
+     *   This can be a normal relay (form, helpdesk, mailing list) or an attack.
+     *   We add the email to the conversation, but we do not change the customer,
+     *   CC or BCC. The thread gets the "rtu" meta (Reply-To Unverified),
+     *   and agents see a warning above the message (in the web interface
+     *   and in email notifications).
+     * - SENDER_COLLEAGUE: the sender is not in the conversation, but has an
+     *   address on a trusted domain (APP_TRUSTED_REPLY_DOMAINS) that is also used
+     *   by the customer side. Same limits as above, but no warning.
+     * - SENDER_NEW: the sender has nothing to do with the conversation.
+     *   We do not add the email to it. It becomes a new conversation.
+     *
+     * When the warning is shown: only for replies saved as SENDER_REPLY_TO.
+     * We do not show it for new conversations, because From and Reply-To are
+     * often different in normal emails (contact forms), and a warning that
+     * appears all the time would be ignored. In the thread, the "From" line is
+     * highlighted whenever From differs from Reply-To
+     * (see Thread::getFromIfDifferentFromReplyTo()).
+     *
+     * Auto replies: if From differs from Reply-To in the first message,
+     * the auto reply does not use the subject of the sender
+     * (see App\Mail\AutoReply and APP_AUTO_REPLY_KEEP_SUBJECT).
+     * The sender chooses both the recipient and the subject, so without this
+     * the mailbox could send "Re: <any text>" to a third person.
+     *
+     * Replies from agents and the "@fwd" command are checked
+     * by the From header only ($from_header_value).
+     */
+    const SENDER_NEW = 0;
+    // The From header is a participant of the conversation.
+    const SENDER_PARTICIPANT = 1;
+    // Only the Reply-To header (not authenticated) is a participant.
+    const SENDER_REPLY_TO = 2;
+    // Not a participant, but on a trusted domain of the customer side.
+    const SENDER_COLLEAGUE = 3;
+    
     /**
      * The name and signature of the console command.
      *
@@ -555,12 +613,12 @@ class FetchEmails extends Command
             }
 
             // Sender of an agent's reply must be verified by the From header.
-            $user_from = '';
+            $from_header_value = '';
             $from_header = $message->getFrom();
             if ($from_header) {
                 $from_header = $this->formatEmailList($from_header);
                 if (!empty($from_header[0])) {
-                    $user_from = $from_header[0];
+                    $from_header_value = $from_header[0];
                 }
             }
 
@@ -666,6 +724,9 @@ class FetchEmails extends Command
             // (a member of a group the customer wrote to): the customer and CC must not be changed.
             // https://github.com/freescout-help-desk/freescout/issues/5898
             $prev_thread_restricted = false;
+            // The sender is listed in the conversation only by the Reply-To header,
+            // while the From header is not listed.
+            $reply_to_unverified = false;
             $user_id = null;
             $user = null; // for user reply only
             $message_from_customer = true;
@@ -809,6 +870,7 @@ class FetchEmails extends Command
                 // signed by FreeScout (hash is verified).
                 $prev_thread_verified = false;
                 $prev_thread_restricted = false;
+                $reply_to_unverified = false;
                 if (!$prev_message_id) {
                     continue;
                 }
@@ -925,8 +987,7 @@ class FetchEmails extends Command
                             $prev_thread = Thread::where('message_id', $prev_message_id)->first();
 
                             if ($prev_thread
-                                && !$this->isConversationParticipant($prev_thread->conversation, $from)
-                                && !$this->isConversationColleague($prev_thread->conversation, $from, $mailbox->getEmails())
+                                && $this->getSenderTrust($prev_thread->conversation, $from, $from_header_value, $mailbox->getEmails()) == self::SENDER_NEW
                             ) {
                                 $this->line('['.date('Y-m-d H:i:s').'] Sender '.$from.' is not a participant of the conversation found by unhashed Message-ID: '.$prev_message_id);
                                 $prev_thread = null;
@@ -937,9 +998,9 @@ class FetchEmails extends Command
                         if (!$prev_thread
                             && ($prev_thread_user = Thread::where('message_id', $prev_message_id)->first())
                             && $prev_thread_user->created_by_user_id
-                            && $user_from
+                            && $from_header_value
                             && $prev_thread_user->created_by_user
-                            && $prev_thread_user->created_by_user->hasEmail($user_from)
+                            && $prev_thread_user->created_by_user->hasEmail($from_header_value)
                         ) {
                             $prev_thread = $prev_thread_user;
                             $user = $prev_thread->created_by_user;
@@ -1055,17 +1116,22 @@ class FetchEmails extends Command
 
                         // A thread found by an unhashed Message-ID must belong to a conversation
                         // in which the sender participates (see above).
-                        if ($prev_thread && !$prev_thread_verified
-                            && !$this->isConversationParticipant($prev_thread->conversation, $from)
-                        ) {
-                            if ($this->isConversationColleague($prev_thread->conversation, $from, $mailbox->getEmails())) {
-                                // Member of a group the customer wrote to: keep the thread,
-                                // but do not let the sender replace the customer or change CC.
-                                $prev_thread_restricted = true;
-                            } else {
+                        if ($prev_thread && !$prev_thread_verified) {
+                            $sender_trust = $this->getSenderTrust($prev_thread->conversation, $from, $from_header_value, $mailbox->getEmails());
+
+                            if ($sender_trust == self::SENDER_NEW) {
                                 $this->line('['.date('Y-m-d H:i:s').'] Sender '.$from.' is not a participant of the conversation found by Message-ID. Ignoring the thread.');
                                 $prev_thread = null;
                                 $is_reply = false;
+                            } elseif ($sender_trust != self::SENDER_PARTICIPANT) {
+                                // Member of a group the customer wrote to, or a sender listed
+                                // only by the unauthenticated Reply-To header: keep the thread,
+                                // but do not let the sender replace the customer or change CC.
+                                $prev_thread_restricted = true;
+                                if ($sender_trust == self::SENDER_REPLY_TO) {
+                                    $reply_to_unverified = true;
+                                    $this->line('['.date('Y-m-d H:i:s').'] From '.$from_header_value.' is not a participant of the conversation, only Reply-To '.$from.' is. The thread is saved as unverified.');
+                                }
                             }
                         }
                     }
@@ -1161,11 +1227,11 @@ class FetchEmails extends Command
                 if ($original_sender) {
                     // Check if sender is the existing active user.
                     // The From header is used, not Reply-To, which anyone can set to a user's address.
-                    $sender_is_user = $user_from && User::where('status', User::STATUS_ACTIVE)->where('email', $user_from)->exists();
+                    $sender_is_user = $from_header_value && User::where('status', User::STATUS_ACTIVE)->where('email', $from_header_value)->exists();
                     // Check Alternate emails.
                     // https://github.com/freescout-help-desk/freescout/issues/5047
-                    if (!$sender_is_user && $user_from) {
-                        $alternate_user = User::findByAlternateEmail($user_from);
+                    if (!$sender_is_user && $from_header_value) {
+                        $alternate_user = User::findByAlternateEmail($from_header_value);
                         $sender_is_user = $alternate_user && $alternate_user->isActive();
                     }
                     
@@ -1241,6 +1307,7 @@ class FetchEmails extends Command
                 'message'     => $message,
                 'is_bounce'   => $is_bounce,
                 'keep_customer' => $prev_thread_restricted,
+                'reply_to_unverified' => $reply_to_unverified,
                 'message_from_customer' => $message_from_customer,
                 'user'        => $user,
                 'date'        => $date,
@@ -1290,7 +1357,7 @@ class FetchEmails extends Command
                     // SendAutoReply listener will check bounce flag and will not send an auto reply if this is an auto responder.
                     // The bounce flag has to be set before the thread events are fired,
                     // so it is passed to saveCustomerThread().
-                    $new_thread = $this->saveCustomerThread($mailbox, $data['message_id'], $data['prev_thread'], $data['from'], $data['to'], $data['cc'], $data['bcc'], $data['subject'], $data['body'], $data['attachments'], $data['message']->getHeader(), $data['date'], !empty($data['is_bounce']), !empty($data['keep_customer']));
+                    $new_thread = $this->saveCustomerThread($mailbox, $data['message_id'], $data['prev_thread'], $data['from'], $data['to'], $data['cc'], $data['bcc'], $data['subject'], $data['body'], $data['attachments'], $data['message']->getHeader(), $data['date'], !empty($data['is_bounce']), !empty($data['keep_customer']), !empty($data['reply_to_unverified']));
                 } else {
                     $this->line('['.date('Y-m-d H:i:s').'] Hook fetch_emails.should_save_thread returned false. Skipping message.');
                     $this->setSeen($message, $mailbox);
@@ -1301,12 +1368,12 @@ class FetchEmails extends Command
 
                 // Check if From is the same as user's email.
                 // If not we send an email with information to the sender.
-                if (!$user_from || !$user->hasEmail($user_from)) {
-                    $this->logError("Sender address {$user_from} does not match ".$user->getFullName()." user email: ".$user->email.". Add {$user_from} to user's Alternate Emails in the users's profile to allow the user reply from this address.");
+                if (!$from_header_value || !$user->hasEmail($from_header_value)) {
+                    $this->logError("Sender address {$from_header_value} does not match ".$user->getFullName()." user email: ".$user->email.". Add {$from_header_value} to user's Alternate Emails in the users's profile to allow the user reply from this address.");
                     $this->setSeen($message, $mailbox);
 
                     // Send "Unable to process your update email" to user
-                    SendEmailReplyError::dispatch($user_from ?: $from, $user, $mailbox)->onQueue('emails');
+                    SendEmailReplyError::dispatch($from_header_value ?: $from, $user, $mailbox)->onQueue('emails');
 
                     return;
                 }
@@ -1576,6 +1643,43 @@ class FetchEmails extends Command
     }
 
     /**
+     * Decide how much a sender of an email found by an unsigned Message-ID is trusted.
+     * Reply-To can be set by anyone, so only the From header gives full trust.
+     *
+     * @param Conversation $conversation
+     * @param string       $from       Sender used by FreeScout (Reply-To first, then From).
+     * @param string       $from_header_value  Address from the From header.
+     * @param array        $own_emails Mailbox email and aliases.
+     *
+     * @return int
+     */
+    public function getSenderTrust($conversation, $from, $from_header_value, $own_emails = [])
+    {
+        $from_header_value = Email::sanitizeEmail($from_header_value);
+        $from_email = Email::sanitizeEmail($from);
+
+        // The From header is absent or the same: nothing to distinguish.
+        if (!$from_header_value || $from_header_value === $from_email) {
+            if ($this->isConversationParticipant($conversation, $from)) {
+                return self::SENDER_PARTICIPANT;
+            }
+            return $this->isConversationColleague($conversation, $from, $own_emails) ? self::SENDER_COLLEAGUE : self::SENDER_NEW;
+        }
+
+        if ($this->isConversationParticipant($conversation, $from_header_value)) {
+            return self::SENDER_PARTICIPANT;
+        }
+        if ($this->isConversationParticipant($conversation, $from)) {
+            return self::SENDER_REPLY_TO;
+        }
+        if ($this->isConversationColleague($conversation, $from_header_value, $own_emails)) {
+            return self::SENDER_COLLEAGUE;
+        }
+
+        return self::SENDER_NEW;
+    }
+
+    /**
      * Check if the email address is on a trusted internal domain (APP_TRUSTED_REPLY_DOMAINS)
      * and someone on the customer side of the conversation has an address on the same domain:
      * the customer, the customer's emails or addresses mentioned in customer's emails
@@ -1654,7 +1758,7 @@ class FetchEmails extends Command
     /**
      * Save email from customer as thread.
      */
-    public function saveCustomerThread($mailbox, $message_id, $prev_thread, $from, $to, $cc, $bcc, $subject, $body, $attachments, $headers, $date, $is_bounce = false, $keep_customer = false)
+    public function saveCustomerThread($mailbox, $message_id, $prev_thread, $from, $to, $cc, $bcc, $subject, $body, $attachments, $headers, $date, $is_bounce = false, $keep_customer = false, $reply_to_unverified = false)
     {
         // Fetch date & time setting.
         $use_mail_date_on_fetching = config('app.use_mail_date_on_fetching');
@@ -1773,6 +1877,10 @@ class FetchEmails extends Command
         $thread->updated_at = $now;
         if ($new) {
             $thread->first = true;
+        }
+        if ($reply_to_unverified) {
+            // Shown to agents as a warning.
+            $thread->setMeta('rtu', true);
         }
         if ($is_bounce) {
             // Mark the thread as a bounce before CustomerCreatedConversation / CustomerReplied

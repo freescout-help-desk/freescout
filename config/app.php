@@ -386,6 +386,16 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | When From haeder differs from Reply-To in the incoming email,
+    | the neutral "Your message" subject is used in the Auto Reply.
+    | 
+    | This option allows to change this behaviour.
+    |--------------------------------------------------------------------------
+    */
+    'auto_reply_keep_subject'  => env('APP_AUTO_REPLY_KEEP_SUBJECT', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | Trusted internal email domains (comma separated, for example: company.com).
     |
     | Replies to an existing conversation from members of a group (Google Group,

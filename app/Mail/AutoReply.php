@@ -63,6 +63,17 @@ class AutoReply extends Mailable
             'customer'     => $this->customer,
         ];
 
+        // When From haeder differs from Reply-To in the incoming email,
+        // the neutral "Your message" subject is used in the Auto Reply.
+        if (!config('app.auto_reply_keep_subject')) {
+            $first_thread = $this->conversation->threads()->first();
+            if ($first_thread && $first_thread->isReplyToDifferentFromFrom()) {
+                $safe_conversation = clone $this->conversation;
+                $safe_conversation->subject = __('Your message');
+                $data['conversation'] = $safe_conversation;
+            }
+        }
+
         // Set variables
         $subject = \MailHelper::replaceMailVars($this->mailbox->auto_reply_subject, $data);
         $view_params['auto_reply_message'] = \MailHelper::replaceMailVars($this->mailbox->auto_reply_message, $data);

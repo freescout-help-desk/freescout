@@ -1607,11 +1607,65 @@ class Thread extends Model
 
     public function getFromHeader()
     {
-        if (empty($this->headers)) {
-            return '';
+        return $this->getHeaderEmail('from');
+    }
+
+    // Email address from an address header (the first one), sanitized.
+    // The header is parsed by MailHelper::getHeader(), so "from:" inside other
+    // headers (for example in the "h=" list of DKIM-Signature) is not taken into account.
+    // For address headers it returns an array of objects with "mailbox" and "host".
+    protected function getHeaderEmail($header_name)
+    {
+        $values = $this->getHeader($header_name);
+        if (!is_array($values)) {
+            $values = [$values];
         }
-        preg_match("#From:\s*(?:.*?<\s*)?([^\s<>]+)(?:\s*>)?\s*\n#i", $this->headers ?? '', $m);
-        return \Helper::sanitizeEmail($m[1] ?? '');
+
+        foreach ($values as $value) {
+            $email = '';
+            if (is_object($value)) {
+                if (!empty($value->mailbox) && !empty($value->host)) {
+                    $email = $value->mailbox.'@'.$value->host;
+                }
+            } elseif (is_string($value) && $value !== '') {
+                // Remove comments and quoted display names.
+                $value = preg_replace('/\((?:[^()\\\\]|\\\\.)*\)/', '', $value);
+                $value = preg_replace('/"(?:[^"\\\\]|\\\\.)*"/', '', $value);
+                if (preg_match('/<\s*([^<>\s]+)\s*>/', $value, $m)
+                    || preg_match('/[^\s<>,;:]+@[^\s<>,;]+/', $value, $m)
+                ) {
+                    $email = $m[1] ?? $m[0];
+                }
+            }
+            $email = \Helper::sanitizeEmail($email);
+            if ($email) {
+                return $email;
+            }
+        }
+
+        return '';
+    }
+
+    // Reply-To header address.
+    public function getReplyToHeader()
+    {
+        return $this->getHeaderEmail('reply-to');
+    }
+
+    // Whether Reply-To is set and differs from From.
+    public function isReplyToDifferentFromFrom()
+    {
+        $reply_to = $this->getReplyToHeader();
+        $from = $this->getFromHeader();
+
+        return $reply_to && $from && $reply_to != $from;
+    }
+
+    // The sender was matched with the conversation only by the Reply-To header
+    // ("rtu" - Reply-To Unverified, see FetchEmails::SENDER_REPLY_TO).
+    public function isReplyToUnverified()
+    {
+        return (bool)$this->getMeta('rtu');
     }
 
     // Used to highlight sender when From is different from Reply-To.
@@ -1620,9 +1674,7 @@ class Thread extends Model
         if (empty($this->headers) || !$this->isCustomerMessage() || !$customer) {
             return '';
         }
-        preg_match("#Reply\-To:\s*(?:.*?<\s*)?([^\s<>]+)(?:\s*>)?\s*\n#i", $this->headers ?? '', $m);
-
-        $reply_to = \Helper::sanitizeEmail($m[1] ?? '');
+        $reply_to = $this->getReplyToHeader();
 
         if (!$reply_to) {
             return '';
