@@ -696,9 +696,27 @@ label.checkbox,
 label.radio {
     cursor: pointer;
 }
+/* Draw our own chevron instead of the native one: Chrome/Brave/Safari place the native
+   arrow differently and it ends up flush with the right border or off-centre (#5938). */
 select.form-control {
     height: 30px;
-    line-height: 30px;
+    line-height: 18px;
+    padding-right: 26px;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%236b7280' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+    background-size: 12px 12px;
+}
+select.form-control::-ms-expand {
+    display: none;
+}
+select.form-control[multiple],
+select.form-control[size] {
+    padding-right: 6px;
+    background-image: none;
 }
 .input-sized-xs {
     width: 87px;
@@ -823,7 +841,9 @@ select.input-md {
 }
 select.input-lg {
     height: 38px;
-    line-height: 38px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+    line-height: 24px;
 }
 textarea.input-md,
 select[multiple].input-md {
@@ -1317,8 +1337,9 @@ https://github.com/freescout-help-desk/freescout/issues/4354
     color: #2a3b47;
     border-color: #c1cbd4;
     height: 24px;
-    line-height: 24px;
+    line-height: 18px;
     padding-top: 2px;
+    padding-bottom: 2px;
 }
 .note-actions-select .note-btn,
 .note-actions-select .note-btn:hover {
@@ -1363,7 +1384,7 @@ https://github.com/freescout-help-desk/freescout/issues/4354
 }
 .note-statusbar-toolbar select.form-control {
     height: 24px;
-    line-height: 24px;
+    line-height: 18px;
     width: auto;
     display: inline-block;
     padding-top: 2px;
