@@ -28,8 +28,13 @@ class Attachment extends Model
     //const TOKEN_TYPE_LEGACY = 1;
     // For backward compatibility.
     const TOKEN_TYPE_MD5    = 2;
-    // Current way.
+    // Legacy HMAC: the signed string is id.size.file_name without separators,
+    // so different triples may produce the same token.
+    // Kept only for attachments which already exist (links in sent emails
+    // and in thread bodies must keep working).
     const TOKEN_TYPE_SHA256 = 3;
+    // Current way: HMAC of an unambiguous, delimited string.
+    const TOKEN_TYPE_HMAC_V2 = 4;
 
     // https://github.com/Webklex/laravel-imap/blob/master/src/IMAP/Attachment.php
     public static $types = [
@@ -131,7 +136,7 @@ class Attachment extends Model
         $attachment->mime_type = $mime_type;
         $attachment->type = $type;
         $attachment->embedded = $embedded;
-        $attachment->token_type = self::TOKEN_TYPE_SHA256;
+        $attachment->token_type = self::TOKEN_TYPE_HMAC_V2;
         $attachment->save();
 
         $file_info = self::saveFileToDisk($attachment, $file_name, $content, $uploaded_file);
@@ -343,7 +348,19 @@ class Attachment extends Model
             return md5(config('app.key').$this->id.$this->size);
         } else {*/
 
-        return hash_hmac('sha256', $this->id.$this->size.$this->file_name, config('app.key'));
+        if ((int)$this->token_type === self::TOKEN_TYPE_SHA256) {
+            // Backward compatibility for attachments created before TOKEN_TYPE_HMAC_V2.
+            return hash_hmac('sha256', $this->id.$this->size.$this->file_name, config('app.key'));
+        }
+
+        // id and size are integers, so '|' unambiguously separates the fields
+        // (file_name goes last and may contain any symbols).
+        // The prefix separates this HMAC from any other HMAC made with the app key.
+        return hash_hmac(
+            'sha256',
+            'attachment-v2|'.(int)$this->id.'|'.(int)$this->size.'|'.$this->file_name,
+            config('app.key')
+        );
     }
 
     /**
