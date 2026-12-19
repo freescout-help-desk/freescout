@@ -8,12 +8,12 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
 {
     public static $files = array (
         '0e6d7bf4a5811bfa5cf40c5ccd6fae6a' => __DIR__ . '/..' . '/symfony/polyfill-mbstring/bootstrap.php',
+        '6e3fae29631ef280660b3cdad06f25a8' => __DIR__ . '/..' . '/symfony/deprecation-contracts/function.php',
         '023d27dca8066ef29e6739335ea73bad' => __DIR__ . '/..' . '/symfony/polyfill-php70/bootstrap.php',
         'a4a119a56e50fbb293281d9a48007e0e' => __DIR__ . '/..' . '/symfony/polyfill-php80/bootstrap.php',
         '5897ea0ac4cccf14d323035e65887801' => __DIR__ . '/..' . '/symfony/polyfill-php82/bootstrap.php',
         '320cde22f66dd4f5d3fd621d3e88b98f' => __DIR__ . '/..' . '/symfony/polyfill-ctype/bootstrap.php',
         '667aeda72477189d0494fecd327c3641' => __DIR__ . '/..' . '/symfony/var-dumper/Resources/functions/dump.php',
-        '6e3fae29631ef280660b3cdad06f25a8' => __DIR__ . '/..' . '/symfony/deprecation-contracts/function.php',
         '2cffec82183ee1cea088009cef9a6fc3' => __DIR__ . '/..' . '/ezyang/htmlpurifier/library/HTMLPurifier.composer.php',
         '801c31d8ed748cfa537fa45402288c95' => __DIR__ . '/..' . '/psy/psysh/src/functions.php',
         'e39a8b23c42d4e1452234d762b03835a' => __DIR__ . '/..' . '/ramsey/uuid/src/functions.php',
@@ -29,15 +29,15 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
     );
 
     public static $prefixLengthsPsr4 = array (
-        'e' => 
+        'e' =>
         array (
             'enshrined\\svgSanitize\\' => 22,
         ),
-        'X' => 
+        'X' =>
         array (
             'XdgBaseDir\\' => 11,
         ),
-        'W' => 
+        'W' =>
         array (
             'Whoops\\Util\\' => 12,
             'Whoops\\Handler\\' => 15,
@@ -45,17 +45,17 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
             'Webklex\\PHPIMAP\\' => 16,
             'Watson\\Rememberable\\' => 20,
         ),
-        'U' => 
+        'U' =>
         array (
             'Underscore\\' => 11,
         ),
-        'T' => 
+        'T' =>
         array (
             'TorMorten\\Eventy\\' => 17,
             'TijsVerkoyen\\CssToInlineStyles\\Css\\Property\\' => 44,
             'TijsVerkoyen\\CssToInlineStyles\\' => 31,
         ),
-        'S' => 
+        'S' =>
         array (
             'Symfony\\Polyfill\\Php82\\' => 23,
             'Symfony\\Polyfill\\Php80\\' => 23,
@@ -98,7 +98,7 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
             'Spatie\\String\\' => 14,
             'Spatie\\Activitylog\\' => 19,
         ),
-        'R' => 
+        'R' =>
         array (
             'Rap2hpoutre\\LaravelLogViewer\\' => 29,
             'Ramsey\\Uuid\\' => 12,
@@ -109,7 +109,7 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
             'RachidLaasri\\LaravelInstaller\\Controllers\\' => 42,
             'RachidLaasri\\LaravelInstaller\\' => 30,
         ),
-        'P' => 
+        'P' =>
         array (
             'Psy\\VarDumper\\' => 14,
             'Psy\\TimeitCommand\\' => 18,
@@ -127,18 +127,18 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
             'PhpParser\\' => 10,
             'Patchwork\\' => 10,
         ),
-        'N' => 
+        'N' =>
         array (
             'Nwidart\\Modules\\Generators\\' => 27,
             'Nwidart\\Modules\\' => 16,
         ),
-        'M' => 
+        'M' =>
         array (
             'Monolog\\' => 8,
             'Modules\\' => 8,
             'Mews\\Purifier\\' => 14,
         ),
-        'L' => 
+        'L' =>
         array (
             'Lord\\Laroute\\Routes\\' => 20,
             'Lord\\Laroute\\' => 13,
@@ -146,13 +146,13 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
             'League\\Flysystem\\' => 17,
             'Laravel\\Tinker\\' => 15,
         ),
-        'J' => 
+        'J' =>
         array (
             'Javoscript\\MacroableModels\\' => 27,
             'JakubOnderka\\PhpConsoleHighlighter\\' => 35,
             'JakubOnderka\\PhpConsoleColor\\' => 29,
         ),
-        'I' => 
+        'I' =>
         array (
             'Illuminate\\View\\Concerns\\' => 25,
             'Illuminate\\View\\Compilers\\Concerns\\' => 35,
@@ -202,26 +202,26 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
             'Illuminate\\Auth\\' => 16,
             'Illuminate\\' => 11,
         ),
-        'H' => 
+        'H' =>
         array (
             'Html2Text\\' => 10,
         ),
-        'G' => 
+        'G' =>
         array (
             'GuzzleHttp\\Psr7\\' => 16,
             'GuzzleHttp\\Promise\\' => 19,
             'GuzzleHttp\\' => 11,
         ),
-        'F' => 
+        'F' =>
         array (
             'Fideloper\\Proxy\\' => 16,
             'Faker\\Provider\\' => 15,
         ),
-        'E' => 
+        'E' =>
         array (
             'Egulias\\EmailValidator\\' => 23,
         ),
-        'D' => 
+        'D' =>
         array (
             'Dotenv\\' => 7,
             'Doctrine\\Deprecations\\' => 22,
@@ -238,7 +238,7 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
             'DebugBar\\DataCollector\\PDO\\' => 27,
             'DebugBar\\' => 9,
         ),
-        'C' => 
+        'C' =>
         array (
             'Cron\\' => 5,
             'Codedge\\Updater\\SourceRepositoryTypes\\' => 38,
@@ -247,14 +247,14 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
             'Chumper\\Zipper\\' => 15,
             'Carbon\\' => 7,
         ),
-        'B' => 
+        'B' =>
         array (
             'Barryvdh\\TranslationManager\\' => 28,
             'Barryvdh\\Debugbar\\DataFormatter\\' => 32,
             'Barryvdh\\Debugbar\\DataCollector\\' => 32,
             'Barryvdh\\Debugbar\\' => 18,
         ),
-        'A' => 
+        'A' =>
         array (
             'Axn\\Laroute\\Routes\\' => 19,
             'Axn\\Laroute\\' => 12,
@@ -263,700 +263,700 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
     );
 
     public static $prefixDirsPsr4 = array (
-        'enshrined\\svgSanitize\\' => 
+        'enshrined\\svgSanitize\\' =>
         array (
             0 => __DIR__ . '/..' . '/enshrined/svg-sanitize/src',
         ),
-        'XdgBaseDir\\' => 
+        'XdgBaseDir\\' =>
         array (
             0 => __DIR__ . '/..' . '/dnoegel/php-xdg-base-dir/src',
         ),
-        'Whoops\\Util\\' => 
+        'Whoops\\Util\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/filp/whoops/src/Whoops/Util',
         ),
-        'Whoops\\Handler\\' => 
+        'Whoops\\Handler\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/filp/whoops/src/Whoops/Handler',
         ),
-        'Whoops\\' => 
+        'Whoops\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/filp/whoops/src/Whoops',
         ),
-        'Webklex\\PHPIMAP\\' => 
+        'Webklex\\PHPIMAP\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/webklex/php-imap/src',
             1 => __DIR__ . '/..' . '/webklex/php-imap/src',
         ),
-        'Watson\\Rememberable\\' => 
+        'Watson\\Rememberable\\' =>
         array (
             0 => __DIR__ . '/..' . '/watson/rememberable/src',
         ),
-        'Underscore\\' => 
+        'Underscore\\' =>
         array (
             0 => __DIR__ . '/..' . '/anahkiasen/underscore-php/src',
             1 => __DIR__ . '/..' . '/anahkiasen/underscore-php/tests',
         ),
-        'TorMorten\\Eventy\\' => 
+        'TorMorten\\Eventy\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/tormjens/eventy/src',
             1 => __DIR__ . '/..' . '/tormjens/eventy/src',
         ),
-        'TijsVerkoyen\\CssToInlineStyles\\Css\\Property\\' => 
+        'TijsVerkoyen\\CssToInlineStyles\\Css\\Property\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/tijsverkoyen/css-to-inline-styles/src/Css/Property',
         ),
-        'TijsVerkoyen\\CssToInlineStyles\\' => 
+        'TijsVerkoyen\\CssToInlineStyles\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/tijsverkoyen/css-to-inline-styles/src',
             1 => __DIR__ . '/..' . '/tijsverkoyen/css-to-inline-styles/src',
         ),
-        'Symfony\\Polyfill\\Php82\\' => 
+        'Symfony\\Polyfill\\Php82\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/polyfill-php82',
         ),
-        'Symfony\\Polyfill\\Php80\\' => 
+        'Symfony\\Polyfill\\Php80\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/polyfill-php80',
         ),
-        'Symfony\\Polyfill\\Php70\\' => 
+        'Symfony\\Polyfill\\Php70\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/polyfill-php70',
         ),
-        'Symfony\\Polyfill\\Mbstring\\' => 
+        'Symfony\\Polyfill\\Mbstring\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/polyfill-mbstring',
         ),
-        'Symfony\\Polyfill\\Ctype\\' => 
+        'Symfony\\Polyfill\\Ctype\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/polyfill-ctype',
         ),
-        'Symfony\\Component\\VarDumper\\Dumper\\' => 
+        'Symfony\\Component\\VarDumper\\Dumper\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/var-dumper/Dumper',
         ),
-        'Symfony\\Component\\VarDumper\\Cloner\\' => 
+        'Symfony\\Component\\VarDumper\\Cloner\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/var-dumper/Cloner',
         ),
-        'Symfony\\Component\\VarDumper\\' => 
+        'Symfony\\Component\\VarDumper\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/var-dumper',
         ),
-        'Symfony\\Component\\Translation\\Loader\\' => 
+        'Symfony\\Component\\Translation\\Loader\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/translation/Loader',
         ),
-        'Symfony\\Component\\Translation\\Formatter\\' => 
+        'Symfony\\Component\\Translation\\Formatter\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/translation/Formatter',
         ),
-        'Symfony\\Component\\Translation\\' => 
+        'Symfony\\Component\\Translation\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/translation',
             1 => __DIR__ . '/..' . '/symfony/translation',
         ),
-        'Symfony\\Component\\Routing\\Generator\\' => 
+        'Symfony\\Component\\Routing\\Generator\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/routing/generator',
         ),
-        'Symfony\\Component\\Routing\\' => 
+        'Symfony\\Component\\Routing\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/routing',
             1 => __DIR__ . '/..' . '/symfony/routing',
         ),
-        'Symfony\\Component\\Process\\' => 
+        'Symfony\\Component\\Process\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/process',
             1 => __DIR__ . '/..' . '/symfony/process',
         ),
-        'Symfony\\Component\\HttpKernel\\HttpCache\\' => 
+        'Symfony\\Component\\HttpKernel\\HttpCache\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/http-kernel/HttpCache',
         ),
-        'Symfony\\Component\\HttpKernel\\Exception\\' => 
+        'Symfony\\Component\\HttpKernel\\Exception\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/http-kernel/Exception',
         ),
-        'Symfony\\Component\\HttpKernel\\EventListener\\' => 
+        'Symfony\\Component\\HttpKernel\\EventListener\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/http-kernel/EventListener',
         ),
-        'Symfony\\Component\\HttpKernel\\' => 
+        'Symfony\\Component\\HttpKernel\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/http-kernel',
             1 => __DIR__ . '/..' . '/symfony/http-kernel',
         ),
-        'Symfony\\Component\\HttpFoundation\\File\\MimeType\\' => 
+        'Symfony\\Component\\HttpFoundation\\File\\MimeType\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/http-foundation/File/MimeType',
         ),
-        'Symfony\\Component\\HttpFoundation\\' => 
+        'Symfony\\Component\\HttpFoundation\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/http-foundation',
             1 => __DIR__ . '/..' . '/symfony/http-foundation',
         ),
-        'Symfony\\Component\\Finder\\Iterator\\' => 
+        'Symfony\\Component\\Finder\\Iterator\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/finder/Iterator',
         ),
-        'Symfony\\Component\\Finder\\' => 
+        'Symfony\\Component\\Finder\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/finder',
             1 => __DIR__ . '/..' . '/symfony/finder',
         ),
-        'Symfony\\Component\\EventDispatcher\\' => 
+        'Symfony\\Component\\EventDispatcher\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/event-dispatcher',
         ),
-        'Symfony\\Component\\Debug\\Exception\\' => 
+        'Symfony\\Component\\Debug\\Exception\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/debug/Exception',
         ),
-        'Symfony\\Component\\Debug\\' => 
+        'Symfony\\Component\\Debug\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/debug',
             1 => __DIR__ . '/..' . '/symfony/debug',
         ),
-        'Symfony\\Component\\CssSelector\\XPath\\Extension\\' => 
+        'Symfony\\Component\\CssSelector\\XPath\\Extension\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/css-selector/XPath/Extension',
         ),
-        'Symfony\\Component\\CssSelector\\XPath\\' => 
+        'Symfony\\Component\\CssSelector\\XPath\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/css-selector/XPath',
         ),
-        'Symfony\\Component\\CssSelector\\Parser\\' => 
+        'Symfony\\Component\\CssSelector\\Parser\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/css-selector/Parser',
         ),
-        'Symfony\\Component\\CssSelector\\' => 
+        'Symfony\\Component\\CssSelector\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/css-selector',
         ),
-        'Symfony\\Component\\Console\\Question\\' => 
+        'Symfony\\Component\\Console\\Question\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/console',
         ),
-        'Symfony\\Component\\Console\\Output\\' => 
+        'Symfony\\Component\\Console\\Output\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/console/Output',
         ),
-        'Symfony\\Component\\Console\\Input\\' => 
+        'Symfony\\Component\\Console\\Input\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/console/Input',
         ),
-        'Symfony\\Component\\Console\\Helper\\' => 
+        'Symfony\\Component\\Console\\Helper\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/console/Helper',
         ),
-        'Symfony\\Component\\Console\\Formatter\\' => 
+        'Symfony\\Component\\Console\\Formatter\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/console/Formatter',
         ),
-        'Symfony\\Component\\Console\\Exception\\' => 
+        'Symfony\\Component\\Console\\Exception\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/console/Exception',
         ),
-        'Symfony\\Component\\Console\\Descriptor\\' => 
+        'Symfony\\Component\\Console\\Descriptor\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/console/Descriptor',
         ),
-        'Symfony\\Component\\Console\\Command\\' => 
+        'Symfony\\Component\\Console\\Command\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/console/Command',
         ),
-        'Symfony\\Component\\Console\\' => 
+        'Symfony\\Component\\Console\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/console',
             1 => __DIR__ . '/..' . '/symfony/console',
         ),
-        'Spatie\\String\\' => 
+        'Spatie\\String\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/spatie/string/src',
             1 => __DIR__ . '/..' . '/spatie/string/src',
         ),
-        'Spatie\\Activitylog\\' => 
+        'Spatie\\Activitylog\\' =>
         array (
             0 => __DIR__ . '/..' . '/spatie/laravel-activitylog/src',
         ),
-        'Rap2hpoutre\\LaravelLogViewer\\' => 
+        'Rap2hpoutre\\LaravelLogViewer\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/rap2hpoutre/laravel-log-viewer/src/Rap2hpoutre/LaravelLogViewer',
         ),
-        'Ramsey\\Uuid\\' => 
+        'Ramsey\\Uuid\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/ramsey/uuid/src',
             1 => __DIR__ . '/..' . '/ramsey/uuid/src',
         ),
-        'RachidLaasri\\LaravelInstaller\\Providers\\' => 
+        'RachidLaasri\\LaravelInstaller\\Providers\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/rachidlaasri/laravel-installer/src/Providers',
         ),
-        'RachidLaasri\\LaravelInstaller\\Middleware\\' => 
+        'RachidLaasri\\LaravelInstaller\\Middleware\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/rachidlaasri/laravel-installer/src/Middleware',
         ),
-        'RachidLaasri\\LaravelInstaller\\Helpers\\' => 
+        'RachidLaasri\\LaravelInstaller\\Helpers\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/rachidlaasri/laravel-installer/src/Helpers',
         ),
-        'RachidLaasri\\LaravelInstaller\\Events\\' => 
+        'RachidLaasri\\LaravelInstaller\\Events\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/rachidlaasri/laravel-installer/src/Events',
         ),
-        'RachidLaasri\\LaravelInstaller\\Controllers\\' => 
+        'RachidLaasri\\LaravelInstaller\\Controllers\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/rachidlaasri/laravel-installer/src/Controllers',
         ),
-        'RachidLaasri\\LaravelInstaller\\' => 
+        'RachidLaasri\\LaravelInstaller\\' =>
         array (
             0 => __DIR__ . '/..' . '/rachidlaasri/laravel-installer/src',
         ),
-        'Psy\\VarDumper\\' => 
+        'Psy\\VarDumper\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/psy/psysh/src/VarDumper',
         ),
-        'Psy\\TimeitCommand\\' => 
+        'Psy\\TimeitCommand\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/psy/psysh/src/TimeitCommand',
         ),
-        'Psy\\Output\\' => 
+        'Psy\\Output\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/psy/psysh/src/Output',
         ),
-        'Psy\\Input\\' => 
+        'Psy\\Input\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/psy/psysh/src/Input',
         ),
-        'Psy\\Exception\\' => 
+        'Psy\\Exception\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/psy/psysh/src/ErrorException',
         ),
-        'Psy\\Command\\ListCommand\\' => 
+        'Psy\\Command\\ListCommand\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/psy/psysh/src/Command/ListCommand',
         ),
-        'Psy\\Command\\' => 
+        'Psy\\Command\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/psy/psysh/src/Command',
         ),
-        'Psy\\' => 
+        'Psy\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/psy/psysh/src',
             1 => __DIR__ . '/..' . '/psy/psysh/src',
         ),
-        'Psr\\SimpleCache\\' => 
+        'Psr\\SimpleCache\\' =>
         array (
             0 => __DIR__ . '/..' . '/psr/simple-cache/src',
         ),
-        'Psr\\Log\\' => 
+        'Psr\\Log\\' =>
         array (
             0 => __DIR__ . '/..' . '/psr/log/Psr/Log',
         ),
-        'Psr\\Http\\Message\\' => 
+        'Psr\\Http\\Message\\' =>
         array (
             0 => __DIR__ . '/..' . '/psr/http-factory/src',
             1 => __DIR__ . '/..' . '/psr/http-message/src',
         ),
-        'Psr\\Http\\Client\\' => 
+        'Psr\\Http\\Client\\' =>
         array (
             0 => __DIR__ . '/..' . '/psr/http-client/src',
         ),
-        'Psr\\Container\\' => 
+        'Psr\\Container\\' =>
         array (
             0 => __DIR__ . '/..' . '/psr/container/src',
         ),
-        'PhpParser\\' => 
+        'PhpParser\\' =>
         array (
             0 => __DIR__ . '/..' . '/nikic/php-parser/lib/PhpParser',
         ),
-        'Patchwork\\' => 
+        'Patchwork\\' =>
         array (
             0 => __DIR__ . '/..' . '/patchwork/utf8/src/Patchwork',
         ),
-        'Nwidart\\Modules\\Generators\\' => 
+        'Nwidart\\Modules\\Generators\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/nwidart/laravel-modules/src/Generators',
         ),
-        'Nwidart\\Modules\\' => 
+        'Nwidart\\Modules\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/nwidart/laravel-modules/src',
             1 => __DIR__ . '/..' . '/nwidart/laravel-modules/src',
         ),
-        'Monolog\\' => 
+        'Monolog\\' =>
         array (
             0 => __DIR__ . '/..' . '/monolog/monolog/src/Monolog',
         ),
-        'Modules\\' => 
+        'Modules\\' =>
         array (
             0 => __DIR__ . '/../..' . '/Modules',
         ),
-        'Mews\\Purifier\\' => 
+        'Mews\\Purifier\\' =>
         array (
             0 => __DIR__ . '/..' . '/mews/purifier/src',
         ),
-        'Lord\\Laroute\\Routes\\' => 
+        'Lord\\Laroute\\Routes\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/lord/laroute/src/Routes',
         ),
-        'Lord\\Laroute\\' => 
+        'Lord\\Laroute\\' =>
         array (
             0 => __DIR__ . '/..' . '/lord/laroute/src',
         ),
-        'League\\MimeTypeDetection\\' => 
+        'League\\MimeTypeDetection\\' =>
         array (
             0 => __DIR__ . '/..' . '/league/mime-type-detection/src',
         ),
-        'League\\Flysystem\\' => 
+        'League\\Flysystem\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/league/flysystem/src',
             1 => __DIR__ . '/..' . '/league/flysystem/src',
         ),
-        'Laravel\\Tinker\\' => 
+        'Laravel\\Tinker\\' =>
         array (
             0 => __DIR__ . '/..' . '/laravel/tinker/src',
         ),
-        'Javoscript\\MacroableModels\\' => 
+        'Javoscript\\MacroableModels\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/javoscript/laravel-macroable-models/src',
             1 => __DIR__ . '/..' . '/javoscript/laravel-macroable-models/src',
         ),
-        'JakubOnderka\\PhpConsoleHighlighter\\' => 
+        'JakubOnderka\\PhpConsoleHighlighter\\' =>
         array (
             0 => __DIR__ . '/..' . '/jakub-onderka/php-console-highlighter/src',
         ),
-        'JakubOnderka\\PhpConsoleColor\\' => 
+        'JakubOnderka\\PhpConsoleColor\\' =>
         array (
             0 => __DIR__ . '/..' . '/jakub-onderka/php-console-color/src',
         ),
-        'Illuminate\\View\\Concerns\\' => 
+        'Illuminate\\View\\Concerns\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/View/Concerns',
         ),
-        'Illuminate\\View\\Compilers\\Concerns\\' => 
+        'Illuminate\\View\\Compilers\\Concerns\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/View/Compilers/Concerns',
         ),
-        'Illuminate\\View\\Compilers\\' => 
+        'Illuminate\\View\\Compilers\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/View/Compilers',
         ),
-        'Illuminate\\View\\' => 
+        'Illuminate\\View\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/View',
         ),
-        'Illuminate\\Validation\\Concerns\\' => 
+        'Illuminate\\Validation\\Concerns\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Validation/Concerns',
         ),
-        'Illuminate\\Validation\\' => 
+        'Illuminate\\Validation\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Validation',
         ),
-        'Illuminate\\Support\\' => 
+        'Illuminate\\Support\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Support',
         ),
-        'Illuminate\\Session\\Middleware\\' => 
+        'Illuminate\\Session\\Middleware\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Session/Middleware',
         ),
-        'Illuminate\\Session\\' => 
+        'Illuminate\\Session\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Session',
         ),
-        'Illuminate\\Routing\\' => 
+        'Illuminate\\Routing\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Routing',
         ),
-        'Illuminate\\Redis\\Connections\\' => 
+        'Illuminate\\Redis\\Connections\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Redis/Connections',
         ),
-        'Illuminate\\Queue\\' => 
+        'Illuminate\\Queue\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Queue',
         ),
-        'Illuminate\\Pipeline\\' => 
+        'Illuminate\\Pipeline\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Pipeline',
         ),
-        'Illuminate\\Pagination\\' => 
+        'Illuminate\\Pagination\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Pagination',
         ),
-        'Illuminate\\Notifications\\' => 
+        'Illuminate\\Notifications\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Notifications',
         ),
-        'Illuminate\\Mail\\' => 
+        'Illuminate\\Mail\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Mail',
         ),
-        'Illuminate\\Log\\' => 
+        'Illuminate\\Log\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Log',
         ),
-        'Illuminate\\Http\\Exceptions\\' => 
+        'Illuminate\\Http\\Exceptions\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Http/Exceptions',
         ),
-        'Illuminate\\Http\\' => 
+        'Illuminate\\Http\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Http',
         ),
-        'Illuminate\\Foundation\\Testing\\' => 
+        'Illuminate\\Foundation\\Testing\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Foundation/Testing',
         ),
-        'Illuminate\\Foundation\\Http\\Middleware\\' => 
+        'Illuminate\\Foundation\\Http\\Middleware\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Foundation/Http/Middleware',
         ),
-        'Illuminate\\Foundation\\Bootstrap\\' => 
+        'Illuminate\\Foundation\\Bootstrap\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Foundation/Bootstrap',
         ),
-        'Illuminate\\Foundation\\' => 
+        'Illuminate\\Foundation\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Foundation',
         ),
-        'Illuminate\\Filesystem\\' => 
+        'Illuminate\\Filesystem\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Filesystem',
         ),
-        'Illuminate\\Events\\' => 
+        'Illuminate\\Events\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Events',
         ),
-        'Illuminate\\Database\\Schema\\' => 
+        'Illuminate\\Database\\Schema\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Database/Schema',
         ),
-        'Illuminate\\Database\\Query\\Grammars\\' => 
+        'Illuminate\\Database\\Query\\Grammars\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Database/Query/Grammars',
         ),
-        'Illuminate\\Database\\Query\\' => 
+        'Illuminate\\Database\\Query\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Database/Query',
         ),
-        'Illuminate\\Database\\Eloquent\\Relations\\' => 
+        'Illuminate\\Database\\Eloquent\\Relations\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Database/Eloquent/Relations',
         ),
-        'Illuminate\\Database\\Eloquent\\Concerns\\' => 
+        'Illuminate\\Database\\Eloquent\\Concerns\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Database/Eloquent/Concerns',
         ),
-        'Illuminate\\Database\\Eloquent\\' => 
+        'Illuminate\\Database\\Eloquent\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Database/Eloquent',
         ),
-        'Illuminate\\Database\\' => 
+        'Illuminate\\Database\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Database',
         ),
-        'Illuminate\\Cookie\\Middleware\\' => 
+        'Illuminate\\Cookie\\Middleware\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Cookie/Middleware',
         ),
-        'Illuminate\\Cookie\\' => 
+        'Illuminate\\Cookie\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Cookie',
         ),
-        'Illuminate\\Contracts\\Container\\' => 
+        'Illuminate\\Contracts\\Container\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Contracts/Container',
         ),
-        'Illuminate\\Container\\' => 
+        'Illuminate\\Container\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Container',
         ),
-        'Illuminate\\Console\\' => 
+        'Illuminate\\Console\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Console',
         ),
-        'Illuminate\\Config\\' => 
+        'Illuminate\\Config\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Config',
         ),
-        'Illuminate\\Cache\\Console\\' => 
+        'Illuminate\\Cache\\Console\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Cache/Console',
         ),
-        'Illuminate\\Cache\\' => 
+        'Illuminate\\Cache\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Cache',
         ),
-        'Illuminate\\Bus\\' => 
+        'Illuminate\\Bus\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Bus',
         ),
-        'Illuminate\\Broadcasting\\Broadcasters\\' => 
+        'Illuminate\\Broadcasting\\Broadcasters\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Broadcasting/Broadcasters',
         ),
-        'Illuminate\\Broadcasting\\' => 
+        'Illuminate\\Broadcasting\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Broadcasting',
         ),
-        'Illuminate\\Auth\\Middleware\\' => 
+        'Illuminate\\Auth\\Middleware\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Auth/Middleware',
         ),
-        'Illuminate\\Auth\\Access\\' => 
+        'Illuminate\\Auth\\Access\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Auth/Access',
         ),
-        'Illuminate\\Auth\\' => 
+        'Illuminate\\Auth\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Auth',
         ),
-        'Illuminate\\' => 
+        'Illuminate\\' =>
         array (
             0 => __DIR__ . '/..' . '/laravel/framework/src/Illuminate',
         ),
-        'Html2Text\\' => 
+        'Html2Text\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/html2text/html2text/src',
             1 => __DIR__ . '/..' . '/html2text/html2text/src',
             2 => __DIR__ . '/..' . '/html2text/html2text/test',
         ),
-        'GuzzleHttp\\Psr7\\' => 
+        'GuzzleHttp\\Psr7\\' =>
         array (
             0 => __DIR__ . '/..' . '/guzzlehttp/psr7/src',
         ),
-        'GuzzleHttp\\Promise\\' => 
+        'GuzzleHttp\\Promise\\' =>
         array (
             0 => __DIR__ . '/..' . '/guzzlehttp/promises/src',
         ),
-        'GuzzleHttp\\' => 
+        'GuzzleHttp\\' =>
         array (
             0 => __DIR__ . '/..' . '/guzzlehttp/guzzle/src',
         ),
-        'Fideloper\\Proxy\\' => 
+        'Fideloper\\Proxy\\' =>
         array (
             0 => __DIR__ . '/..' . '/fideloper/proxy/src',
         ),
-        'Faker\\Provider\\' => 
+        'Faker\\Provider\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/fzaninotto/faker/src/Faker/Provider',
         ),
-        'Egulias\\EmailValidator\\' => 
+        'Egulias\\EmailValidator\\' =>
         array (
             0 => __DIR__ . '/..' . '/egulias/email-validator/EmailValidator',
         ),
-        'Dotenv\\' => 
+        'Dotenv\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/vlucas/phpdotenv/src',
             1 => __DIR__ . '/..' . '/vlucas/phpdotenv/src',
         ),
-        'Doctrine\\Deprecations\\' => 
+        'Doctrine\\Deprecations\\' =>
         array (
             0 => __DIR__ . '/..' . '/doctrine/deprecations/src',
         ),
-        'Doctrine\\DBAL\\Schema\\' => 
+        'Doctrine\\DBAL\\Schema\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/doctrine/dbal/lib/Doctrine/DBAL/Schema',
         ),
-        'Doctrine\\DBAL\\Platforms\\' => 
+        'Doctrine\\DBAL\\Platforms\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/doctrine/dbal/lib/Doctrine/DBAL/Platforms',
         ),
-        'Doctrine\\DBAL\\Driver\\' => 
+        'Doctrine\\DBAL\\Driver\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/doctrine/dbal/lib/Doctrine/DBAL/Driver',
         ),
-        'Doctrine\\DBAL\\' => 
+        'Doctrine\\DBAL\\' =>
         array (
             0 => __DIR__ . '/..' . '/doctrine/dbal/lib/Doctrine/DBAL',
         ),
-        'Doctrine\\Common\\Inflector\\' => 
+        'Doctrine\\Common\\Inflector\\' =>
         array (
             0 => __DIR__ . '/..' . '/doctrine/inflector/lib/Doctrine/Common/Inflector',
         ),
-        'Doctrine\\Common\\Cache\\' => 
+        'Doctrine\\Common\\Cache\\' =>
         array (
             0 => __DIR__ . '/..' . '/doctrine/cache/lib/Doctrine/Common/Cache',
         ),
-        'Doctrine\\Common\\' => 
+        'Doctrine\\Common\\' =>
         array (
             0 => __DIR__ . '/..' . '/doctrine/event-manager/src',
         ),
-        'Devfactory\\Minify\\Providers\\' => 
+        'Devfactory\\Minify\\Providers\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/devfactory/minify/src/Providers',
         ),
-        'Devfactory\\Minify\\' => 
+        'Devfactory\\Minify\\' =>
         array (
             0 => __DIR__ . '/..' . '/devfactory/minify/src',
         ),
-        'DebugBar\\DataFormatter\\' => 
+        'DebugBar\\DataFormatter\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/maximebf/debugbar/src/DataFormatter/DataFormatter',
         ),
-        'DebugBar\\DataCollector\\PDO\\' => 
+        'DebugBar\\DataCollector\\PDO\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/maximebf/debugbar/src/DataFormatter/DataCollector/PDO',
         ),
-        'DebugBar\\' => 
+        'DebugBar\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/maximebf/debugbar/src/DebugBar',
         ),
-        'Cron\\' => 
+        'Cron\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/mtdowling/cron-expression/src/Cron',
             1 => __DIR__ . '/..' . '/mtdowling/cron-expression/src/Cron',
         ),
-        'Codedge\\Updater\\SourceRepositoryTypes\\' => 
+        'Codedge\\Updater\\SourceRepositoryTypes\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/codedge/laravel-selfupdater/src/SourceRepositoryTypes',
         ),
-        'Codedge\\Updater\\' => 
+        'Codedge\\Updater\\' =>
         array (
             0 => __DIR__ . '/..' . '/codedge/laravel-selfupdater/src',
         ),
-        'Chumper\\Zipper\\Repositories\\' => 
+        'Chumper\\Zipper\\Repositories\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/chumper/zipper/src/Chumper/Zipper/Repositories',
         ),
-        'Chumper\\Zipper\\' => 
+        'Chumper\\Zipper\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/chumper/zipper/src/Chumper/Zipper',
             1 => __DIR__ . '/..' . '/chumper/zipper/src/Chumper/Zipper',
         ),
-        'Carbon\\' => 
+        'Carbon\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/nesbot/carbon/src/Carbon',
         ),
-        'Barryvdh\\TranslationManager\\' => 
+        'Barryvdh\\TranslationManager\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/barryvdh/laravel-translation-manager/src',
             1 => __DIR__ . '/..' . '/barryvdh/laravel-translation-manager/src',
         ),
-        'Barryvdh\\Debugbar\\DataFormatter\\' => 
+        'Barryvdh\\Debugbar\\DataFormatter\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/barryvdh/laravel-debugbar/src/DataFormatter',
         ),
-        'Barryvdh\\Debugbar\\DataCollector\\' => 
+        'Barryvdh\\Debugbar\\DataCollector\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/barryvdh/laravel-debugbar/src/DataCollector',
         ),
-        'Barryvdh\\Debugbar\\' => 
+        'Barryvdh\\Debugbar\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/barryvdh/laravel-debugbar/src',
         ),
-        'Axn\\Laroute\\Routes\\' => 
+        'Axn\\Laroute\\Routes\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/axn/laravel-laroute/src/Routes',
         ),
-        'Axn\\Laroute\\' => 
+        'Axn\\Laroute\\' =>
         array (
             0 => __DIR__ . '/..' . '/axn/laravel-laroute/src',
         ),
-        'App\\' => 
+        'App\\' =>
         array (
             0 => __DIR__ . '/../..' . '/app',
         ),
@@ -967,44 +967,44 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
     );
 
     public static $prefixesPsr0 = array (
-        'S' => 
+        'S' =>
         array (
-            'Swift_' => 
+            'Swift_' =>
             array (
                 0 => __DIR__ . '/../..' . '/overrides/swiftmailer/swiftmailer/lib/classes',
             ),
         ),
-        'R' => 
+        'R' =>
         array (
-            'Rap2hpoutre\\LaravelLogViewer\\' => 
+            'Rap2hpoutre\\LaravelLogViewer\\' =>
             array (
                 0 => __DIR__ . '/..' . '/rap2hpoutre/laravel-log-viewer/src',
             ),
         ),
-        'P' => 
+        'P' =>
         array (
-            'Parsedown' => 
+            'Parsedown' =>
             array (
                 0 => __DIR__ . '/..' . '/erusev/parsedown',
             ),
         ),
-        'J' => 
+        'J' =>
         array (
-            'JShrink' => 
+            'JShrink' =>
             array (
                 0 => __DIR__ . '/..' . '/tedivm/jshrink/src',
             ),
         ),
-        'H' => 
+        'H' =>
         array (
-            'HTMLPurifier' => 
+            'HTMLPurifier' =>
             array (
                 0 => __DIR__ . '/..' . '/ezyang/htmlpurifier/library',
             ),
         ),
-        'D' => 
+        'D' =>
         array (
-            'Doctrine\\Common\\Lexer\\' => 
+            'Doctrine\\Common\\Lexer\\' =>
             array (
                 0 => __DIR__ . '/..' . '/doctrine/lexer/lib',
             ),
@@ -1056,6 +1056,7 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
         'App\\Events\\RealtimeChat' => __DIR__ . '/../..' . '/app/Events/RealtimeChat.php',
         'App\\Events\\RealtimeConvList' => __DIR__ . '/../..' . '/app/Events/RealtimeConvList.php',
         'App\\Events\\RealtimeConvNewThread' => __DIR__ . '/../..' . '/app/Events/RealtimeConvNewThread.php',
+        'App\\Events\\RealtimeConvThreadOpened' => __DIR__ . '/../..' . '/app/Events/RealtimeConvThreadOpened.php',
         'App\\Events\\RealtimeConvView' => __DIR__ . '/../..' . '/app/Events/RealtimeConvView.php',
         'App\\Events\\RealtimeConvViewFinish' => __DIR__ . '/../..' . '/app/Events/RealtimeConvViewFinish.php',
         'App\\Events\\RealtimeMailboxNewThread' => __DIR__ . '/../..' . '/app/Events/RealtimeMailboxNewThread.php',
@@ -1197,7 +1198,7 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
         'Barryvdh\\TranslationManager\\TranslationServiceProvider' => __DIR__ . '/..' . '/barryvdh/laravel-translation-manager/src/TranslationServiceProvider.php',
         'Barryvdh\\TranslationManager\\Translator' => __DIR__ . '/..' . '/barryvdh/laravel-translation-manager/src/Translator.php',
         'Carbon\\Carbon' => __DIR__ . '/../..' . '/overrides/nesbot/carbon/src/Carbon/Carbon.php',
-        'Carbon\\CarbonInterval' => __DIR__ . '/..' . '/nesbot/carbon/src/Carbon/CarbonInterval.php',
+        'Carbon\\CarbonInterval' => __DIR__ . '/../..' . '/overrides/nesbot/carbon/src/Carbon/CarbonInterval.php',
         'Carbon\\CarbonPeriod' => __DIR__ . '/..' . '/nesbot/carbon/src/Carbon/CarbonPeriod.php',
         'Carbon\\Exceptions\\InvalidDateException' => __DIR__ . '/..' . '/nesbot/carbon/src/Carbon/Exceptions/InvalidDateException.php',
         'Carbon\\Laravel\\ServiceProvider' => __DIR__ . '/..' . '/nesbot/carbon/src/Carbon/Laravel/ServiceProvider.php',
@@ -1756,6 +1757,7 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
         'GuzzleHttp\\Exception\\TooManyRedirectsException' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/Exception/TooManyRedirectsException.php',
         'GuzzleHttp\\Exception\\TransferException' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/Exception/TransferException.php',
         'GuzzleHttp\\HandlerStack' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/HandlerStack.php',
+        'GuzzleHttp\\Handler\\ChunkedBodyStream' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/Handler/ChunkedBodyStream.php',
         'GuzzleHttp\\Handler\\Clock' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/Handler/Clock.php',
         'GuzzleHttp\\Handler\\CurlFactory' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/Handler/CurlFactory.php',
         'GuzzleHttp\\Handler\\CurlFactoryInterface' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/Handler/CurlFactoryInterface.php',
@@ -1764,18 +1766,26 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
         'GuzzleHttp\\Handler\\CurlShareHandleState' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/Handler/CurlShareHandleState.php',
         'GuzzleHttp\\Handler\\CurlVersion' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/Handler/CurlVersion.php',
         'GuzzleHttp\\Handler\\DeadlineSourceStream' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/Handler/DeadlineSourceStream.php',
+        'GuzzleHttp\\Handler\\DebugResource' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/Handler/DebugResource.php',
+        'GuzzleHttp\\Handler\\DeclaredLengthStream' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/Handler/DeclaredLengthStream.php',
         'GuzzleHttp\\Handler\\EasyHandle' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/Handler/EasyHandle.php',
         'GuzzleHttp\\Handler\\EncodedBodyStream' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/Handler/EncodedBodyStream.php',
         'GuzzleHttp\\Handler\\HeaderProcessor' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/Handler/HeaderProcessor.php',
         'GuzzleHttp\\Handler\\HostValidator' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/Handler/HostValidator.php',
+        'GuzzleHttp\\Handler\\InflateBodyStream' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/Handler/InflateBodyStream.php',
         'GuzzleHttp\\Handler\\MockHandler' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/Handler/MockHandler.php',
+        'GuzzleHttp\\Handler\\Protocols' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/Handler/Protocols.php',
         'GuzzleHttp\\Handler\\Proxy' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/Handler/Proxy.php',
         'GuzzleHttp\\Handler\\ProxyEnv' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/Handler/ProxyEnv.php',
         'GuzzleHttp\\Handler\\RequestFraming' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/Handler/RequestFraming.php',
         'GuzzleHttp\\Handler\\StreamHandler' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/Handler/StreamHandler.php',
+        'GuzzleHttp\\Handler\\StreamTlsSessionCache' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/Handler/StreamTlsSessionCache.php',
         'GuzzleHttp\\Handler\\Timeout' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/Handler/Timeout.php',
+        'GuzzleHttp\\Handler\\TlsGroups' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/Handler/TlsGroups.php',
         'GuzzleHttp\\Handler\\TlsVersion' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/Handler/TlsVersion.php',
         'GuzzleHttp\\Handler\\TransferByteCounter' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/Handler/TransferByteCounter.php',
+        'GuzzleHttp\\Handler\\TransportStream' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/Handler/TransportStream.php',
+        'GuzzleHttp\\Handler\\UriDiagnostic' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/Handler/UriDiagnostic.php',
         'GuzzleHttp\\HostIdentity' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/HostIdentity.php',
         'GuzzleHttp\\Idn' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/Idn.php',
         'GuzzleHttp\\MessageFormatter' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/MessageFormatter.php',
@@ -1810,11 +1820,13 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
         'GuzzleHttp\\Psr7\\CachingStream' => __DIR__ . '/..' . '/guzzlehttp/psr7/src/CachingStream.php',
         'GuzzleHttp\\Psr7\\DiagnosticValue' => __DIR__ . '/..' . '/guzzlehttp/psr7/src/DiagnosticValue.php',
         'GuzzleHttp\\Psr7\\DroppingStream' => __DIR__ . '/..' . '/guzzlehttp/psr7/src/DroppingStream.php',
+        'GuzzleHttp\\Psr7\\ErrorScope' => __DIR__ . '/..' . '/guzzlehttp/psr7/src/ErrorScope.php',
         'GuzzleHttp\\Psr7\\Exception\\MalformedUriException' => __DIR__ . '/..' . '/guzzlehttp/psr7/src/Exception/MalformedUriException.php',
         'GuzzleHttp\\Psr7\\Exception\\TimeoutException' => __DIR__ . '/..' . '/guzzlehttp/psr7/src/Exception/TimeoutException.php',
         'GuzzleHttp\\Psr7\\FnStream' => __DIR__ . '/..' . '/guzzlehttp/psr7/src/FnStream.php',
         'GuzzleHttp\\Psr7\\Header' => __DIR__ . '/..' . '/guzzlehttp/psr7/src/Header.php',
         'GuzzleHttp\\Psr7\\HttpFactory' => __DIR__ . '/..' . '/guzzlehttp/psr7/src/HttpFactory.php',
+        'GuzzleHttp\\Psr7\\Idna' => __DIR__ . '/..' . '/guzzlehttp/psr7/src/Idna.php',
         'GuzzleHttp\\Psr7\\InflateStream' => __DIR__ . '/..' . '/guzzlehttp/psr7/src/InflateStream.php',
         'GuzzleHttp\\Psr7\\Integers' => __DIR__ . '/..' . '/guzzlehttp/psr7/src/Integers.php',
         'GuzzleHttp\\Psr7\\LazyOpenStream' => __DIR__ . '/..' . '/guzzlehttp/psr7/src/LazyOpenStream.php',
@@ -1846,6 +1858,7 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
         'GuzzleHttp\\Psr7\\UriComparator' => __DIR__ . '/..' . '/guzzlehttp/psr7/src/UriComparator.php',
         'GuzzleHttp\\Psr7\\UriNormalizer' => __DIR__ . '/..' . '/guzzlehttp/psr7/src/UriNormalizer.php',
         'GuzzleHttp\\Psr7\\UriParser' => __DIR__ . '/..' . '/guzzlehttp/psr7/src/UriParser.php',
+        'GuzzleHttp\\Psr7\\UriRedactor' => __DIR__ . '/..' . '/guzzlehttp/psr7/src/UriRedactor.php',
         'GuzzleHttp\\Psr7\\UriResolver' => __DIR__ . '/..' . '/guzzlehttp/psr7/src/UriResolver.php',
         'GuzzleHttp\\Psr7\\Utils' => __DIR__ . '/..' . '/guzzlehttp/psr7/src/Utils.php',
         'GuzzleHttp\\RedirectMiddleware' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/RedirectMiddleware.php',

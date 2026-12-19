@@ -12,7 +12,7 @@ use Psr\Http\Message\UriInterface;
 /**
  * This class contains a list of built-in Guzzle request options.
  *
- * @see https://github.com/guzzle/guzzle/blob/8.0/docs/request-options.md
+ * @see https://github.com/guzzle/guzzle/blob/8.7/docs/request-options.md
  */
 final class RequestOptions
 {
@@ -114,13 +114,33 @@ final class RequestOptions
     public const CONNECT_TIMEOUT = 'connect_timeout';
 
     /**
+     * crypto_groups: (non-empty-array<array-key, string>) The TLS key exchange
+     * groups a request may negotiate, in order of preference.
+     *
+     * Only the listed groups are offered to the origin server, and the request
+     * fails before it is sent when the server accepts none of them. Setting
+     * this option raises the minimum TLS version to TLS 1.3 but does not
+     * require HTTPS; set protocols to ['https'] for that. Groups are named as
+     * in the IANA TLS Supported Groups registry, without regard to case:
+     * X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM512,
+     * MLKEM768, MLKEM1024, x25519, x448, secp256r1, secp384r1 and secp521r1 are
+     * accepted. The cURL handler requires PHP 8.2 or higher and cURL 7.73.0 or
+     * higher built with OpenSSL 1.1.1 or higher, cURL 8.16.0 or higher for
+     * HTTP/3, and OpenSSL 3.5 or higher for the post-quantum groups. The
+     * connection to a proxy is never restricted. The stream handler rejects
+     * this option for HTTPS requests.
+     */
+    public const CRYPTO_GROUPS = 'crypto_groups';
+
+    /**
      * crypto_method: (int) A value describing the minimum TLS protocol
      * version to use. The built-in cURL and stream handlers default HTTPS
      * requests to TLS 1.2 or newer.
      *
      * This setting must be set to one of the
      * ``STREAM_CRYPTO_METHOD_TLS*_CLIENT`` constants. cURL 7.52.0 or higher
-     * is required to use TLS 1.3 with the cURL handler.
+     * is required to use TLS 1.3 with the cURL handler, and a PHP build with
+     * TLS 1.3 support to use it with the stream handler.
      */
     public const CRYPTO_METHOD = 'crypto_method';
 
@@ -133,7 +153,10 @@ final class RequestOptions
      * This setting must be set to one of the
      * ``STREAM_CRYPTO_METHOD_TLS*_CLIENT`` constants. cURL 7.54.0 or higher
      * is required in order to specify a maximum TLS version with the cURL
-     * handler.
+     * handler. The stream handler allows TLS 1.3 for HTTPS requests sent
+     * through a proxy, which PHP limits to TLS 1.2 by default; set this option
+     * to ``STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT`` to keep those requests on TLS
+     * 1.2.
      */
     public const CRYPTO_METHOD_MAX = 'crypto_method_max';
 
@@ -279,11 +302,11 @@ final class RequestOptions
      * Multiplexing::NONE is also rejected with a custom "handle_factory", when
      * the handler requires persistent transport sharing (the safeguards can
      * require a fresh connection, which required sharing forbids), when the
-     * request carries an Expect: 100-continue header (its 417 retries select
-     * connections outside the safeguards; remove an explicitly supplied
-     * header, or set the "expect" request option to false to prevent it being
-     * added automatically), and combined with a raw CURLOPT_HTTPAUTH cURL
-     * option, whose authentication retries do the same.
+     * request carries an Expect: 100-continue header (remove an explicitly
+     * supplied header, or set the "expect" request option to false to prevent
+     * it being added automatically), and combined with a raw CURLOPT_HTTPAUTH
+     * cURL option, whose authentication retries select connections outside the
+     * safeguards.
      *
      * On a client whose multi handler permits multiplexing, the ordinary
      * non-streaming default stack - both cURL handlers available and no
@@ -308,7 +331,10 @@ final class RequestOptions
      * a 101 Switching Protocols response, have been received but the body has
      * not yet begun to download. The callable is passed the response and
      * request as {@see ResponseInterface} and {@see RequestInterface} objects,
-     * respectively. If it throws, the request promise is rejected with a
+     * respectively. Built-in handlers do not invoke it for interim
+     * informational responses such as 100 Continue or 103 Early Hints, or for
+     * the 101 that answers libcurl's own upgrade of an HTTP/2 request over
+     * http://. If it throws, the request promise is rejected with a
      * GuzzleHttp\Exception\ResponseException (a RequestException subtype)
      * wrapping the thrown exception. When this callback is supplied via
      * GuzzleHttp\Pool's "options" configuration, the pool appends the request's
@@ -347,9 +373,10 @@ final class RequestOptions
      * wrapping the thrown exception. Only the built-in cURL handlers invoke
      * on_trailers; the built-in stream handler rejects the option because it
      * cannot observe trailer fields, and the mock handler ignores it.
-     * Malformed trailer field lines are discarded before parsing. Trailer
-     * fields are reported separately from response headers and are never
-     * merged into the response. When this callback is supplied via
+     * Malformed trailer field lines are discarded before parsing, except that
+     * a line beginning with "HTTP/" in any letter case fails the transfer.
+     * Trailer fields are reported separately from response headers and are
+     * never merged into the response. When this callback is supplied via
      * GuzzleHttp\Pool's "options" configuration, the pool appends the
      * request's iterable key as a fourth argument.
      */
@@ -363,9 +390,12 @@ final class RequestOptions
      * number of bytes expected to be uploaded, the number of bytes uploaded so
      * far. With the built-in cURL handlers, returning a truthy value aborts the
      * transfer and throwing rejects the promise with a RequestException. The
-     * built-in stream handler ignores return values. When this callback is
-     * supplied via GuzzleHttp\Pool's "options" configuration, the pool appends
-     * the request's iterable key as a fifth argument.
+     * built-in stream handler ignores return values. When a server sends two or
+     * more interim responses, the handler reports the expected download total
+     * of the second interim response, normally zero, and counts the header
+     * bytes of the responses after the second one as downloaded. When this
+     * callback is supplied via GuzzleHttp\Pool's "options" configuration, the
+     * pool appends the request's iterable key as a fifth argument.
      */
     public const PROGRESS = 'progress';
 
@@ -383,11 +413,12 @@ final class RequestOptions
      * as a comma- or whitespace-delimited string, array of strings, or null to
      * specify hosts, host-and-port pairs, IP literals, IP CIDR rules, or
      * wildcard rules that should not be proxied. Domain rules are matched
-     * case-insensitively. Exact IP literals are normalized before matching.
-     * CIDR rules match IP literals only and are not port-specific. Custom
-     * handlers can use ProxyOptions::resolve() to apply Guzzle-compatible proxy
-     * selection; the built-in handlers' environment-variable fallback is not
-     * part of that helper.
+     * case-insensitively. Exact IP literals are normalized before matching,
+     * including the inet_aton() shorthand spellings a transport reads as an
+     * address. CIDR rules match IP literals only and are not port-specific.
+     * Custom handlers can use ProxyOptions::resolve() to apply
+     * Guzzle-compatible proxy selection; the built-in handlers'
+     * environment-variable fallback is not part of that helper.
      */
     public const PROXY = 'proxy';
 

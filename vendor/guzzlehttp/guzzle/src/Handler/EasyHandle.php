@@ -11,8 +11,8 @@ use GuzzleHttp\NonSerializableTrait;
 use GuzzleHttp\Psr7\DiagnosticValue;
 use GuzzleHttp\Psr7\Exception\TimeoutException;
 use GuzzleHttp\Psr7\HttpFactory;
+use GuzzleHttp\Psr7\Utils;
 use GuzzleHttp\RequestOptions;
-use GuzzleHttp\Utils;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -53,9 +53,38 @@ final class EasyHandle
     public bool $usesPipewait = false;
 
     /**
+     * @var bool Whether this handle was configured for libcurl's cleartext
+     *           HTTP/2 upgrade
+     */
+    public bool $requestsHttp2Upgrade = false;
+
+    /**
+     * @var bool Whether this handle was configured to send a request body
+     */
+    public bool $sendsBody = false;
+
+    /**
+     * @var bool Whether processMessages() settled the deferred promise, which
+     *           a rewind retry settles with a still-pending promise
+     */
+    public bool $deferredSettled = false;
+
+    /**
      * @var ResponseInterface|null Received response (if any)
      */
     public ?ResponseInterface $response = null;
+
+    /**
+     * @var ResponseInterface|null Response cleared by a later header block
+     *                             (if any)
+     */
+    public ?ResponseInterface $clearedResponse = null;
+
+    /**
+     * @var float|null libcurl's redirect time when the response's header block
+     *                 ended, which a custom handle factory may not record
+     */
+    public ?float $responseAttempt = null;
 
     /**
      * @var array Request options
@@ -66,6 +95,11 @@ final class EasyHandle
      * @var int cURL error number (if any)
      */
     public int $errno = 0;
+
+    /**
+     * @var bool Whether a throwable escaped curl_exec() during the transfer
+     */
+    public bool $interrupted = false;
 
     /**
      * @var string|null Effective CURLOPT_PROXY value the handle was created with (if any)
@@ -109,9 +143,30 @@ final class EasyHandle
     public ?TimeoutException $bodyReadTimeoutException = null;
 
     /**
+     * @var TimeoutException|null Exception during request body rewind timeout.
+     */
+    public ?TimeoutException $bodyRewindTimeoutException = null;
+
+    /**
+     * @var \Throwable|null Exception during request body rewind.
+     */
+    public ?\Throwable $bodyRewindException = null;
+
+    /**
+     * @var bool Whether libcurl resent the request body without rewinding it.
+     */
+    public bool $bodyRewindSkipped = false;
+
+    /**
      * @var \Throwable|null Exception during request body read.
      */
     public ?\Throwable $bodyReadException = null;
+
+    /**
+     * @var bool Whether libcurl read from the request body and may still want
+     *           to rewind it.
+     */
+    public bool $bodyRewindPending = false;
 
     /**
      * @var TimeoutException|null Exception during response sink write timeout.
@@ -152,11 +207,18 @@ final class EasyHandle
         $this->responseHeaderException = null;
 
         [$ver, $status, $reason, $headers] = HeaderProcessor::parseHeaders($this->headers);
+        $normalizedKeys = HeaderProcessor::normalizeHeaderKeys($headers);
 
         // Non-101 informational responses precede the final response. Do not
         // expose them as the response for a transfer that ends before the final
-        // response arrives. 101 switches protocol and is kept as terminal.
-        if ($status < 200 && $status !== 101) {
+        // response arrives. 101 switches protocol and is kept as terminal,
+        // unless it switches to h2c, the upgrade that libcurl itself requests
+        // for this handle: the response only follows that 101. libcurl can
+        // fall back to HTTP/1.1 within a transfer, where a 101 is terminal.
+        $upgradesToHttp2 = $this->requestsHttp2Upgrade
+            && isset($normalizedKeys['upgrade'])
+            && Utils::caselessContains(\implode(',', $headers[$normalizedKeys['upgrade']]), 'h2c');
+        if ($status < 200 && ($status !== 101 || $upgradesToHttp2)) {
             return;
         }
 
@@ -168,7 +230,6 @@ final class EasyHandle
             $framingFailure = $e;
         }
 
-        $normalizedKeys = Utils::normalizeHeaderKeys($headers);
         $decodeContent = $this->options['decode_content'] ?? false;
         if ($framingFailure === null && $decodeContent !== false && isset($normalizedKeys['content-encoding'])) {
             $headers['x-encoded-content-encoding'] = $headers[$normalizedKeys['content-encoding']];
@@ -176,15 +237,6 @@ final class EasyHandle
             $encodedContentLength = HeaderProcessor::removeHeader('Content-Length', $headers);
             if ($encodedContentLength !== []) {
                 $headers['x-encoded-content-length'] = $encodedContentLength;
-
-                try {
-                    $bodyLength = $this->sink->getSize();
-                } catch (\Exception $e) {
-                    $bodyLength = null;
-                }
-                if ($bodyLength) {
-                    $headers['Content-Length'] = [(string) $bodyLength];
-                }
             }
         }
 

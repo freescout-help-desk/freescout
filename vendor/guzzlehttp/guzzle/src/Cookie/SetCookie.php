@@ -72,6 +72,11 @@ class SetCookie
             } else {
                 foreach (\array_keys(self::DEFAULTS) as $search) {
                     if (Psr7\Utils::caselessEquals($search, $key)) {
+                        // The name and value come only from the first pair.
+                        if ($search === 'Name' || $search === 'Value') {
+                            continue 2;
+                        }
+
                         if ($search === 'Max-Age') {
                             if (\is_string($value) && \preg_match('/^[+-]?[0-9]+$/D', $value) === 1) {
                                 $maxAge = self::parseNumericInteger($value);
@@ -94,6 +99,11 @@ class SetCookie
                 }
                 $data[$key] = $value;
             }
+        }
+
+        // Max-Age takes precedence over Expires, RFC 6265 section 5.3
+        if ($data['Max-Age'] !== null) {
+            $data['Expires'] = null;
         }
 
         return new self($data);
@@ -155,9 +165,9 @@ class SetCookie
             $this->data[$key] = $data[$key];
         }
 
-        // Extract the Expires value and turn it into a UNIX timestamp if needed
+        // Derive Expires from Max-Age unless the data already carries one
         $maxAge = $this->getMaxAge();
-        if ($maxAge !== null) {
+        if ($maxAge !== null && $this->getExpires() === null) {
             $this->setExpires(self::maxAgeToExpires($maxAge, \time()));
         }
     }
