@@ -244,7 +244,9 @@ class Thread extends Model
      */
     public function embeds()
     {
-        return $this->hasMany('App\Attachment')->where('embedded', true);
+        return $this->hasMany('App\Attachment')
+            ->where('embedded', true)
+            ->where('removed_from_draft', false);
     }
 
     /**
@@ -252,7 +254,7 @@ class Thread extends Model
      */
     public function all_attachments()
     {
-        return $this->hasMany('App\Attachment');
+        return $this->hasMany('App\Attachment')->where('removed_from_draft', false);
     }
 
     /**
@@ -318,6 +320,22 @@ class Thread extends Model
         // Cut out "collapse" class as it hides elements.
         $body = preg_replace("/(<[^<>\r\n]+class=([\"'][^\"']* |[\"']))(collapse|hidden)([\"' ])/", '$1$4', $body) ?: $body;
 
+        // Cut out zero font-size from inline styles, as the font-size meant for the text
+        // is often set in the <style> block, which is not kept, so the text would be invisible.
+        // Elements having a height (spacers, dividers) keep it.
+        // https://github.com/freescout-help-desk/freescout/issues/5928
+        $body = preg_replace_callback("/<[a-z][^<>]*+>/i", function ($m) {
+            if (stripos($m[0], 'font-size') === false
+                || !preg_match("/\sstyle=(\"[^\"]*\"|'[^']*')/i", $m[0], $style)
+                || preg_match("/[\s\"';]height\s*[=:]/i", $m[0])
+            ) {
+                return $m[0];
+            }
+            $new_style = preg_replace("/(?<=[\"';])\s*font-size\s*:\s*0+(\.0*)?([a-z]+|%)?\s*(!\s*important\s*)?(;|(?=[\"']$))/i", '', $style[1]);
+
+            return $new_style === null ? $m[0] : str_replace($style[1], $new_style, $m[0]);
+        }, $body) ?: $body;
+
         // Take care of MSO-comments.
         // https://github.com/freescout-help-desk/freescout/issues/5068
         // With large texts preg_replace() may return null (PCRE limits are hit),
@@ -325,7 +343,10 @@ class Thread extends Model
         // https://github.com/freescout-help-desk/freescout/issues/5797
         // Step 1: Completely remove the MSO-specific blocks.
         // The 's' flag allows '.' to match newlines, and 'i' makes it case-insensitive.
-        $new_body = preg_replace('/<!--\[if mso\]>.*?<!\[endif\]-->/is', '', $body);
+        // A comment ends at the first "-->", so the match must not run past it
+        // into the next comment when "<![endif]" is HTML-encoded.
+        // https://github.com/freescout-help-desk/freescout/issues/5927
+        $new_body = preg_replace('/<!--\[if mso\]>(?:(?!-->).)*+-->/is', '', $body);
         if ($new_body !== null) {
             $body = $new_body;
         } else {
@@ -424,17 +445,33 @@ class Thread extends Model
 
         // Add target="_blank" to external links
         // (or to all links if APP_OPEN_LINKS_IN_NEW_TAB is enabled).
-        $pattern = '/<a(.*?)?href=[\'"]?[\'"]?(.*?)?>/i';
+        // Whole <a ...> tags are matched: the body has been purified, so values of attributes
+        // are double-quoted and the characters <, > and " are encoded in them.
+        $pattern = '/<a(\s[^>]*)?>/i';
 
         $all_links_new_tab = \Helper::openLinksInNewTab();
 
         $body = preg_replace_callback($pattern, function ($m) use ($all_links_new_tab) {
-            $tpl = array_shift($m);
-            $href = trim(isset($m[1]) ? $m[1] : '');
+            $tpl = $m[0];
 
-            if (preg_match('/target=[\'"]?(.*?)[\'"]?/i', $tpl)) {
+            // Read the attributes one by one, so that the text inside values of attributes
+            // (for example, title="a href=...") is never treated as an attribute.
+            $attrs = [];
+            if (!empty($m[1]) && preg_match_all('/\s([^\s"\'<>\/=]+)(?:\s*=\s*"([^"]*)")?/', $m[1], $attr_matches, PREG_SET_ORDER)) {
+                foreach ($attr_matches as $attr_match) {
+                    $attr_name = strtolower($attr_match[1]);
+                    if (!isset($attrs[$attr_name])) {
+                        $attrs[$attr_name] = $attr_match[2] ?? '';
+                    }
+                }
+            }
+
+            // Not a link or the target is already set.
+            if (!isset($attrs['href']) || isset($attrs['target'])) {
                 return $tpl;
             }
+
+            $href = trim(html_entity_decode($attrs['href'], ENT_QUOTES, 'UTF-8'));
 
             // Skip anchor link.
             if ($href && 0 === strpos($href, '#')) {
@@ -446,10 +483,8 @@ class Thread extends Model
                 return $tpl;
             }
 
-            // Add target.
-            return preg_replace_callback('/href=/i', function ($m2) {
-                return sprintf('target="_blank" %s', array_shift($m2));
-            }, $tpl);
+            // Add target right after the tag name, outside of any attribute value.
+            return '<a target="_blank"'.substr($tpl, 2);
 
         }, $body) ?: $body;
 
@@ -479,7 +514,7 @@ class Thread extends Model
      */
     public function getToArray($exclude_array = [])
     {
-        return \App\Misc\Helper::jsonToArray($this->to, $exclude_array);
+        return \App\Misc\Helper::jsonToList($this->to, $exclude_array);
     }
 
     public function getToString($exclude_array = [])
@@ -518,7 +553,7 @@ class Thread extends Model
      */
     public function getCcArray($exclude_array = [])
     {
-        return \App\Misc\Helper::jsonToArray($this->cc, $exclude_array);
+        return \App\Misc\Helper::jsonToList($this->cc, $exclude_array);
     }
 
     public function getCcString($exclude_array = [])
@@ -539,7 +574,7 @@ class Thread extends Model
      */
     public function getBccArray($exclude_array = [])
     {
-        return \App\Misc\Helper::jsonToArray($this->bcc, $exclude_array);
+        return \App\Misc\Helper::jsonToList($this->bcc, $exclude_array);
     }
 
     public function getBccString($exclude_array = [])
@@ -554,7 +589,7 @@ class Thread extends Model
     {
         $emails_array = Conversation::sanitizeEmails($emails);
         if ($emails_array) {
-            $emails_array = array_unique($emails_array);
+            $emails_array = array_values(array_unique($emails_array));
             $this->to = \Helper::jsonEncodeUtf8($emails_array);
         } else {
             $this->to = null;
@@ -565,7 +600,7 @@ class Thread extends Model
     {
         $emails_array = Conversation::sanitizeEmails($emails);
         if ($emails_array) {
-            $emails_array = array_unique($emails_array);
+            $emails_array = array_values(array_unique($emails_array));
             $this->cc = \Helper::jsonEncodeUtf8($emails_array);
         } else {
             $this->cc = null;
@@ -576,7 +611,7 @@ class Thread extends Model
     {
         $emails_array = Conversation::sanitizeEmails($emails);
         if ($emails_array) {
-            $emails_array = array_unique($emails_array);
+            $emails_array = array_values(array_unique($emails_array));
             $this->bcc = \Helper::jsonEncodeUtf8($emails_array);
         } else {
             $this->bcc = null;
@@ -788,6 +823,8 @@ class Thread extends Model
         } elseif ($this->state == self::STATE_DRAFT) {
             if (empty($this->edited_by_user_id)) {
                 $did_this = __(':person created a draft');
+            } elseif (!$this->created_by_user_cached) {
+                $did_this = __(':person edited a draft');
             } else {
                 $did_this = __(":person edited :creator's draft", ['creator' => $this->created_by_user_cached->getFirstName()]);
             }
@@ -869,7 +906,8 @@ class Thread extends Model
      */
     public function deteleAttachments()
     {
-        Attachment::deleteByIds($this->all_attachments()->pluck('id')->toArray());
+        // Include images kept for Undo until the draft is discarded.
+        Attachment::deleteByThreadIds([$this->id]);
     }
 
     public function isDraft()

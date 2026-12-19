@@ -104,7 +104,9 @@ class CustomersController extends Controller
         foreach ((array)$request->emails as $email) {
             $email = Email::sanitizeEmail($email);
             if ($email) {
-                $sanitized_emails[] = $email;
+                // Apply the same length limit as Customer::create() and Email model,
+                // otherwise lookups below do not match the stored (truncated) email.
+                $sanitized_emails[] = Email::sanitizeLength($email);
             }
         }
         $request->merge(['emails' => array_values(array_unique($sanitized_emails))]);
@@ -254,23 +256,16 @@ class CustomersController extends Controller
 
         $this->checkLimitVisibility($customer);
 
-        $query = $customer->conversations()
-            ->where('customer_id', $customer->id)
-            ->whereIn('mailbox_id', auth()->user()->mailboxesIdsCanView())
-            ->where('state', Conversation::STATE_PUBLISHED)
-            ->orderBy('created_at', 'desc');
+        // "Cc" tab.
+        $cc = !empty(request()->cc);
 
-        $user = auth()->user();
-
-        if ($user->canSeeOnlyAssignedConversations()) {
-            $query->where('user_id', '=', $user->id);
-        }
-
-        $conversations = $query->paginate(Conversation::DEFAULT_LIST_SIZE);
+        $conversations = $customer->getProfileConversationsQuery(auth()->user(), $cc)
+            ->paginate(Conversation::DEFAULT_LIST_SIZE);
 
         return view('customers/conversations', [
             'customer'      => $customer,
             'conversations' => $conversations,
+            'cc'            => $cc,
         ]);
     }
 
@@ -328,9 +323,6 @@ class CustomersController extends Controller
             if ($request->exclude_email) {
                 $query->where('emails.email', '<>', $request->exclude_email);
             }
-            if ($request->exclude_id) {
-                $query->where('customers.id', '<>', $request->exclude_id);
-            }
             if ($request->search_by == 'all' || $request->search_by == 'name') {
                 $query->orWhere('first_name', 'like', '%'.$q.'%')
                     ->orWhere('last_name', 'like', '%'.$q.'%')
@@ -344,6 +336,10 @@ class CustomersController extends Controller
                 $query->where('customers.phones', 'like', '%'.$phone_numeric.'%');
             }
         });
+
+        if ($request->exclude_id) {
+            $customers_query->where('customers.id', '<>', $request->exclude_id);
+        }
 
         if ($limited_visibility) {
             $mailbox_ids = $user->mailboxesIdsCanView();
@@ -475,7 +471,9 @@ class CustomersController extends Controller
                 // work with a value which differs from the stored one.
                 $sanitized_email = Email::sanitizeEmail($request->email);
                 if ($sanitized_email) {
-                    $request->merge(['email' => $sanitized_email]);
+                    // Truncate the same way as Customer::create() does before its lookup,
+                    // so that the visibility check below works with the stored email.
+                    $request->merge(['email' => Email::sanitizeLength($sanitized_email)]);
                 }
 
                 $validator_config = [

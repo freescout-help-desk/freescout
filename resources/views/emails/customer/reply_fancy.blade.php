@@ -26,14 +26,14 @@
 							@if ($is_rtl)
                                 {{-- RTL Order: Sender on the right, Date on the left --}}
                                 <td style="padding:8px 0 10px 0;" valign="top">
-                                    <div style="font-family: Arial, 'Helvetica Neue', Helvetica, Tahoma, sans-serif; color:#9F9F9F; font-size:12px; line-height:18px; margin:0;" align="left">{{ App\Customer::dateFormat($thread->created_at, 'M j, H:i') }}</div>
+                                    <div style="font-family: Arial, 'Helvetica Neue', Helvetica, Tahoma, sans-serif; color:#9F9F9F; font-size:13px; line-height:18px; margin:0;" align="left">{{ App\Customer::dateFormat($thread->created_at, 'M j, H:i') }}</div>
                                 </td>
                                 <td style="padding:8px 0 10px 0;">
-                                    <h3 style="font-family:Arial, 'Helvetica Neue', Helvetica, Tahoma, sans-serif; color:#727272; font-size:15px; line-height:21px; margin:0; font-weight:normal; text-align: right; direction: rtl; unicode-bidi: plaintext;">
+                                    <h3 style="font-family:Arial, 'Helvetica Neue', Helvetica, Tahoma, sans-serif; color:#727272; font-size:16px; line-height:21px; margin:0; font-weight:normal; text-align: right; direction: rtl; unicode-bidi: plaintext;">
                                         <strong style="color:#000000;">{{ $thread->getFromName($mailbox) }}@if ($is_forwarded && $thread->from) &lt;{{ $thread->from }}&gt;@endif</strong>
                                     </h3>
                                     @if ($thread->getCcArray())
-                                        <p style="font-family:Arial, 'Helvetica Neue', Helvetica, Tahoma, sans-serif; color:#9F9F9F; font-size:12px; line-height:16px; margin:0; text-align: right; direction: rtl; unicode-bidi: plaintext;">
+                                        <p style="font-family:Arial, 'Helvetica Neue', Helvetica, Tahoma, sans-serif; color:#9F9F9F; font-size:13px; line-height:16px; margin:0; text-align: right; direction: rtl; unicode-bidi: plaintext;">
                                             Cc: {{ implode(', ', $thread->getCcArray() )}}
                                             <br>
                                         </p>
@@ -43,20 +43,20 @@
                                 {{-- LTR : Date on the right, Sender on the left --}}
 				                <td style="padding:8px 0 10px 0;">
 				                	
-				                    <h3 style="font-family:Arial, 'Helvetica Neue', Helvetica, Tahoma, sans-serif; color:#727272; font-size:15px; line-height:21px; margin:0; font-weight:normal;">
+				                    <h3 style="font-family:Arial, 'Helvetica Neue', Helvetica, Tahoma, sans-serif; color:#727272; font-size:16px; line-height:21px; margin:0; font-weight:normal;">
 				                    	<strong style="color:#000000;">{{ $thread->getFromName($mailbox) }}@if ($is_forwarded && $thread->from) &lt;{{ $thread->from }}&gt;@endif</strong>
 				                    	{{--if ($loop->last){!! __(':person sent a message', ['person' => '<strong style="color:#000000;">'.htmlspecialchars($thread->getFromName($mailbox)).'</strong>']) !!}@else {!! __(':person replied', ['person' => '<strong style="color:#000000;">'.htmlspecialchars($thread->getFromName($mailbox)).'</strong>']) !!}@endif--}}
 				                	</h3>
 
 				                    @if ($thread->getCcArray())
-					                    <p style="font-family:Arial, 'Helvetica Neue', Helvetica, Tahoma, sans-serif; color:#9F9F9F; font-size:12px; line-height:16px; margin:0;">
+					                    <p style="font-family:Arial, 'Helvetica Neue', Helvetica, Tahoma, sans-serif; color:#9F9F9F; font-size:13px; line-height:16px; margin:0;">
 					                    	Cc: {{ implode(', ', $thread->getCcArray() )}}
 					                    	<br>
 					                    </p>
 					                @endif
 				                </td>
 				                <td style="padding:8px 0 10px 0;" valign="top">
-				                    <div style="font-family: Arial, 'Helvetica Neue', Helvetica, Tahoma, sans-serif; color:#9F9F9F; font-size:12px; line-height:18px; margin:0;" align="right">{{ App\Customer::dateFormat($thread->created_at, 'M j, H:i') }}</div>
+				                    <div style="font-family: Arial, 'Helvetica Neue', Helvetica, Tahoma, sans-serif; color:#9F9F9F; font-size:13px; line-height:18px; margin:0;" align="right">{{ App\Customer::dateFormat($thread->created_at, 'M j, H:i') }}</div>
 				                </td>
                             @endif
 			            </tr>
@@ -65,7 +65,7 @@
 		    </div>
             <div colspan="2" style="padding:8px 0 10px 0;">
                 <div>
-                    <div style="font-family:Arial, 'Helvetica Neue', Helvetica, Tahoma, sans-serif; color: #232323; font-size:13px; line-height:19px; margin:0; @if($is_rtl) text-align: right; direction: rtl; unicode-bidi: plaintext; @endif">
+                    <div style="font-family:Arial, 'Helvetica Neue', Helvetica, Tahoma, sans-serif; color: #232323; font-size:14px; line-height:19px; margin:0; @if($is_rtl) text-align: right; direction: rtl; unicode-bidi: plaintext; @endif">
                     	@if ($thread->source_via == App\Thread::PERSON_USER && $mailbox->before_reply && $loop->first)
                             <span style="color:#b5b5b5">{{ $mailbox->before_reply }}</span><br><br>
                         @endif
@@ -93,7 +93,7 @@
 			<div style="height:15px;"></div>
 		@endforeach
 		@if (\App\Option::get('email_branding'))
-            <div height="" style="height:30px; font-size:12px; line-height:18px; font-family:Arial,'Helvetica Neue',Helvetica,Tahoma,sans-serif; color: #aaaaaa; @if($is_rtl) text-align: right; direction: rtl; unicode-bidi: plaintext; @endif">
+            <div height="" style="height:30px; font-size:13px; line-height:18px; font-family:Arial,'Helvetica Neue',Helvetica,Tahoma,sans-serif; color: #aaaaaa; @if($is_rtl) text-align: right; direction: rtl; unicode-bidi: plaintext; @endif">
 				{!! __h('Support powered by :app_name — Free open source help desk & shared mailbox', ['app_name' => '<a href="https://landing.freescout.net">'.htmlspecialchars(\Config::get('app.name')).'</a>']) !!}
 			</div>
 		@endif

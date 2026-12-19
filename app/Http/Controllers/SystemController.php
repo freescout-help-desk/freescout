@@ -99,6 +99,7 @@ class SystemController extends Controller
         ];
         foreach ($commands_list as $command_identifier => $command_name) {
             $status_texts = [];
+            $process_lookup_failed = false;
 
             // Check if command is running now
             if (function_exists('shell_exec')) {
@@ -106,14 +107,8 @@ class SystemController extends Controller
 
                 try {
                     $processes = \Helper::getProcessLines($command_identifier);
-
-                    if ($processes === false) {
-                        $commands[] = [
-                            'name'        => $command_name,
-                            'status'      => 'error',
-                            'status_text' => __h('Could not execute command via shell_exec()'),
-                        ];
-                    } else {
+                    $process_lookup_failed = $processes === false;
+                    if (!$process_lookup_failed) {
                         $pids = [];
                         foreach ($processes as $process) {
                             $process = trim($process);
@@ -178,10 +173,49 @@ class SystemController extends Controller
             }
             $status_texts[] = __h('Last successful run:').' '.htmlspecialchars($date_text);
 
+            if ($process_lookup_failed && !$last_run && !$last_successful_run) {
+                $status_texts[] = __h('Could not read the process list');
+            }
+
             $status = 'error';
             if ($last_successful_run && $last_run && (int) $last_successful_run >= (int) $last_run) {
                 unset($status_texts[0]);
                 $status = 'success';
+            }
+
+            // Explain why the last run was not successful.
+            if ($status == 'error' && $command_name == 'queue:work' && $last_run) {
+                $problem = Option::get('queue_work_last_problem');
+                $cron_user = '';
+                $problem_text = '';
+
+                if (is_array($problem)) {
+                    $cron_user = (string)($problem['user'] ?? '');
+                    $params = [
+                        'user'   => htmlspecialchars($cron_user !== '' ? $cron_user : '?'),
+                        'number' => htmlspecialchars((int)($problem['processes'] ?? 0)),
+                    ];
+                    if (empty($problem['ps_ok'])) {
+                        $problem_text = __h('At the last run (cron user: :user) the list of running processes could not be read, so it is unknown whether queue:work is running. Make sure the "ps" command is available for the cron user.', $params);
+                    } elseif ((int)($problem['processes'] ?? 0) > 1) {
+                        $problem_text = __h('At the last run (cron user: :user) :number queue:work processes were found at the same time. They have been restarted.', $params);
+                    } else {
+                        $problem_text = __h('At the last run (cron user: :user) no running queue:work process was found.', $params);
+                    }
+                }
+                if ($problem_text) {
+                    $status_texts[] = '<div class="alert alert-danger alert-narrow margin-bottom-5">'.$problem_text.'</div>';
+                }
+
+                $web_user = \Helper::getProcessUserName();
+                if ($cron_user !== '' && $web_user !== '' && $cron_user !== $web_user) {
+                    $status_texts[] = '<div class="alert alert-danger alert-narrow margin-bottom-5">'.__h('Cron runs as :cron_user, but the web server runs as :web_user. Cron should run as the same user as the web server.', [
+                        'cron_user' => htmlspecialchars($cron_user),
+                        'web_user'  => htmlspecialchars($web_user),
+                    ]).'</div>';
+                }
+
+                $status_texts[] = '<div class="alert alert-danger alert-narrow margin-bottom-5">'.__h('"Last run" is the last time cron executed schedule:run. "Last successful run" is the last time schedule:run found exactly one running queue:work process. If the dates differ, check :path.', ['path' => 'storage/logs/queue-jobs.log']).'</div>';
             }
 
             // If queue:work is not running, clear cache to let it start if something is wrong with the mutex

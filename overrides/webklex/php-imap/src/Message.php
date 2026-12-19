@@ -779,17 +779,14 @@ class Message {
         $string = preg_replace('/[\x00]/', '', $string);
 
         switch ($encoding) {
-            case IMAP::MESSAGE_ENC_BINARY:
-                if (extension_loaded('imap')) {
-                    return base64_decode(\imap_binary($string));
-                }
-                return base64_decode($string);
             case IMAP::MESSAGE_ENC_BASE64:
                 return base64_decode($string);
             case IMAP::MESSAGE_ENC_QUOTED_PRINTABLE:
                 return quoted_printable_decode($string);
             case IMAP::MESSAGE_ENC_8BIT:
             case IMAP::MESSAGE_ENC_7BIT:
+            // https://github.com/freescout-help-desk/freescout/pull/5926
+            case IMAP::MESSAGE_ENC_BINARY:
             case IMAP::MESSAGE_ENC_OTHER:
             default:
                 return $string;

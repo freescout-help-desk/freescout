@@ -912,8 +912,7 @@ class ConversationsController extends Controller
                 if (!$response['msg']) {
 
                     // Get attachments info
-                    // Delete removed attachments.
-                    $attachments_info = $this->processReplyAttachments($request, $thread->id ?? null);
+                    $attachments_info = $this->processReplyAttachments($request, $thread && $thread->isDraft() ? $thread->id : null, $body);
 
                     // Forwarding and multi-recipient branches copy or re-bind attachments
                     // by client-supplied ids, so accept only the attachments uploaded
@@ -1322,6 +1321,9 @@ class ConversationsController extends Controller
 
                     $response['status'] = 'success';
 
+                    // Only delete inline images once the reply has been saved.
+                    Attachment::deleteByIds($attachments_info['removed_embeds']);
+
                     // Set thread_id for uploaded attachments
                     if ($attachments_info['attachments']) {
                         if ($is_forward) {
@@ -1333,9 +1335,7 @@ class ConversationsController extends Controller
                                 if ($i == 0) {
                                     Attachment::whereIn('id', $forward_attachments_ids)->update(['thread_id' => $forwarded_thread->id]);
                                 } else {
-                                    foreach ($attachments as $attachment) {
-                                        $attachment->duplicate($forwarded_thread->id);
-                                    }
+                                    $this->copyReplyAttachments($attachments, $forwarded_thread);
                                 }
                             }
                         } else {
@@ -1422,12 +1422,12 @@ class ConversationsController extends Controller
                             // Reload customer, otherwise all recipients will have the same name.
                             $conversation_copy->load('customer');
                             $conversation_copy->customer_email = $customer_email;
-                            $conversation_copy->has_attachments = $conversation->has_attachments;
+                            $conversation_copy->has_attachments = $attachments_info['has_attachments'];
                             $conversation_copy->push();
 
                             $thread_copy->conversation_id = $conversation_copy->id;
                             $thread_copy->customer_id = $customer_tmp->id;
-                            $thread_copy->has_attachments = $conversation->has_attachments;
+                            $thread_copy->has_attachments = $attachments_info['has_attachments'];
                             $thread_copy->setTo($customer_email);
                             // Reload the conversation, otherwise Thread observer will be 
                             // increasing threads_count for the first conversation.
@@ -1440,9 +1440,7 @@ class ConversationsController extends Controller
                             // Copy attachments.
                             if (!empty($forward_attachments_ids)) {
                                 $attachments = Attachment::whereIn('id', $forward_attachments_ids)->get();
-                                foreach ($attachments as $attachment) {
-                                    $attachment->duplicate($thread_copy->id);
-                                }
+                                $this->copyReplyAttachments($attachments, $thread_copy);
                             }
 
                             // Events.
@@ -1460,7 +1458,7 @@ class ConversationsController extends Controller
                         $show_view_link = false;
                     }
 
-                    $flash_vars = ['%tag_start%' => '<strong>', '%tag_end%' => '</strong>', '%view_start%' => '&nbsp;<a href="'.$conversation->url().'">', '%a_end%' => '</a>&nbsp;', '%undo_start%' => '&nbsp;<a href="'.route('conversations.undo', ['thread_id' => $thread->id, 'token' => csrf_token()]).'" class="text-danger">'];
+                    $flash_vars = ['%tag_start%' => '<span>', '%tag_end%' => '</span>', '%view_start%' => '&nbsp;<a href="'.$conversation->url().'">', '%a_end%' => '</a>&nbsp;', '%undo_start%' => '&nbsp;<a href="'.route('conversations.undo', ['thread_id' => $thread->id, 'token' => csrf_token()]).'" class="text-danger">'];
 
                     if ($is_phone) {
                         $flash_type = 'warning';
@@ -1587,7 +1585,7 @@ class ConversationsController extends Controller
                 if (!$response['msg']) {
 
                     // Get attachments info
-                    $attachments_info = $this->processReplyAttachments($request, $thread->id ?? null);
+                    $attachments_info = $this->processReplyAttachments($request, $thread && $thread->isDraft() ? $thread->id : null);
 
                     // Conversation
                     $now = date('Y-m-d H:i:s');
@@ -1753,13 +1751,20 @@ class ConversationsController extends Controller
 
                     $response['status'] = 'success';
 
-                    // Set thread_id for uploaded attachments
-                    // Bind only fresh uploads of the current user.
-                    if ($attachments_info['attachments']) {
-                        Attachment::whereIn('id', $attachments_info['attachments'])
-                            ->where('thread_id', null)
+                    // Bind fresh uploads, including images kept for Undo, to the
+                    // draft so discarding it also deletes the hidden files.
+                    $draft_files = array_merge($attachments_info['attachments'], $attachments_info['removed_embeds']);
+                    if ($draft_files) {
+                        Attachment::whereIn('id', $draft_files)
+                            ->whereNull('thread_id')
                             ->where('user_id', $user->id)
                             ->update(['thread_id' => $thread->id]);
+                    }
+                    if ($attachments_info['removed_embeds']) {
+                        Attachment::where('thread_id', $thread->id)
+                            ->whereIn('id', $attachments_info['removed_embeds'])
+                            ->where('removed_from_draft', false)
+                            ->update(['removed_from_draft' => true]);
                     }
 
                     // Update folder counter.
@@ -2005,8 +2010,11 @@ class ConversationsController extends Controller
             // Change conversation customer
             case 'conversation_change_customer':
                 $conversation = Conversation::find($request->conversation_id);
-                $customer_email = $request->customer_email;
-                $target_customer = Customer::getByEmail($request->customer_email);
+                $customer_email = Email::sanitizeEmail($request->customer_email);
+                if ($customer_email) {
+                    $customer_email = Email::sanitizeLength($customer_email);
+                }
+                $target_customer = $customer_email ? Customer::getByEmail($customer_email) : null;
 
                 if (!$conversation) {
                     $response['msg'] = __('Conversation not found');
@@ -2021,7 +2029,10 @@ class ConversationsController extends Controller
                 // Allow to change customer when user creates a customer
                 // while changing conversation's customer
                 // and APP_LIMIT_USER_CUSTOMER_VISIBILITY is enabled.
-                if (session()->get('user_created_customer') == $target_customer->id) {
+                if (!$response['msg'] && !$target_customer) {
+                    $response['msg'] = __('Customer not found');
+                }
+                if ($target_customer && session()->get('user_created_customer') == $target_customer->id) {
                     session()->forget('user_created_customer');
                 } else {
                     if (!$response['msg'] && $target_customer && !$user->can('view', $target_customer)) {
@@ -3479,22 +3490,25 @@ class ConversationsController extends Controller
      */
     public function conversationsFilterQuery($request, $user)
     {
-        // Get IDs of mailboxes to which user has access
-        $mailbox_ids = $user->mailboxesIdsCanView();
-
-        $query_conversations = Conversation::whereIn('conversations.mailbox_id', $mailbox_ids)
-            ->orderBy('conversations.last_reply_at');
-
-        foreach ($request->filter as $field => $value) {
-            switch ($field) {
-                case 'customer_id':
-                    $query_conversations->where('customer_id', $value);
-                    break;
+        if (!empty($request->filter['customer_id'])) {
+            // Customer profile ("Conversations" and "Cc" tabs): the list must contain
+            // the same conversations in the same order as the page rendered by
+            // CustomersController::conversations().
+            $customer = Customer::findOrFail((int)$request->filter['customer_id']);
+            if (!$user->can('view', $customer)) {
+                \Helper::denyAccess();
             }
-        }
+            $query_conversations = $customer->getProfileConversationsQuery($user, !empty($request->filter['cc']));
+        } else {
+            // Get IDs of mailboxes to which user has access
+            $mailbox_ids = $user->mailboxesIdsCanView();
 
-        if ($user->canSeeOnlyAssignedConversations()) {
-            $query_conversations->where('conversations.user_id', $user->id);
+            $query_conversations = Conversation::whereIn('conversations.mailbox_id', $mailbox_ids)
+                ->orderBy('conversations.last_reply_at');
+
+            if ($user->canSeeOnlyAssignedConversations()) {
+                $query_conversations->where('conversations.user_id', $user->id);
+            }
         }
 
         if (!empty($request->params['user_id'])) {
@@ -3507,50 +3521,86 @@ class ConversationsController extends Controller
     /**
      * Process attachments on reply, new conversation, saving draft and forwarding.
      */
-    public function processReplyAttachments($request, $thread_id = null)
+    public function processReplyAttachments($request, $thread_id = null, $body = null)
     {
-        $has_attachments = false;
-        $attachments = [];
-        if (!empty($request->attachments_all)) {
-            $embeds = [];
-            $attachments_all = $this->decodeAttachmentsIds($request->attachments_all);
-            if (!empty($request->attachments)) {
-                $attachments = $this->decodeAttachmentsIds($request->attachments);
+        $result = [
+            'has_attachments' => false,
+            'attachments'     => [],
+            'removed_embeds'  => [],
+        ];
+        if (empty($request->attachments_all) && !$thread_id) {
+            return $result;
+        }
+
+        $attachments_all = $this->decodeAttachmentsIds($request->attachments_all ?? []);
+        $attachments = $this->decodeAttachmentsIds($request->attachments ?? []);
+        $embeds = $this->decodeAttachmentsIds($request->embeds ?? []);
+
+        $uploads = Attachment::where(function ($query) use ($attachments_all, $thread_id) {
+            $query->where(function ($fresh) use ($attachments_all) {
+                $fresh->whereIn('id', $attachments_all)
+                    ->whereNull('thread_id')
+                    ->where('user_id', auth()->id());
+            });
+            // Include all files from this draft because reopened drafts omit
+            // existing inline images from attachments_all.
+            if ($thread_id) {
+                $query->orWhere('thread_id', $thread_id);
             }
-            if (!empty($request->embeds)) {
-                $embeds = $this->decodeAttachmentsIds($request->embeds);
+        })->get();
+
+        // Regular attachments are added and removed via the attachment list.
+        $regular = $uploads->where('embedded', false)->pluck('id')->all();
+        $result['attachments'] = array_intersect($attachments, $regular);
+        $result['has_attachments'] = !empty($result['attachments']);
+        Attachment::deleteByIds(array_diff(array_intersect($attachments_all, $regular), $attachments, $embeds));
+
+        $inline = $uploads->where('embedded', true);
+        if ($inline->isEmpty()) {
+            return $result;
+        }
+
+        // Deleting an image in the editor leaves its hidden inputs in place.
+        $references = Attachment::inlineImageAttachmentIds($body ?? (string)$request->body);
+        $restored = [];
+        foreach ($inline as $image) {
+            if ($references !== null && !isset($references[$image->id][$image->getToken()])) {
+                $result['removed_embeds'][] = $image->id;
+                continue;
             }
-            $attachments_to_remove = array_diff($attachments_all, $attachments);
-            $attachments_to_remove = array_diff($attachments_to_remove, $embeds);
-            if (count($attachments) 
-                && count($attachments) != count($embeds)
-            ) {
-                $has_attachments = true;
+            $result['attachments'][] = $image->id;
+            if ($image->removed_from_draft) {
+                $restored[] = $image->id;
             }
-            // Sanitize $attachments_to_remove list.
-            if (count($attachments_to_remove)) {
-                $attachments_check = Attachment::select('id', 'thread_id', 'user_id')
-                    ->whereIn('id', $attachments_to_remove)
-                    ->get();
-                foreach ($attachments_check as $attachment) {
-                    if ($attachment->thread_id) {
-                        // Attachments of other threads must not be deleted.
-                        if ($attachment->thread_id != $thread_id) {
-                            $attachments_to_remove = array_diff($attachments_to_remove, [$attachment->id]);
-                        }
-                    } elseif ($attachment->user_id && (int)$attachment->user_id != (int)auth()->id()) {
-                        // Fresh uploads of other users must not be deleted.
-                        $attachments_to_remove = array_diff($attachments_to_remove, [$attachment->id]);
-                    }
-                }
-                Attachment::deleteByIds($attachments_to_remove);
+        }
+        if ($restored) {
+            Attachment::where('thread_id', $thread_id)->whereIn('id', $restored)
+                ->update(['removed_from_draft' => false]);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Each recipient's inline images must still work if the original thread is deleted.
+     */
+    protected function copyReplyAttachments($attachments, $thread)
+    {
+        $urls = [];
+        foreach ($attachments as $attachment) {
+            $copy = $attachment->duplicate($thread->id);
+            if ($copy && $attachment->embedded) {
+                $original_url = $attachment->url();
+                $copy_url = $copy->url();
+                $urls[$original_url] = $copy_url;
+                $urls[e($original_url)] = e($copy_url);
             }
         }
 
-        return [
-            'has_attachments' => $has_attachments,
-            'attachments'     => $attachments,
-        ];
+        if ($urls) {
+            $thread->body = strtr($thread->body, $urls);
+            $thread->save();
+        }
     }
 
     /**
@@ -3610,14 +3660,16 @@ class ConversationsController extends Controller
 
         $conversation = $thread->conversation;
 
+        // Must be checked before any redirect, otherwise the ID and the folder
+        // of a conversation the user can not view would be disclosed.
+        $this->authorize('view', $conversation);
+
         // Only messages sent by this user can be undone. Line items (merge, move, status
         // change records) are created by the user too but are not messages.
         if ($thread->created_by_user_id != \Auth::id() || $thread->type == Thread::TYPE_LINEITEM) {
             \Session::flash('flash_error_floating', __('Sending can not be undone'));
             return redirect()->away($conversation->url($conversation->folder_id));
         }
-
-        $this->authorize('view', $conversation);
 
         if (csrf_token() != $token) {
             //return throw new \Illuminate\Session\TokenMismatchException;

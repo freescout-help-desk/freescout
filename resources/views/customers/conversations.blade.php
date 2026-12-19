@@ -14,7 +14,11 @@
 
 @section('content')
     @include('customers/profile_tabs')
-    @include('conversations/conversations_table', ['params' => ['no_customer' => 1, 'show_mailbox' => 1], 'conversations_filter' => ['customer_id' => $customer->id] ])
+    @if ($cc)
+        @include('conversations/conversations_table', ['params' => ['show_mailbox' => 1], 'conversations_filter' => ['customer_id' => $customer->id, 'cc' => 1] ])
+    @else
+        @include('conversations/conversations_table', ['params' => ['no_customer' => 1, 'show_mailbox' => 1], 'conversations_filter' => ['customer_id' => $customer->id] ])
+    @endif
 @endsection
 
 @section('javascript')

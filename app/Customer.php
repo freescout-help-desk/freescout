@@ -1853,6 +1853,66 @@ class Customer extends Model
     }
 
     /**
+     * Leave only conversations having any of the customer's emails in Cc or Bcc.
+     */
+    public function addCcFilter($query)
+    {
+        $emails = $this->emails()->pluck('email');
+
+        return $query->where(function ($query) use ($emails) {
+            if (count($emails)) {
+                $query->where('conversations.customer_id', '!=', $this->id);
+                $query->where(function ($sub_query) use ($emails) {
+                    foreach ($emails as $email) {
+                        // Cc and Bcc are stored as JSON: ["one@example.org","two@example.org"]
+                        $like = '%'.\Helper::sqlEscapeLike(\Helper::jsonEncodeUtf8($email)).'%';
+                        $sub_query->orWhere('conversations.cc', \Helper::sqlLikeOperator(), $like)
+                                ->orWhere('conversations.bcc', \Helper::sqlLikeOperator(), $like);
+                    }
+                });
+            } else {
+                // Customer may have no emails.
+                $query->whereRaw('1 = 0');
+            }
+        });
+    }
+
+    /**
+     * Get query for the conversations lists in the customer profile.
+     * It is used both by the page rendered by CustomersController::conversations()
+     * and by the ajax requests (pagination, sorting, reloading) so that all pages
+     * contain the same conversations in the same order.
+     *
+     * @param User $user User viewing the list.
+     * @param bool $cc   Get conversations having the customer in Cc or Bcc
+     *                   instead of the conversations of the customer.
+     */
+    public function getProfileConversationsQuery($user, $cc = false)
+    {
+        if ($cc) {
+            $query = $this->addCcFilter(Conversation::query());
+        } else {
+            $query = Conversation::where('conversations.customer_id', $this->id);
+        }
+
+        $query->whereIn('conversations.mailbox_id', $user->mailboxesIdsCanView())
+            ->where('conversations.state', Conversation::STATE_PUBLISHED);
+
+        if ($user->canSeeOnlyAssignedConversations()) {
+            Conversation::applyOnlyAssignedCondition($query, $user->id);
+        }
+
+        $sorting = Conversation::getConvTableSorting();
+        if ($sorting['sort_by'] == 'date') {
+            $sorting['sort_by'] = 'created_at';
+        }
+
+        // Sorting by ID keeps the order of equal values the same on all pages.
+        return $query->orderBy('conversations.'.$sorting['sort_by'], $sorting['order'])
+            ->orderBy('conversations.id', $sorting['order']);
+    }
+
+    /**
      * Get dummy customer.
      */
     public static function getDummyCustomer()

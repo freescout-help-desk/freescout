@@ -2,95 +2,6 @@
  * Custom styles
  */
 
-/**
- * Design tokens. Colours are variables so that the dark theme (dark.css) can redefine them.
- */
-:root {
-    /* Brand accent: buttons, links, selected items */
-    --fs-accent:          #2563eb;
-    --fs-accent-hover:    #1d4ed8;
-    --fs-accent-text:     #1f49ad;   /* text on soft accent backgrounds */
-    --fs-accent-text-soft:   #3f64b8;
-    --fs-accent-soft:     #e8eefc;   /* selected folder, active nav item */
-    --fs-accent-ring:     rgba(25, 90, 240, 0.18);
-    --fs-selection-bg:    #bcd0fb;   /* selected text */
-    --fs-selection-text:  #0b1220;
-    --fs-link:            #195af0;   /* link and icon-hover text */
-    --fs-link-hover:      #154cd5;
-
-    /* Surfaces */
-    --fs-page-bg:         #f8f9fb;   /* behind the list and cards */
-    --fs-surface:         #ffffff;   /* top bar, sidebar, cards */
-    --fs-surface-alt:     #f8f9fb;   /* table header and footer rows */
-    --fs-hover:           #f3f5f8;
-    --fs-hover-light:     #eef4ff;
-    --fs-border:          #e3e6ec;
-    --fs-border-strong:   #d3d8e0;
-    --fs-card:            #ffffff;
-
-    /* Text */
-    --fs-text:            #111827;
-    --fs-text-soft:       #374151;
-    --fs-text-muted:      #6b7280;
-    --fs-text-faint:      #8190a0;   /* secondary hints: help text, disabled labels (about 3.3:1 on white, below AA 4.5) */
-    --fs-icon:            #4b5563;
-
-    /* Thread tints in a conversation */
-    --fs-note-bg:         #fffbeb;
-    --fs-note-border:     #f2c14e;
-    --fs-reply-bg:        #f6f8fe;
-
-    /* Conversation lists: rows waiting for your reply (status Active) */
-    --fs-row-active:       #f3f6fe;
-    --fs-row-active-hover: #e9eefc;
-    --fs-row-active-bar:   #2563eb;
-    --fs-subject-list:     #2a3b47;
-
-    /* Status */
-    --fs-success:         #15803d;
-    --fs-success-soft:    #e8f6ed;
-
-    /* Shape and type (regular/medium weights; semibold only for headings) */
-    --fs-radius-sm:       6px;
-    --fs-radius:          8px;
-    --fs-radius-lg:       12px;
-    --fs-shadow-sm:       0 1px 2px rgba(16, 24, 40, 0.05);
-    --fs-shadow-pop:      0 12px 32px rgba(16, 24, 40, 0.14), 0 2px 6px rgba(16, 24, 40, 0.06);
-    --fs-weight-body:     400;
-    --fs-weight-medium:   500;
-    --fs-weight-strong:   600;
-
-    /* The top bar is light in the light theme (dark mode: see .dm below) */
-    --fs-nav-bg:          #f2f6fa;
-    --fs-nav-border:      #d3dbe6;
-    --fs-nav-text:        #1f2937;
-    --fs-nav-text-soft:   #374151;
-    --fs-nav-icon:        #4b5563;
-    --fs-nav-hover:       #e1e7f0;
-    --fs-nav-accent-text: #1f49ad;
-    --fs-nav-accent-soft: #dbe6fb;
-
-    /* Icons of the Appearance menu (Lucide, ISC licence, see public/fonts/lucide) */
-    --fs-i-moon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' %3E%3Cpath d='M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z' /%3E%3C/svg%3E");
-    --fs-i-sun: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' %3E%3Ccircle cx='12' cy='12' r='4' /%3E%3Cpath d='M12 2v2' /%3E%3Cpath d='M12 20v2' /%3E%3Cpath d='m4.93 4.93 1.41 1.41' /%3E%3Cpath d='m17.66 17.66 1.41 1.41' /%3E%3Cpath d='M2 12h2' /%3E%3Cpath d='M20 12h2' /%3E%3Cpath d='m6.34 17.66-1.41 1.41' /%3E%3Cpath d='m19.07 4.93-1.41 1.41' /%3E%3C/svg%3E");
-    --fs-i-monitor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' %3E%3Crect width='20' height='14' x='2' y='3' rx='2' /%3E%3Cline x1='8' x2='16' y1='21' y2='21' /%3E%3Cline x1='12' x2='12' y1='17' y2='21' /%3E%3C/svg%3E");
-    --fs-i-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' %3E%3Cpath d='M20 6 9 17l-5-5' /%3E%3C/svg%3E");
-}
-
-/* Dark mode: the top bar keeps the dark values (light theme: see :root) */
-.dm {
-    --fs-nav-bg:          #16181d;
-    --fs-nav-border:      #2a2e37;
-    --fs-nav-text:        #e7e9ec;
-    --fs-nav-text-soft:   #c5c9d0;
-    --fs-nav-icon:        #a8aeb8;
-    --fs-nav-hover:       #22262e;
-    --fs-nav-accent-text: #bcd0ff;
-    --fs-nav-accent-soft: #1b2a4a;
-    --fs-accent-text-soft:   var(--fs-accent-text);
-    --fs-text-faint:      var(--fs-text-muted);
-}
-
 /* Remove black outline when clicking on links in Chrome */
 a:focus:not(:focus-visible) {
     outline: none;
@@ -904,6 +815,9 @@ select.form-control {
 /*.btn .glyphicon {
     top: 2px;
 }*/
+.btn small.glyphicon {
+    font-size: 12px;
+}
 select.input-md {
     height: 38px;
 }
@@ -2341,6 +2255,17 @@ button.conv-checkbox-clear {
     /*color: #394956;*/
     color: var(--fs-link);
 }
+/* Buttons made as <a><i class="glyphicon"></i></a> must have the same height as <span class="glyphicon"> buttons
+   (line-height of body would make them higher). */
+.conv-actions a.conv-action {
+    line-height: 1;
+}
+.conv-actions a.conv-action > .glyphicon {
+    top: 2px;
+}
+.conv-actions .conv-action.glyphicon {
+    top: 2px;
+}
 .conv-action.inactive {
     color: #aeb6c0;
 }
@@ -2512,8 +2437,56 @@ button.conv-checkbox-clear {
     margin-right: 7px;
     width: 10px;
 }
+/* Toolbar of the conversation: flex layout, so that the buttons which do not fit are clipped
+   by .conv-actions-copies (see fsFitConvToolbar() in main.js). */
+#conv-toolbar.conv-toolbar-fit {
+    display: flex;
+    align-items: flex-start;
+}
+#conv-toolbar.conv-toolbar-fit #conv-list-open {
+    flex: none;
+}
+#conv-toolbar.conv-toolbar-fit .conv-info {
+    flex: none;
+    margin-left: auto;
+}
 .conv-actions {
-    display: inline-block;
+    display: flex;
+    align-items: flex-start;
+    flex: 0 1 auto;
+    min-width: 0;
+    /* Width of the space between inline-block buttons. */
+    gap: 0.26em;
+    white-space: nowrap;
+}
+.conv-actions > * {
+    flex: none;
+}
+.conv-actions .dropdown-menu {
+    white-space: normal;
+}
+/* Toolbar copies of "More Actions" items. */
+.conv-actions > .conv-actions-copies {
+    display: flex;
+    align-items: flex-start;
+    flex: 0 1 auto;
+    min-width: 0;
+    gap: 0.26em;
+    overflow: hidden;
+}
+.conv-actions-copies:empty {
+    display: none;
+}
+.conv-actions-copies > * {
+    flex: none;
+}
+/* Copy which does not fit into the toolbar. */
+.conv-actions .conv-action-copy.conv-copy-off {
+    display: none;
+}
+/* Items shown in the toolbar are hidden in the dropdown. */
+.conv-actions .dropdown-menu > li.conv-copy-li-off {
+    display: none;
 }
 .conv-sidebar-block {
     margin: 20px 10px 5px 10px;
@@ -3030,12 +3003,6 @@ button.conv-checkbox-clear {
     margin-top: -7px;
     margin-bottom: 12px;
 }
-.conv-reply.glyphicon {
-     transform: none;
-     -moz-transform: scaleX(-1);
-     -webkit-transform: scaleX(-1);
-     -ms-transform: scaleX(-1);
-}
 .conv-reply-block .form-group {
     margin-bottom: 5px;
 }
@@ -3201,7 +3168,7 @@ ul.sidebar-block-list {
 .sidebar-block-list .glyphicon {
     margin-right: 4px;
     position: relative;
-    top: 2px;
+    top: -1px;
 }
 .conv-sidebar-block .panel-body {
     border-top: 0!important;
@@ -3649,17 +3616,17 @@ ul.sidebar-block-list {
     color: #d43f3a;
 }
 .alert-floating.alert-success {
-    background-color: #deffde;
+    background-color: var(--fs-alert-success-bg);
     /*color: #3c763d;*/
-    color: #6ac27b;
+    color: var(--fs-alert-success-text);
     /*border: 1px solid #6ac27b;*/
 }
 /*.alert-floating.alert-danger {
     border: 1px solid #a94442;
 }*/
 .alert-floating.alert-warning {
-    background-color: #fff6e2;
-    color: #b37100;
+    background-color: var(--fs-alert-warning-bg);
+    color: var(--fs-alert-warning-text);
     /*border: 1px solid #f5b126;*/
 }
 .alert-info.alert-striped {
@@ -3674,8 +3641,8 @@ ul.sidebar-block-list {
     padding-top: 6px;
 }
 .alert-danger.alert-light {
-    background-color: #f5e7e9;
-    border-color: #f0d9dc;
+    background-color: var(--fs-alert-danger-bg);
+    border-color: var(--fs-alert-danger-border);
 }
 .alert-note {
     color: #b37100;
@@ -3723,6 +3690,24 @@ ul.sidebar-block-list {
     margin-left: -15px;
     height: 31px;
     margin-top: -15px;
+}
+/* Transparent CSS spinner (works in light and dark themes). */
+.fs-spinner {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 30px;
+    height: 30px;
+    margin: -15px 0 0 -15px;
+    box-sizing: border-box;
+    border: 3px solid rgba(128, 128, 128, 0.25);
+    border-top-color: var(--fs-accent);
+    border-radius: 50%;
+    background: transparent;
+    animation: fs-spin 0.8s linear infinite;
+}
+@keyframes fs-spin {
+    to { transform: rotate(360deg); }
 }
 .modal-body p.block-help {
     font-size: 11.4px;
@@ -4123,7 +4108,7 @@ ul.sidebar-block-list {
     height: 10px;
     position: absolute;
     right: 6px;
-    top: 5px;
+    top: 4px;
 }
 .web-notification-more .btn {
     padding: 7px 0 5px;
@@ -4933,6 +4918,9 @@ a.help-icon:hover {
     color: #000!important;
     text-decoration: none!important;
 }
+.text-mono:hover {
+    font-family: var(--fs-font-mono) !important;
+}
 #loader-main {
     position: fixed;
     display: none;
@@ -5054,6 +5042,13 @@ a.disabled:focus {
 }
 #conversations-bulk-actions .btn .caret {
     margin-left: 2px;
+}
+@media (min-width: 1001px) {
+    /* The Clear button is hidden here, so the next button starts the group */
+    #conversations-bulk-actions .conv-checkbox-clear + .btn-group > .btn {
+        border-top-left-radius: var(--fs-radius);
+        border-bottom-left-radius: var(--fs-radius);
+    }
 }
 .inline-block {
     display: inline-block;
@@ -5198,9 +5193,6 @@ a.disabled:focus {
     right: 7px;
     color: var(--fs-text-faint);
 }
-.alert .glyphicon {
-    vertical-align: text-top;
-}
 .conv-merge-list {
     max-height: 200px;
     overflow-y: auto;
@@ -5328,7 +5320,7 @@ a.disabled:focus {
     display: none !important;
 }
 .btn-chat-mode .glyphicon {
-    top: -2px;
+    top: -1px;
 }
 .conv-top-chat {
     line-height: 21px;
@@ -5666,20 +5658,135 @@ a.disabled:focus {
     }
 }
 
-/* "New Conversation" button above the folders (desktop; phones keep the small button) */
-.sidebar-new-conv {
-    align-items: center;
+/* "New Conversation" + icon-only "Mailbox Settings": one markup for desktop and phones */
+.sidebar-new-group {
     display: flex;
-    font-size: 15px;
-    gap: 8px;
-    justify-content: center;
-    margin: 16px 16px 6px;
-    padding: 10px 14px;
 }
 
-.sidebar-new-conv .glyphicon {
-    font-size: 17px;
-    top: 0;
+.sidebar-new-conv-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@media (min-width: 992px) {
+    .sidebar-new-group {
+        margin: 16px 16px 6px;
+        min-width: 0;
+    }
+
+    .sidebar-new-group:not(.has-new) {
+        justify-content: flex-end;
+    }
+
+    /* A long label is truncated instead of pushing the settings button out of the sidebar */
+    .sidebar-new-conv {
+        align-items: center;
+        display: flex;
+        flex: 1 1 auto;
+        float: none;
+        font-size: 14px !important;
+        gap: 8px;
+        justify-content: center;
+        margin: 0;
+        min-height: 36px;
+        min-width: 0;
+        overflow: hidden;
+    }
+
+    .sidebar-new-conv .glyphicon {
+        flex: 0 0 auto;
+        font-size: 16px;
+        top: 0;
+    }
+
+    .sidebar-new-group.has-settings.has-new > .sidebar-new-conv {
+        border-bottom-right-radius: 0 !important;
+        border-top-right-radius: 0 !important;
+    }
+
+    .sidebar-new-settings {
+        display: flex;
+        flex: 0 0 auto;
+        float: none;
+    }
+
+    .sidebar-new-group.has-new > .sidebar-new-settings {
+        margin-left: -1px;
+    }
+
+    .sidebar-new-settings > .btn {
+        align-items: center;
+        display: flex;
+        float: none;
+        justify-content: center;
+        min-height: 36px;
+    }
+
+    .sidebar-new-group.has-new > .sidebar-new-settings > .btn {
+        border-bottom-left-radius: 0 !important;
+        border-left: 1px solid rgba(255, 255, 255, .35);
+        border-top-left-radius: 0 !important;
+    }
+
+    .sidebar-new-settings > .btn .glyphicon {
+        font-size: 16px;
+        top: 0;
+    }
+}
+
+/* Phones: the same group becomes compact borderless icon buttons in the header.
+   The remaining .sidebar-buttons (Empty Trash, module buttons) sit to the left of it. */
+@media (max-width: 991px) {
+    .sidebar-new-group {
+        align-items: center;
+        gap: 2px;
+        margin: 0;
+        position: absolute;
+        right: 11px;
+        top: 10px;
+    }
+
+    .sidebar-new-group.has-new.has-settings ~ .sidebar-buttons {
+        right: 83px;
+    }
+
+    .sidebar-new-group:not(.has-new) ~ .sidebar-buttons,
+    .sidebar-new-group:not(.has-settings) ~ .sidebar-buttons {
+        right: 47px;
+    }
+
+    .sidebar-new-group .btn,
+    .sidebar-new-group .btn:hover,
+    .sidebar-new-group .btn:focus,
+    .sidebar-new-group .btn:active,
+    .sidebar-new-group .open > .btn.dropdown-toggle,
+    .sidebar-new-group .btn-group {
+        align-items: center;
+        background: transparent;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+        color: var(--fs-icon);
+        display: flex;
+        float: none;
+        height: 30px;
+        justify-content: center;
+        line-height: 1;
+        margin: 0;
+        padding: 0;
+        width: 34px;
+    }
+
+    .sidebar-new-group .btn .glyphicon {
+        font-size: 18px;
+        top: 1px;
+    }
+
+    .sidebar-new-conv-text {
+        display: none;
+    }
 }
 
 
@@ -5765,7 +5872,6 @@ a.disabled:focus {
 @media (min-width: 992px) {
     .sidebar-buttons {
         background: var(--fs-surface);
-        border-top: 1px solid var(--fs-border);
         padding: 14px 16px;
         width: auto;
     }
@@ -5802,12 +5908,18 @@ a.disabled:focus {
     .sidebar-buttons .sidebar-btn-label ~ .caret {
         display: none;
     }
+
+    /* Nothing left to show in the bottom bar on desktop
+       (Mailbox Settings moved next to "New Conversation") */
+    .sidebar-buttons:not(:has(> :not(.folder-clear-action))) {
+        display: none;
+    }
 }
 
 /* =================================================================
-   Folder view: page heading + conversation list as a card
+   Folder view: compact conversation list
    ================================================================= */
-/* Desktop only: on phones FreeScout already shows "Unassigned (3)" in its header */
+/* The heading is shown on desktop only and only when it has an action (Spam, Deleted) */
 .conv-table-caption {
     display: none;
 }
@@ -5817,13 +5929,12 @@ a.disabled:focus {
     display: flex;
     flex-wrap: wrap;
     gap: 6px 12px;
-    margin: 0 0 18px;
+    margin: 0 0 8px;
     text-align: left;
 }
 
 .conv-table-title h1 {
-    font-size: 26px;
-    letter-spacing: -0.02em;
+    font-size: 17px;
     margin: 0;
 }
 
@@ -5833,7 +5944,10 @@ a.disabled:focus {
 }
 .conv-table-title .conv-table-action {
     align-self: center;
+    font-size: 13px;
+    line-height: 1.5;
     margin-inline-start: auto;
+    padding: 3px 10px;
 }
 
 .table.table-conversations tbody .conv-row:not(.conv-active) {
@@ -5957,21 +6071,20 @@ a.disabled:focus {
 }
 
 @media (min-width: 1001px) {
-    /* Desktop only: padded page with the list as a rounded card.
+    /* Desktop only: the list runs edge to edge, other pages are padded.
    (Below 1000px FreeScout switches to its stacked mobile list, left as is.) */
-    .content-2col:not(:has(#conv-layout)) {
+    .content-2col:not(:has(#conv-layout, .table-conversations)) {
         padding: 28px 30px 32px;
     }
 
-    .conv-table-caption {
+    .conv-table-caption-with-action {
         display: table-caption;
+        padding: 8px 13px 0;
     }
 
-    /* FreeScout pins the bulk-actions bar to the right edge when you scroll,
-       sized to the content's inner width; offset it by our right padding so
-       it stays centred over the list. */
-    #conversations-bulk-actions.affix {
-        right: 30px;
+    .table.table-conversations thead th {
+        padding-top: 6px;
+        padding-bottom: 5px;
     }
 
     /* Room for the avatar plus a full name */
@@ -5982,34 +6095,14 @@ a.disabled:focus {
 
     .content-2col .table-conversations {
         background: var(--fs-surface);
-        border: 1px solid var(--fs-border);
+        border: 0;
         border-collapse: separate;
-        border-radius: var(--fs-radius-lg);
         border-spacing: 0;
-        box-shadow: var(--fs-shadow-sm);
     }
 
-    /* The table itself already paints the surface and is clipped by its own
-       rounded border, so header cells must stay transparent: an opaque th
-       background shows up as a square white patch in the rounded corners. */
+    /* The table itself paints the surface, so header cells stay transparent */
     .content-2col .table-conversations thead th {
         background: transparent;
-    }
-
-    .content-2col .table-conversations thead tr:first-child th:first-child {
-        border-top-left-radius: var(--fs-radius-lg);
-    }
-
-    .content-2col .table-conversations thead tr:first-child th:last-child {
-        border-top-right-radius: var(--fs-radius-lg);
-    }
-
-    .content-2col .table-conversations tfoot tr:last-child td:first-child {
-        border-bottom-left-radius: var(--fs-radius-lg);
-    }
-
-    .content-2col .table-conversations tfoot tr:last-child td:last-child {
-        border-bottom-right-radius: var(--fs-radius-lg);
     }
 
     .content-2col .table-conversations tbody tr:last-child td {
@@ -6024,6 +6117,10 @@ a.disabled:focus {
 
     .table-conversations td.conv-customer .conv-customer-avatar {
         display: inline-flex;
+        flex-basis: 30px;
+        font-size: 11px;
+        height: 30px;
+        width: 30px;
     }
 
     .conv-customer-text {
@@ -6039,20 +6136,17 @@ a.disabled:focus {
     }
 
     .table-conversations td.conv-customer a {
-        padding-bottom: 19px;
-        padding-top: 19px;
+        padding-bottom: 10px;
+        padding-top: 10px;
     }
     .table-conversations td.conv-subject a {
         margin-top: 0;
-        padding-bottom: 15px;
-        padding-top: 15px;
+        padding-bottom: 8px;
+        padding-top: 9px;
     }
     /* The star lines up with the first line of the subject */
     table.table-conversations td.conv-attachment {
-        padding-top: 14px;
-    }
-    .table.table-conversations tr.has-date-actor td.conv-date a {
-        margin-top: 15px;
+        padding-top: 8px;
     }
 
     .table-conversations .conv-date {
@@ -6368,7 +6462,7 @@ html.fs-switching *::after {
 }
 .table.table-conversations tr.has-date-actor td.conv-date a {
     line-height: 1.5em;
-    margin-top: 17px;
+    margin-top: 9px;
     padding-top: 0 !important;
     padding-bottom: 0 !important;
     padding-right: 20px !important;
@@ -6415,6 +6509,9 @@ html.fs-switching *::after {
 /* Mobile: let the date size to its actual text instead of reserving a fixed
    110px for it. The subject, preview and star stay absolutely positioned. */
 @media (max-width: 1000px) {
+    .table.table-conversations tbody td {
+        border: 0 !important;
+    }
     .table.table-conversations tbody tr {
         display: grid;
         grid-template-columns: minmax(0, 1fr) max-content;
@@ -6453,7 +6550,7 @@ html.fs-switching *::after {
     .table-conversations .conv-table-caption-with-action {
         box-sizing: border-box;
         display: block;
-        padding: 30px 13px 0;
+        padding: 8px 13px 0;
     }
 }
 
@@ -6463,13 +6560,9 @@ html.fs-switching *::after {
    (260 + 160 + 86 + 138 + ...) did not fit: the subject column collapsed, the headers overlapped
    and the table got wider than the viewport. Narrower columns, smaller paddings. */
 @media (min-width: 1001px) and (max-width: 1180px) {
-    .content-2col:not(:has(#conv-layout)) {
+    .content-2col:not(:has(#conv-layout, .table-conversations)) {
         padding-left: 16px;
         padding-right: 16px;
-    }
-
-    #conversations-bulk-actions.affix {
-        right: 16px;
     }
 
     .table-conversations col.conv-customer,

@@ -603,6 +603,105 @@ function initMuteMailbox()
 }
 
 
+// Conversation toolbar: "More Actions" items are rendered twice by the server:
+// as dropdown items (li[data-copy-li]) and as toolbar buttons (.conv-action-copy[data-copy]).
+// By default all the copies are shown in the toolbar and those which do not fit
+// are clipped by the .conv-actions-copies container (CSS). Here we hide the clipped copies
+// completely and hide the dropdown items which are shown in the toolbar. Print is always in the dropdown.
+function fsFitConvToolbar()
+{
+	var $wrap = $('#conv-toolbar .conv-actions-copies:first');
+	if (!$wrap.length) {
+		return;
+	}
+	var $copies = $wrap.children('.conv-action-copy');
+	if (!$copies.length) {
+		return;
+	}
+	var $menu = $wrap.closest('.conv-actions').find('.dropdown-menu:first');
+
+	// Units: one dropdown item and its toolbar button(s) (Follow has two).
+	var units = [];
+	var units_by_key = {};
+	$copies.each(function() {
+		var key = $(this).attr('data-copy');
+		if (!key) {
+			return;
+		}
+		if (typeof(units_by_key[key]) == 'undefined') {
+			units_by_key[key] = {
+				nodes: $(),
+				li: $menu.children('li').filter(function() {
+					return $(this).attr('data-copy-li') == key;
+				}),
+				was_off: $(this).hasClass('conv-copy-off')
+			};
+			units.push(units_by_key[key]);
+		}
+		units_by_key[key].nodes = units_by_key[key].nodes.add(this);
+	});
+
+	// Show all the copies to measure them.
+	$copies.removeClass('conv-copy-off');
+
+	var limit = $wrap.get(0).getBoundingClientRect().right;
+	var fits = true;
+
+	units.forEach(function(unit) {
+		// The button which is visible now (Follow/Unfollow: one of them is hidden).
+		var node = unit.nodes.filter(function() {
+			return this.getClientRects().length > 0;
+		}).get(0);
+
+		// Everything after the first copy which does not fit is clipped too.
+		if (fits && node && node.getBoundingClientRect().right > limit + 0.5) {
+			fits = false;
+		}
+		unit.nodes.toggleClass('conv-copy-off', !fits);
+		unit.li.toggleClass('conv-copy-li-off', fits);
+
+		if (!fits && !unit.was_off) {
+			unit.nodes.tooltip('hide');
+		}
+	});
+}
+
+function fsInitConvToolbar()
+{
+	var $wrap = $('#conv-toolbar .conv-actions-copies:first');
+	if (!$wrap.length) {
+		return;
+	}
+	var scheduled = false;
+	var fit = function() {
+		if (scheduled) {
+			return;
+		}
+		scheduled = true;
+		window.requestAnimationFrame(function() {
+			scheduled = false;
+			fsFitConvToolbar();
+		});
+	};
+
+	// Bootstrap reads tooltip options from data-* attributes, so data-trigger="modal"
+	// (used to open modals) turns the tooltip off. Re-init tooltips of the toolbar copies
+	// with an explicit trigger (it has priority over data attributes).
+	$wrap.children('.conv-action-copy').each(function() {
+		$(this).tooltip('destroy').tooltip({container: 'body', placement: 'bottom', trigger: 'hover focus'});
+	});
+
+	fsFitConvToolbar();
+
+	// The width of the container changes when the window is resized, the list of conversations
+	// is toggled, the width of .conv-info is changed (assignee name, status, etc.).
+	if (typeof(window.ResizeObserver) != 'undefined') {
+		new ResizeObserver(fit).observe($wrap.get(0));
+	} else {
+		$(window).on('resize', fit);
+	}
+}
+
 // Initialize bootstrap tooltip for the element
 function initTooltip(selector)
 {
@@ -1285,6 +1384,9 @@ function processMarkup(text)
 function initConversation()
 {
 	$(document).ready(function(){
+
+		// Show as many "More Actions" buttons in the toolbar as fits.
+		fsInitConvToolbar();
 
 		// Change conversation assignee
 	    jQuery(".conv-user li > a").click(function(e){
@@ -2940,9 +3042,6 @@ function triggerModal(a, params)
     if (typeof(params.loader) != "undefined") {
     	loader = params.loader;
     }
-    if (!loader) {
-    	loader = '/img/loader-grey.gif';
-    }
     if (typeof(params.no_close_btn) == "undefined") {
     	params.no_close_btn = a.attr('data-no-close-btn');
     }
@@ -3005,7 +3104,7 @@ function triggerModal(a, params)
                     '<button type="button" class="close" data-dismiss="modal" aria-label="'+Lang.get("messages.close")+'"><span>&times;</span></button>',
                     '<h3 class="modal-title" id="jsmodal-label">'+htmlEscape(title)+'</h3>',
                 '</div>',
-                '<div class="modal-body '+(fit == 'true' ? 'modal-body-fit' : '')+'"><div class="text-center modal-loader"><img src="'+Vars.public_url+loader+'" width="31" height="31"/></div></div>',
+                '<div class="modal-body '+(fit == 'true' ? 'modal-body-fit' : '')+'"><div class="text-center modal-loader">'+(loader ? '<img src="'+Vars.public_url+loader+'" width="31" height="31"/>' : '<span class="fs-spinner"></span>')+'</div></div>',
                 '<div class="modal-footer '+(params.no_footer == 'true' ? 'hidden' : '')+'">',
                     (params.no_close_btn == 'true' ? '': '<button type="button" class="btn btn-default" data-dismiss="modal">'+Lang.get("messages.close")+'</button>'),
                     footer,
@@ -4342,6 +4441,45 @@ function polycastInit()
 			// Play audio notification for chat conversations.
 	        playAudioNotification(data);
 	    });
+
+		channel.on('App\\Events\\RealtimeConvThreadOpened', function(data, event){
+			if (!data
+				|| typeof(data.conversation_id) == "undefined"
+				|| data.conversation_id != getGlobalAttr('conversation_id')
+				|| typeof(data.thread_id) == "undefined"
+				|| !data.thread_id
+				|| typeof(data.thread_opened_html) == "undefined"
+				|| !data.thread_opened_html
+			) {
+				return;
+			}
+
+			var thread_el = $('#thread-'+data.thread_id);
+			if (!thread_el.length) {
+				return;
+			}
+
+			var thread_body = thread_el.find('.thread-body:first');
+			if (!thread_body.length
+				|| thread_body.find('.thread-meta-opened').length
+				|| thread_body.find('.thread-meta .glyphicon-eye-open').length
+			) {
+				return;
+			}
+
+			var opened_el = $(data.thread_opened_html);
+			var edited_meta = thread_body.find('.thread-meta-edited:first');
+			var thread_content = thread_body.find('.thread-content:first');
+			if (edited_meta.length) {
+				edited_meta.after(opened_el);
+			} else if (thread_content.length) {
+				thread_content.after(opened_el);
+			} else {
+				thread_body.append(opened_el);
+			}
+
+			flashElement(opened_el);
+		});
 	}
 
 	// Refresh folders and conversations list
@@ -5176,6 +5314,8 @@ function followConversation(action)
 					opposite = 'follow';
 					$('#conv-layout').removeClass('conv-following');
 				}
+				// Hide tooltip of the button which is going to be hidden (toolbar copy), otherwise it stays on the screen.
+				$('.conv-follow').tooltip('hide');
 				$('.conv-follow[data-follow-action="'+action+'"]').addClass('hidden');
 				$('.conv-follow[data-follow-action="'+opposite+'"]').removeClass('hidden');
 				fsDoAction('conversation.'+action, {
@@ -5463,7 +5603,7 @@ function saveThreadEdit(trigger)
 			if (typeof(response.status) != "undefined" && response.status == 'success') {
 				// Show new body
 				thread_container.find('.thread-body .thread-content:first').html(response.body);
-				thread_container.find('.thread-body .thread-meta:first').remove();
+				thread_container.find('.thread-body .thread-meta-edited').remove();
 				cancelThreadEdit(trigger, thread_container);
 			} else {
 				showAjaxError(response);

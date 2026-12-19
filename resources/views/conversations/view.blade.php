@@ -38,7 +38,7 @@
 
     <div id="conv-layout" class="conv-type-{{ strtolower($conversation->getTypeName()) }} @if ($is_following) conv-following @endif">
         <div id="conv-layout-header">
-            <div id="conv-toolbar">
+            <div id="conv-toolbar" class="conv-toolbar-fit">
                 @if ($conv_col_allowed)
                     <div id="conv-list-open" class="link-grey @if (Helper::isConvListVisible()) hidden @endif" role="button" data-toggle="tooltip" title="{{ __('Conversations') }}">
                         <i class="glyphicon glyphicon-chevron-right"></i>
@@ -101,6 +101,26 @@
 
                     @action('conversation.action_buttons', $conversation, $mailbox)
 
+                    @php
+                        // Toolbar copies of "More Actions" items: all of them are shown by default,
+                        // those which do not fit into the toolbar are clipped by .conv-actions-copies (CSS)
+                        // and then hidden by JS (fsFitConvToolbar), which also hides their dropdown items.
+                        $copy_prepend = \App\Misc\ConversationActionButtons::prepareModuleDropdownItems(
+                            Helper::captureAction('conversation.prepend_action_buttons', [$conversation, $mailbox]),
+                            'p'
+                        );
+                        $copy_append = \App\Misc\ConversationActionButtons::prepareModuleDropdownItems(
+                            Helper::captureAction('conversation.append_action_buttons', [$conversation, $mailbox]),
+                            'a'
+                        );
+                        $copies = array_merge(
+                            $copy_prepend['copies'],
+                            \App\Misc\ConversationActionButtons::getToolbarCopies($dropdown_actions, $conversation, $is_following),
+                            $copy_append['copies']
+                        );
+                    @endphp
+                    <span class="conv-actions-copies">{!! implode(' ', $copies) !!}</span>
+
                     {{-- More Actions Dropdown --}}
                     <div class="dropdown conv-action" data-toggle="tooltip" title="{{ __('More Actions') }}">
         <span class="conv-action glyphicon glyphicon-option-horizontal dropdown-toggle"
@@ -111,7 +131,7 @@
               aria-expanded="false"
               aria-label="{{ __('More Actions') }}"></span>
                         <ul class="dropdown-menu dropdown-with-icons">
-                            @action('conversation.prepend_action_buttons', $conversation, $mailbox)
+                            {!! $copy_prepend['html'] !!}
                             @foreach ($dropdown_actions as $action_key => $action)
                                 @if ($action_key === 'delete_mobile')
                                     <li class="hidden-lg hidden-md hidden-sm">
@@ -120,13 +140,13 @@
                                         </a>
                                     </li>
                                 @else
-                                    <li>
+                                    <li data-copy-li="{{ \App\Misc\ConversationActionButtons::getCopyKey($action_key) }}">
                                         @if (!empty($action['has_opposite']))
                                             <a href="#" class="{{ $action['class'] }} @if ($is_following) hidden @endif" data-follow-action="follow" role="button">
                                                 <i class="glyphicon {{ $action['icon'] }}"></i> {{ $action['label'] }}
                                             </a>
                                             <a href="#" class="{{ $action['opposite']['class'] }} @if (!$is_following) hidden @endif" data-follow-action="unfollow" role="button">
-                                                <i class="glyphicon {{ $action['icon'] }}"></i> {{ $action['opposite']['label'] }}
+                                                <i class="glyphicon {{ $action['opposite']['icon'] ?? $action['icon'] }}"></i> {{ $action['opposite']['label'] }}
                                             </a>
                                         @else
                                             <a href="{{ !empty($action['url']) ? $action['url']($conversation) : '#' }}"
@@ -144,7 +164,7 @@
                                     </li>
                                 @endif
                             @endforeach
-                            @action('conversation.append_action_buttons', $conversation, $mailbox)
+                            {!! $copy_append['html'] !!}
                         </ul>
                     </div>
                 </div>

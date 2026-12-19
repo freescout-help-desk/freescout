@@ -1261,7 +1261,7 @@ class Conversation extends Model
     {
         $emails_array = self::sanitizeEmails($emails);
         if ($emails_array) {
-            $emails_array = array_unique($emails_array);
+            $emails_array = array_values(array_unique($emails_array));
             $this->cc = \Helper::jsonEncodeUtf8($emails_array);
         } else {
             $this->cc = null;
@@ -1275,7 +1275,7 @@ class Conversation extends Model
     {
         $emails_array = self::sanitizeEmails($emails);
         if ($emails_array) {
-            $emails_array = array_unique($emails_array);
+            $emails_array = array_values(array_unique($emails_array));
             $this->bcc = \Helper::jsonEncodeUtf8($emails_array);
         } else {
             $this->bcc = null;
@@ -1289,7 +1289,7 @@ class Conversation extends Model
      */
     public function getCcArray($exclude_array = [])
     {
-        return \App\Misc\Helper::jsonToArray($this->cc, $exclude_array);
+        return \App\Misc\Helper::jsonToList($this->cc, $exclude_array);
     }
 
     /**
@@ -1299,7 +1299,7 @@ class Conversation extends Model
      */
     public function getBccArray($exclude_array = [])
     {
-        return \App\Misc\Helper::jsonToArray($this->bcc, $exclude_array);
+        return \App\Misc\Helper::jsonToList($this->bcc, $exclude_array);
     }
 
     /**
@@ -1543,6 +1543,24 @@ class Conversation extends Model
     }
 
     /**
+     * Limit the query to the conversations assigned to the user.
+     * To be used for the users who can see only assigned conversations.
+     * Modules can override the condition via folder.only_assigned_condition filter.
+     *
+     * @return bool Always true: the condition has been applied.
+     */
+    public static function applyOnlyAssignedCondition($query, $user_id)
+    {
+        $applied = \Eventy::filter('folder.only_assigned_condition', false, $query, $user_id);
+        if (!$applied) {
+            $query->where('conversations.user_id', '=', $user_id);
+            $applied = true;
+        }
+
+        return $applied;
+    }
+
+    /**
      * Get query to fetch conversations by folder.
      */
     public static function getQueryByFolder($folder, $user_id)
@@ -1596,11 +1614,7 @@ class Conversation extends Model
         ) {
             if ($user->id == $user_id && $user->canSeeOnlyAssignedConversations()) {
                 if ($folder->type != Folder::TYPE_DRAFTS) {
-                    $assignee_condition_applied = \Eventy::filter('folder.only_assigned_condition', false, $query_conversations, $user_id);
-                    if (!$assignee_condition_applied) {
-                        $query_conversations->where('user_id', '=', $user_id);
-                        $assignee_condition_applied = true;
-                    }
+                    $assignee_condition_applied = self::applyOnlyAssignedCondition($query_conversations, $user_id);
                 } else {
                     // Group the OR condition, otherwise it breaks folder scoping:
                     // (folder AND user_id) OR created_by_user_id.
@@ -1843,11 +1857,14 @@ class Conversation extends Model
         // so we update threads_count manually here.
         if ($moved_threads_count) {
             $this->threads_count += $moved_threads_count;
-            $this->save();
+            //$this->save();
 
             $second_conversation->threads_count -= $moved_threads_count;
             $second_conversation->save();
         }
+
+        $this->takeOverMergedState($second_conversation);
+        $this->save();
 
         // Add record to the new conversation.
         Thread::create($this, Thread::TYPE_LINEITEM, '', [
@@ -1908,6 +1925,28 @@ class Conversation extends Model
         \Eventy::action('conversation.merged', $this, $second_conversation, $user);
 
         return true;
+    }
+
+    /**
+     * Make the conversation active and take the last reply data from
+     * the merged conversation if it is active or has a newer reply.
+     * Does not save the conversation.
+     */
+    public function takeOverMergedState($second_conversation)
+    {
+        if ($second_conversation->status == self::STATUS_ACTIVE) {
+            $this->status = self::STATUS_ACTIVE;
+            $this->updateFolder();
+        }
+
+        $last_reply_at = $this->last_reply_at ?: $this->created_at;
+        $second_last_reply_at = $second_conversation->last_reply_at ?: $second_conversation->created_at;
+
+        if ($second_last_reply_at && (!$last_reply_at || $second_last_reply_at->gt($last_reply_at))) {
+            $this->last_reply_at = $second_last_reply_at;
+            $this->last_reply_from = $second_conversation->last_reply_from;
+            $this->preview = $second_conversation->preview;
+        }
     }
 
     public function star($user)

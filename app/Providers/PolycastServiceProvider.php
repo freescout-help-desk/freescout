@@ -125,7 +125,10 @@ class PolycastServiceProvider extends ServiceProvider
                         $item->payload = $event_class::processPayload($item->payload);
 
                         if (!$item->payload) {
-                            $item->data = [];
+                            // The user is not allowed to access this event: drop the whole
+                            // event, otherwise its metadata (channel, event name, time)
+                            // would still be disclosed.
+                            return null;
                         }
                     }
 
@@ -133,7 +136,7 @@ class PolycastServiceProvider extends ServiceProvider
                     $item->requested_at = $requested->toDateTimeString();
 
                     return $item;
-                });
+                })->filter()->values();
 
                 // Reflash session data - otherwise on reply flash alert is not displayed
                 // https://stackoverflow.com/questions/37019294/laravel-ajax-call-deletes-session-flash-data

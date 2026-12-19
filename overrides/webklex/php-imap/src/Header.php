@@ -208,7 +208,12 @@ class Header {
             return null;
         }
 
-        return $this->clearBoundaryString($boundary);
+        $boundary = $this->clearBoundaryString($boundary);
+
+        // A boundary which is empty after cleaning (e.g. boundary=";") must be
+        // treated as missing, otherwise Structure::detectParts() loops until
+        // the memory limit is exhausted (fatal error, message is never skipped).
+        return $boundary === '' ? null : $boundary;
     }
 
     /**
@@ -363,6 +368,16 @@ class Header {
         }
 
         foreach ($headers as $key => $values) {
+            // The IMAP extension removes the quotes from the comments:
+            //     jd@example.org (John "JD" Doe)  =>  John JD Doe
+            // Parse such addresses ourselves to get the same result with and
+            // without the IMAP extension.
+            if (isset($imap_headers[$key])
+                && in_array((string)$key, ['from', 'to', 'cc', 'bcc', 'reply_to', 'sender'])
+                && self::hasQuotedComment((array)$values)
+            ) {
+                unset($imap_headers[$key]);
+            }
             if (isset($imap_headers[$key])) continue;
             $value = null;
             switch ((string)$key) {
@@ -413,6 +428,30 @@ class Header {
         }
 
         return (object)array_merge($headers, $imap_headers);
+    }
+
+    /**
+     * Check if any of the header values has a comment containing a double quote.
+     *
+     * @param array $values
+     *
+     * @return bool
+     */
+    private static function hasQuotedComment(array $values): bool {
+        foreach ($values as $value) {
+            // Quoted strings are skipped, so parentheses inside them are not comments.
+            if (is_string($value)
+                && preg_match_all('/"(?:[^"\\\\]|\\\\.)*"|(\\((?:[^()\\\\]|\\\\.|(?1))*\\))/s', $value, $matches)
+            ) {
+                foreach ($matches[1] as $comment) {
+                    if ($comment !== '' && strpos($comment, '"') !== false) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
     }
 
     // https://github.com/freescout-help-desk/freescout/issues/4158
@@ -683,11 +722,19 @@ class Header {
         }
 
         foreach ($values as $address) {
-            foreach (preg_split('/, ?(?=(?:[^"]*"[^"]*")*[^"]*$)/', $address) as $split_address) {
-                $split_address = trim(rtrim($split_address));
-
-                if (strpos($split_address, ",") == strlen($split_address) - 1) {
-                    $split_address = substr($split_address, 0, -1);
+            foreach (self::splitAddresses($address) as $split_address) {
+                // Comment after the address.
+                if (preg_match('/^(.*<[^<>]+>|[^\s<>()"]+@[^\s<>()"]+)\s*\((.*)\)$/s', $split_address, $matches)) {
+                    $split_address = $matches[1];
+                    $comment = $matches[2];
+                    // Take only the first of several comments, as the IMAP extension does.
+                    if (preg_match('/^\((?:[^()\\\\]|\\\\.|(?R))*\)/s', '('.$comment.')', $first)) {
+                        $comment = substr($first[0], 1, -1);
+                    }
+                    // If there is no name, the comment is the name: "root@example.org (Cron Daemon)"
+                    if (strpos($split_address, '<') === false || $split_address[0] === '<') {
+                        $split_address = '"'.addcslashes(stripslashes($comment), '"\\').'" <'.trim($split_address, '<>').'>';
+                    }
                 }
                 if (preg_match(
                     '/^(?:(?P<name>.+)\s*)?(?(name)<|<?)(?P<email>[^\s]+?)(?(name)>|>?)$/',
@@ -707,6 +754,39 @@ class Header {
         }
 
         return $addresses;
+    }
+
+    /**
+     * Split the list of addresses. Members of groups are returned without the name of the group:
+     *     Team: john@example.org, jane@example.org;
+     *     undisclosed-recipients:;
+     * https://datatracker.ietf.org/doc/html/rfc5322#section-3.4
+     *
+     * @param string $list
+     *
+     * @return array
+     */
+    private static function splitAddresses(string $list): array {
+        // Separators have no special meaning in quoted strings, comments, angle brackets and encoded words.
+        if (!preg_match_all('/"(?:[^"\\\\]|\\\\.)*"|(\((?:[^()\\\\]|\\\\.|(?1))*\))|<[^<>]*>|=\?[^?\s]+\?[bq]\?[^?]*\?=|[^"(<=,:;]+|./si', $list, $tokens)) {
+            return [];
+        }
+        $tokens = $tokens[0];
+        $last_semicolon = array_search(';', array_reverse($tokens, true), true);
+
+        $addresses = [''];
+        foreach ($tokens as $i => $token) {
+            if ($token === ',' || $token === ';') {
+                $addresses[] = '';
+            } elseif ($token === ':' && $i < $last_semicolon) {
+                // It was the name of a group.
+                $addresses[count($addresses) - 1] = '';
+            } else {
+                $addresses[count($addresses) - 1] .= $token;
+            }
+        }
+
+        return array_filter(array_map('trim', $addresses), 'strlen');
     }
 
     /**
@@ -950,15 +1030,23 @@ class Header {
         $attributes[$key] = $value;
         $result = [];
 
+        $extended = [];
         foreach($attributes as $key => $value) {
+            $is_extended = false;
             if (($pos = strpos($key, "*")) !== false) {
                 $key = substr($key, 0, $pos);
+                $is_extended = true;
             }
             $key = trim(rtrim(strtolower($key)));
 
-            if(!isset($result[$key])) {
+            if (!$is_extended && !empty($extended[$key])) {
+                // "filename*" is preferred to "filename".
+                continue;
+            }
+            if(!isset($result[$key]) || ($is_extended && empty($extended[$key]))) {
                 $result[$key] = "";
             }
+            $extended[$key] = $is_extended;
             $value = trim(rtrim(str_replace(["\r", "\n"], "", $value)));
             if (\Str::startsWith($value, "\"") && \Str::endsWith($value, "\"")) {
                 $value = substr($value, 1, -1);

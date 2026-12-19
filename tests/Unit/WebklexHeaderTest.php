@@ -105,6 +105,34 @@ class WebklexHeaderTest extends TestCase {
         $this->assertEquals($expected, $mock->rfc822_parse_headers($mockHeader));
     }
 
+    public function testAddressesWithCommentsAndGroups() {
+        $header = new Header("From: root@server.example.org (Cron Daemon)\r\n"
+            ."To: \"Doe, John\" <john@example.org> (work), sales@example.org (Sales, UK)\r\n"
+            ."Cc: Team: anna@example.org, Ben <ben@example.org>;, carl@example.org\r\n"
+            ."Bcc: undisclosed-recipients:;\r\n"
+            ."Reply-To: jd@example.org (John \"JD\" Doe) (second)\r\n"
+        );
+
+        $addresses = [];
+        foreach (['from', 'to', 'cc', 'bcc', 'reply_to'] as $field) {
+            $addresses[$field] = [];
+            foreach ($header->get($field) ? $header->get($field)->toArray() : [] as $address) {
+                // The IMAP extension also returns the beginning and the end of a group.
+                if ($address->mail) {
+                    $addresses[$field][] = $address->full;
+                }
+            }
+        }
+
+        $this->assertSame([
+            'from' => ['Cron Daemon <root@server.example.org>'],
+            'to'   => ['Doe, John <john@example.org>', 'Sales, UK <sales@example.org>'],
+            'cc'   => ['anna@example.org', 'Ben <ben@example.org>', 'carl@example.org'],
+            'bcc'  => [],
+            'reply_to' => ['John "JD" Doe <jd@example.org>'],
+        ], $addresses);
+    }
+
     public function testExtractHeaderExtensions() {
         $mock = $this->getMockBuilder(Header::class)
             ->disableOriginalConstructor()

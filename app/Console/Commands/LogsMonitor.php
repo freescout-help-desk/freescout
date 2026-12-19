@@ -114,7 +114,11 @@ class LogsMonitor extends Command
                 if ($log->log_name != $name) {
                     continue;
                 }
-                $text .= '● ['.$log->created_at.'] '.htmlspecialchars($log->getEventDescription()).' <code>'.htmlspecialchars($log->properties).'</code><br/>';
+                // Records saved earlier may contain SMTP credentials.
+                $properties = collect($log->properties)->map(function ($value) {
+                    return is_string($value) ? \MailHelper::sanitizeSmtpStatusMessage($value) : $value;
+                });
+                $text .= '● ['.$log->created_at.'] '.htmlspecialchars($log->getEventDescription()).' <code>'.htmlspecialchars($properties).'</code><br/>';
             }
         }
         // Send alert.

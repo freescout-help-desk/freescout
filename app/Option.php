@@ -103,6 +103,26 @@ class Option extends Model
         return $value;
     }
 
+    /**
+     * Clear the in-memory cache of options.
+     * Useful in long-running processes (queue:work) where options may be changed
+     * by other processes.
+     *
+     * @param string|array|null $names Option name or names. If empty, the whole cache is cleared.
+     */
+    public static function clearCache($names = null)
+    {
+        if ($names === null) {
+            self::$cache = [];
+
+            return;
+        }
+
+        foreach ((array) $names as $name) {
+            unset(self::$cache[$name]);
+        }
+    }
+
     public static function getDefault($option_name, $default = false)
     {
         $options = \Config::get('app.options');

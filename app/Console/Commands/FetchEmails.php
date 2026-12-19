@@ -479,6 +479,11 @@ class FetchEmails extends Command
             return false;
         }
 
+        // processMessage() skips replies sent from the mailbox.
+        if ($this->isOwnReply($message_id, $mailbox)) {
+            return true;
+        }
+
         $thread = Thread::where('message_id', $message_id)->first();
         if (!$thread) {
             return false;
@@ -638,6 +643,17 @@ class FetchEmails extends Command
             // Check if message already fetched.
             if ($duplicate_message_id) {
                 $this->line('['.date('Y-m-d H:i:s').'] Message with such Message-ID has been fetched before: '.$message_id);
+                $this->setSeen($message, $mailbox);
+                return;
+            }
+
+            // A reply sent from this mailbox came back, for example via an address in CC
+            // which is delivered to the mailbox but is not its alias. The reply is already
+            // in the conversation, and saving it as a customer reply would change the customer
+            // of the conversation to the mailbox address.
+            // https://github.com/freescout-help-desk/freescout/issues/5967
+            if ($this->isOwnReply($message_id, $mailbox)) {
+                $this->line('['.date('Y-m-d H:i:s').'] Skipping a reply sent from this mailbox: '.$message_id);
                 $this->setSeen($message, $mailbox);
                 return;
             }
@@ -930,6 +946,13 @@ class FetchEmails extends Command
                             $user_id = $user->id;
                             $message_from_customer = false;
                             $is_reply = true;
+
+                            // Disabled and deleted users can not reply by email.
+                            if (!$user->isActive()) {
+                                $this->logError('User is not active and can not reply by email (ID: '.$user_id.')');
+                                $this->setSeen($message, $mailbox);
+                                return;
+                            }
                         }
                     }
                 }
@@ -1343,6 +1366,33 @@ class FetchEmails extends Command
     public function formatMessageIdPrefix($prefix)
     {
         return str_replace('FS_', '(?:FS_)?', $prefix);
+    }
+
+    /**
+     * Check if the Message-ID is the one FreeScout generated for a reply
+     * or an auto reply sent from the mailbox.
+     * The Message-ID must be signed, so it can not be forged.
+     */
+    public function isOwnReply($message_id, $mailbox)
+    {
+        $prefixes = [
+            $this->formatMessageIdPrefix(\MailHelper::MESSAGE_ID_PREFIX_REPLY_TO_CUSTOMER),
+            $this->formatMessageIdPrefix(\MailHelper::MESSAGE_ID_PREFIX_AUTO_REPLY),
+        ];
+        preg_match('/^('.implode('|', $prefixes).')\-(\d+)\-([a-z0-9]{16})@/', $message_id ?? '', $m);
+
+        $thread_id = $m[2] ?? null;
+        $message_id_hash = $m[3] ?? null;
+
+        if (empty($thread_id) || !\MailHelper::checkMessageIdHash($message_id_hash, \MailHelper::getMessageIdHash($thread_id))) {
+            return false;
+        }
+
+        // A reply sent from the current mailbox must be skipped.
+        // https://github.com/freescout-help-desk/freescout/issues/5368
+        $thread = Thread::find($thread_id);
+
+        return $thread && $thread->conversation && $thread->conversation->mailbox_id == $mailbox->id;
     }
 
     // Try to get "From:" from body.
@@ -2227,6 +2277,16 @@ class FetchEmails extends Command
                 }
             }
 
+            // Gmail puts a forwarded message into <div class="gmail_quote"> too, but without
+            // a blockquote. A forward can be matched to a conversation via References
+            // while the forwarded message itself has never been received, so separators
+            // found from the forwarded message onwards must not cut it off.
+            // https://github.com/freescout-help-desk/freescout/issues/5952
+            $forward_pos = false;
+            if ($is_html && !$user_reply_to_notification) {
+                $forward_pos = $this->getGmailForwardPos($result);
+            }
+
             foreach ($reply_separators as $reply_separator) {
                 if (\Str::startsWith($reply_separator, 'regex:')) {
                     $regex = preg_replace("/^regex:/", '', $reply_separator);
@@ -2235,6 +2295,9 @@ class FetchEmails extends Command
                     $parts = explode($reply_separator, $result);
                 }
                 if (count($parts) > 1) {
+                    if ($forward_pos !== false && strlen($parts[0]) >= $forward_pos) {
+                        continue;
+                    }
                     // When replying to an email notification Outlook places its reply header
                     // (<hr> + div#divRplyFwdMsg containing From/Sent/To/Subject) above the
                     // quoted notification, i.e. above the separator, so it has to be removed
@@ -2261,6 +2324,28 @@ class FetchEmails extends Command
         }
 
         return $result;
+    }
+
+    /**
+     * Position of the first message forwarded from Gmail:
+     * <div class="gmail_quote"> starting with the "---------- Forwarded message ---------"
+     * header (in any language) instead of the "On ... wrote:" line and a blockquote.
+     * https://github.com/freescout-help-desk/freescout/issues/5952
+     *
+     * @param string $html
+     *
+     * @return int|false
+     */
+    public function getGmailForwardPos($html)
+    {
+        if (is_string($html)
+            && stripos($html, 'gmail_quote') !== false
+            && preg_match('/<div\s[^>]*?\bclass="gmail_quote(?:\s[^"]*)?"[^>]*>\s*(?:<div[^>]*>\s*)?-{5,}/i', $html, $m, PREG_OFFSET_CAPTURE)
+        ) {
+            return $m[0][1];
+        }
+
+        return false;
     }
 
     /**

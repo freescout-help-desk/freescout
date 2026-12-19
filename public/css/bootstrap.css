@@ -3,6 +3,100 @@
  * Copyright 2011-2016 Twitter, Inc.
  * Licensed under MIT (https://github.com/twbs/bootstrap/blob/master/LICENSE)
  */
+/**
+ * Design tokens.
+ */
+:root {
+    /* Brand accent: buttons, links, selected items */
+    --fs-accent:          #2563eb;
+    --fs-accent-hover:    #1d4ed8;
+    --fs-accent-text:     #1f49ad;   /* text on soft accent backgrounds */
+    --fs-accent-text-soft:   #3f64b8;
+    --fs-accent-soft:     #e8eefc;   /* selected folder, active nav item */
+    --fs-accent-ring:     rgba(25, 90, 240, 0.18);
+    --fs-selection-bg:    #bcd0fb;   /* selected text */
+    --fs-selection-text:  #0b1220;
+    --fs-link:            #195af0;   /* link and icon-hover text */
+    --fs-link-hover:      #154cd5;
+
+    /* Surfaces */
+    --fs-page-bg:         #f8f9fb;   /* behind the list and cards */
+    --fs-surface:         #ffffff;   /* top bar, sidebar, cards */
+    --fs-surface-alt:     #f8f9fb;   /* table header and footer rows */
+    --fs-hover:           #f3f5f8;
+    --fs-hover-light:     #eef4ff;
+    --fs-border:          #e3e6ec;
+    --fs-border-strong:   #d3d8e0;
+    --fs-card:            #ffffff;
+    --fs-card-muted:      #f5f5f5;
+
+    /* Text */
+    --fs-text:            #111827;
+    --fs-text-soft:       #374151;
+    --fs-text-muted:      #6b7280;
+    --fs-text-faint:      #8190a0;   /* secondary hints: help text, disabled labels (about 3.3:1 on white, below AA 4.5) */
+    --fs-icon:            #4b5563;
+
+    /* Thread tints in a conversation */
+    --fs-note-bg:         #fffbeb;
+    --fs-note-border:     #f2c14e;
+    --fs-reply-bg:        #f6f8fe;
+
+    /* Conversation lists: rows waiting for your reply (status Active) */
+    --fs-row-active:       #f3f6fe;
+    --fs-row-active-hover: #e9eefc;
+    --fs-row-active-bar:   #2563eb;
+    --fs-subject-list:     #2a3b47;
+
+    /* Status */
+    --fs-success:         #15803d;
+    --fs-success-soft:    #e8f6ed;
+
+    /* Alerts: soft tinted background, thin border, dark readable text */
+    --fs-alert-success-bg:     #f0fdf4;
+    --fs-alert-success-border: #bbf7d0;
+    --fs-alert-success-text:   #15803d;
+    --fs-alert-success-link:   #166534;
+    --fs-alert-info-bg:        #f0f7ff;
+    --fs-alert-info-border:    #bde0fd;
+    --fs-alert-info-text:      #1155a8;
+    --fs-alert-info-link:      #134a88;
+    --fs-alert-warning-bg:     #fffbeb;
+    --fs-alert-warning-border: #fde68a;
+    --fs-alert-warning-text:   #b45309;
+    --fs-alert-warning-link:   #92400e;
+    --fs-alert-danger-bg:      #fef2f2;
+    --fs-alert-danger-border:  #fecaca;
+    --fs-alert-danger-text:    #991b1b;
+    --fs-alert-danger-link:    #7f1d1d;
+
+    /* Shape and type (regular/medium weights; semibold only for headings) */
+    --fs-radius-sm:       6px;
+    --fs-radius:          8px;
+    --fs-radius-lg:       12px;
+    --fs-shadow-sm:       0 1px 2px rgba(16, 24, 40, 0.05);
+    --fs-shadow-pop:      0 12px 32px rgba(16, 24, 40, 0.14), 0 2px 6px rgba(16, 24, 40, 0.06);
+    --fs-weight-body:     400;
+    --fs-weight-medium:   500;
+    --fs-weight-strong:   600;
+
+    /* The top bar is light in the light theme (dark mode: see .dm in dark.css) */
+    --fs-nav-bg:          #f2f6fa;
+    --fs-nav-border:      #d3dbe6;
+    --fs-nav-text:        #1f2937;
+    --fs-nav-text-soft:   #374151;
+    --fs-nav-icon:        #4b5563;
+    --fs-nav-hover:       #e1e7f0;
+    --fs-nav-accent-text: #1f49ad;
+    --fs-nav-accent-soft: #dbe6fb;
+
+    /* Icons of the Appearance menu (Lucide, ISC licence, see public/fonts/lucide) */
+    --fs-i-moon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' %3E%3Cpath d='M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z' /%3E%3C/svg%3E");
+    --fs-i-sun: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' %3E%3Ccircle cx='12' cy='12' r='4' /%3E%3Cpath d='M12 2v2' /%3E%3Cpath d='M12 20v2' /%3E%3Cpath d='m4.93 4.93 1.41 1.41' /%3E%3Cpath d='m17.66 17.66 1.41 1.41' /%3E%3Cpath d='M2 12h2' /%3E%3Cpath d='M20 12h2' /%3E%3Cpath d='m6.34 17.66-1.41 1.41' /%3E%3Cpath d='m19.07 4.93-1.41 1.41' /%3E%3C/svg%3E");
+    --fs-i-monitor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' %3E%3Crect width='20' height='14' x='2' y='3' rx='2' /%3E%3Cline x1='8' x2='16' y1='21' y2='21' /%3E%3Cline x1='12' x2='12' y1='17' y2='21' /%3E%3C/svg%3E");
+    --fs-i-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' %3E%3Cpath d='M20 6 9 17l-5-5' /%3E%3C/svg%3E");
+}
+
 /*! normalize.css v3.0.3 | MIT License | github.com/necolas/normalize.css */
 html {
   font-family: sans-serif;
@@ -518,6 +612,7 @@ th {
 .glyphicon-folder-open:before,
 .glyphicon-bullhorn:before,
 .glyphicon-bell:before,
+.glyphicon-bell-off:before,
 .glyphicon-hand-right:before,
 .glyphicon-globe:before,
 .glyphicon-wrench:before,
@@ -559,7 +654,7 @@ th {
   mask-position: center;
   -webkit-mask-size: contain;
   mask-size: contain;
-  vertical-align: middle;
+  vertical-align: top;
 }
 .glyphicon-plus:before {
   --gi: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2224%22 height=%2224%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.75%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22 %3E%3Cpath d=%22M5 12h14%22 /%3E%3Cpath d=%22M12 5v14%22 /%3E%3C/svg%3E");
@@ -722,6 +817,9 @@ th {
 }
 .glyphicon-bell:before {
   --gi: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2224%22 height=%2224%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.75%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22 %3E%3Cpath d=%22M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9%22 /%3E%3Cpath d=%22M10.3 21a1.94 1.94 0 0 0 3.4 0%22 /%3E%3C/svg%3E");
+}
+.glyphicon-bell-off:before {
+  --gi: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2224%22 height=%2224%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.75%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22 %3E%3Cpath d=%22M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5%22 /%3E%3Cpath d=%22M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7%22 /%3E%3Cpath d=%22M10.3 21a1.94 1.94 0 0 0 3.4 0%22 /%3E%3Cpath d=%22m2 2 20 20%22 /%3E%3C/svg%3E");
 }
 .glyphicon-hand-right:before {
   --gi: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2224%22 height=%2224%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.75%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22 %3E%3Cpath d=%22M13.207 19.793a.707.707 0 0 1-1.207-.5V16a1 1 0 0 0-1-1H5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h6a1 1 0 0 0 1-1V4.707a.707.707 0 0 1 1.207-.5l6.94 6.94a1.207 1.207 0 0 1 0 1.707z%22 /%3E%3C/svg%3E");
@@ -2938,8 +3036,8 @@ fieldset[disabled] .btn-primary:focus,
 .btn-primary.disabled.focus,
 .btn-primary[disabled].focus,
 fieldset[disabled] .btn-primary.focus {
-  background-color: #0078D7;
-  border-color: #2e6da4;
+  background-color: var(--fs-accent);
+  border-color: var(--fs-accent);
 }
 .btn-primary .badge {
   color: #0078D7;
@@ -3218,7 +3316,7 @@ fieldset[disabled] .btn-link:focus {
 .btn-group-sm > .btn {
   height: auto;
   padding: 0 14px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 28px;
   border-radius: 3px;
 }
@@ -5471,50 +5569,48 @@ a.thumbnail.active {
   color: inherit;
 }
 .alert-success {
-  /*color: #6ac27b;
-  background-color: #dff0d8;*/
-  color: #6ac27b;
-  background-color: #deffde;
-  border-color: #6ac27b;
+  color: var(--fs-alert-success-text);
+  background-color: var(--fs-alert-success-bg);
+  border-color: var(--fs-alert-success-border);
 }
 .alert-success hr {
-  border-top-color: #c9e2b3;
+  border-top-color: var(--fs-alert-success-border);
 }
 .alert-success .alert-link {
-  color: #2b542c;
+  color: var(--fs-alert-success-link);
 }
 .alert-info {
-  color: #31708f;
-  background-color: #d9edf7;
-  border-color: #bce8f1;
+  color: var(--fs-alert-info-text);
+  background-color: var(--fs-alert-info-bg);
+  border-color: var(--fs-alert-info-border);
 }
 .alert-info hr {
-  border-top-color: #a6e1ec;
+  border-top-color: var(--fs-alert-info-border);
 }
 .alert-info .alert-link {
-  color: #245269;
+  color: var(--fs-alert-info-link);
 }
 .alert-warning {
-  color: #b37100;
-  background-color: #fcf8e3;
-  border-color: #faebcc;
+  color: var(--fs-alert-warning-text);
+  background-color: var(--fs-alert-warning-bg);
+  border-color: var(--fs-alert-warning-border);
 }
 .alert-warning hr {
-  border-top-color: #f7e1b5;
+  border-top-color: var(--fs-alert-warning-border);
 }
 .alert-warning .alert-link {
-  color: #66512c;
+  color: var(--fs-alert-warning-link);
 }
 .alert-danger {
-  color: #d9534f;
-  background-color: #f5e2e1;
-  border-color: #ebccd1;
+  color: var(--fs-alert-danger-text);
+  background-color: var(--fs-alert-danger-bg);
+  border-color: var(--fs-alert-danger-border);
 }
 .alert-danger hr {
-  border-top-color: #e4b9c0;
+  border-top-color: var(--fs-alert-danger-border);
 }
 .alert-danger .alert-link {
-  color: #843534;
+  color: var(--fs-alert-danger-link);
 }
 @-webkit-keyframes progress-bar-stripes {
   from {
@@ -5863,6 +5959,12 @@ button.list-group-item-danger.active:focus {
 .list-group-item-text {
   margin-bottom: 0;
   line-height: 1.3;
+}
+.fs-card {
+  background-color: var(--fs-card);
+}
+.fs-card-muted {
+  background-color: var(--fs-card-muted);
 }
 .panel {
   margin-bottom: 20px;

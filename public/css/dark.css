@@ -496,8 +496,8 @@
 .dm .btn-primary.disabled.focus,
 .dm .btn-primary[disabled].focus,
 .dm fieldset[disabled] .btn-primary.focus {
-    background-color: #1c76ca;
-    border-color: #2e6da4;
+    background-color: var(--fs-accent);
+    border-color: var(--fs-accent);
 }
 .dm .btn-primary .badge {
     color: #7ab7fb;
@@ -1082,50 +1082,6 @@
 }
 .dm .thumbnail .caption {
     color: #cbcbcb;
-}
-.dm .alert-success {
-    color: #6ac27b;
-    background-color: #102211;
-    border-color: #455447;
-}
-.dm .alert-success hr {
-    border-top-color: #374030;
-}
-.dm .alert-success .alert-link {
-    color: #a4d1a3;
-}
-.dm .alert-info {
-    color: #82c1e3;
-    background-color: #17252c;
-    border-color: #273e43;
-}
-.dm .alert-info hr {
-    border-top-color: #2b4247;
-}
-.dm .alert-info .alert-link {
-    color: #99c9e4;
-}
-.dm .alert-warning {
-    color: #e59f48;
-    background-color: #1e1b0e;
-    border-color: #3c3423;
-}
-.dm .alert-warning hr {
-    border-top-color: #403726;
-}
-.dm .alert-warning .alert-link {
-    color: #d3bb93;
-}
-.dm .alert-danger {
-    color: #fc877f;
-    background-color: #2d2120;
-    border-color: #4c383b;
-}
-.dm .alert-danger hr {
-    border-top-color: #533e41;
-}
-.dm .alert-danger .alert-link {
-    color: #ffa39e;
 }
 .dm .progress {
     background-color: #1b1c20;
@@ -2368,18 +2324,6 @@
 .dm .alert-floating.alert-danger .glyphicon {
     color: #f98f85;
 }
-.dm .alert-floating.alert-success {
-    background-color: #102211;
-    color: #6ac27b;
-}
-.dm .alert-floating.alert-warning {
-    background-color: #211b0e;
-    color: #e59f48;
-}
-.dm .alert-danger.alert-light {
-    background-color: #202226;
-    border-color: #463437;
-}
 .dm .alert-note {
     color: #e59f48;
     border-color: #3f3726;
@@ -3060,6 +3004,18 @@
 .dm {
     color-scheme: dark;
 
+    /* The top bar and hints (light theme: see :root in bootstrap.css) */
+    --fs-nav-bg:          #16181d;
+    --fs-nav-border:      #2a2e37;
+    --fs-nav-text:        #e7e9ec;
+    --fs-nav-text-soft:   #c5c9d0;
+    --fs-nav-icon:        #a8aeb8;
+    --fs-nav-hover:       #22262e;
+    --fs-nav-accent-text: #bcd0ff;
+    --fs-nav-accent-soft: #1b2a4a;
+    --fs-accent-text-soft:   var(--fs-accent-text);
+    --fs-text-faint:      var(--fs-text-muted);
+
     --fs-accent:          #2563eb;   /* button fill: white text stays readable */
     --fs-accent-hover:    #1d4ed8;
     --fs-accent-text:     #bcd0ff;
@@ -3077,6 +3033,7 @@
     --fs-border:          #2a2e37;
     --fs-border-strong:   #383d48;
     --fs-card:            #1f2b45;
+    --fs-card-muted:      #262d3a;
 
     --fs-text:            #e7e9ec;
     --fs-text-soft:       #c5c9d0;
@@ -3094,6 +3051,23 @@
 
     --fs-success:         #4ade80;
     --fs-success-soft:    #13291c;
+
+    --fs-alert-success-bg:     #13291c;
+    --fs-alert-success-border: #1f4a30;
+    --fs-alert-success-text:   #a7f3c0;
+    --fs-alert-success-link:   #d1fae5;
+    --fs-alert-info-bg:        #102538;
+    --fs-alert-info-border:    #1d3f60;
+    --fs-alert-info-text:      #bae1fe;
+    --fs-alert-info-link:      #ddf0fe;
+    --fs-alert-warning-bg:     #2b2310;
+    --fs-alert-warning-border: #4d3d14;
+    --fs-alert-warning-text:   #fde68a;
+    --fs-alert-warning-link:   #fef3c7;
+    --fs-alert-danger-bg:      #2e1616;
+    --fs-alert-danger-border:  #522424;
+    --fs-alert-danger-text:    #fecaca;
+    --fs-alert-danger-link:    #fee2e2;
 
     --fs-shadow-sm:       0 1px 2px rgba(0, 0, 0, 0.4);
     --fs-shadow-pop:      0 12px 32px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
@@ -3181,11 +3155,7 @@ html.dm,
 .dm .table-bordered > thead > tr > th,
 .dm .table-bordered > tbody > tr > td { border-color: var(--fs-border); }
 
-/* Alerts: tinted, readable */
-.dm .alert-success { background-color: #13291c; border-color: #1f4a30; color: #a7f3c0; }
-.dm .alert-info    { background-color: #12243a; border-color: #1e3a5f; color: #b9dcff; }
-.dm .alert-warning { background-color: #2b2310; border-color: #4d3d14; color: #fde68a; }
-.dm .alert-danger  { background-color: #2e1616; border-color: #522424; color: #fecaca; }
+/* Alerts: tinted, readable (colors: --fs-alert-* in .dm) */
 .dm .alert a:where(:not(.btn)) { color: inherit; text-decoration: underline; }
 
 .dm .text-success { color: #4ade80; }

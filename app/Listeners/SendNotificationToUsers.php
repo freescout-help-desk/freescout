@@ -75,7 +75,13 @@ class SendNotificationToUsers
         }
 
         // Ignore imported threads.
-        if (!empty($event->thread) && $event->thread->imported) {
+        // Conversation creation events pass the thread as $last_thread.
+        $event_thread = $event->thread ?? $event->last_thread ?? null;
+        if (!empty($event_thread) && $event_thread->imported) {
+            return;
+        }
+        // Ignore imported conversations when they are created.
+        if ($event_type == Subscription::EVENT_TYPE_NEW && $event->conversation->imported) {
             return;
         }
         $conversation = $event->conversation;

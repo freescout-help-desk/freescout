@@ -63,7 +63,8 @@ class Attachment extends Model
      */
     public static function create($file_name, $mime_type, $type, $content, $uploaded_file, $embedded = false, $thread_id = null, $user_id = null, $upload_mode = \Helper::UPLOAD_MODE_DEFAULT)
     {
-        if (!$content && !$uploaded_file) {
+        // Content "0" is valid, so check strictly instead of using empty().
+        if (($content === null || $content === false || $content === '') && !$uploaded_file) {
             return false;
         }
 
@@ -86,7 +87,8 @@ class Attachment extends Model
         // Replace soft hyphens.
         $file_name = str_replace(html_entity_decode('&#xAD;'), '_', $file_name);
 
-        if (!$file_name) {
+        // A file can be named "0".
+        if ($file_name === null || $file_name === false || $file_name === '') {
             if (!$orig_extension) {
                 preg_match("/.*\/([^\/]+)$/", $mime_type, $m);
                 if (!empty($m[1])) {
@@ -284,13 +286,49 @@ class Attachment extends Model
         // URL must contain only forward slashes.
         $file_path = str_replace(DIRECTORY_SEPARATOR, '/', $file_path);
 
-        $file_url = self::getDisk()->url($file_path);
+        // Attachments must always be served via application (/storage/attachment/...)
+        // to check the token and permissions, even if they are stored in S3.
+        // So the URL is always built using the local disk.
+        $file_url = Storage::disk(self::DISK)->url($file_path);
 
         // Fix percents.
         // https://github.com/freescout-helpdesk/freescout/issues/3530
         $file_url = str_replace('%', '%25', $file_url);
 
         return $file_url.'?id='.$this->id.'&token='.$this->getToken();
+    }
+
+    /**
+     * Index inline image references by attachment ID and token. A URL in
+     * quoted text, a link or a data attribute does not embed the image.
+     */
+    public static function inlineImageAttachmentIds($body)
+    {
+        if (stripos($body, '<img') === false) {
+            return [];
+        }
+        // Keep the uploads if we cannot reliably inspect the HTML.
+        if (!class_exists('\DOMDocument')) {
+            return null;
+        }
+        $dom = new \DOMDocument();
+        if (!$dom->loadHTML($body, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING)) {
+            return null;
+        }
+
+        $references = [];
+        foreach ($dom->getElementsByTagName('img') as $image) {
+            $url = parse_url(trim($image->getAttribute('src')));
+            if (empty($url['query']) || strpos($url['path'] ?? '', '/storage/'.self::DIRECTORY.'/') === false) {
+                continue;
+            }
+            parse_str($url['query'], $query);
+            if (isset($query['id'], $query['token']) && is_string($query['id']) && is_string($query['token'])) {
+                $references[$query['id']][$query['token']] = true;
+            }
+        }
+
+        return $references;
     }
 
     /**
