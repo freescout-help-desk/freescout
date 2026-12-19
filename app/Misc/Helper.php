@@ -2697,6 +2697,42 @@ class Helper
         return preg_replace($pattern, '$1[$2]$3', $url);
     }
 
+    /**
+     * Make cURL connect to the IP addresses which have just been checked
+     * by checkUrlHost(). Otherwise cURL makes its own DNS lookup which may return
+     * another (restricted) address if the DNS server answers differently (DNS rebinding).
+     */
+    public static function pinCheckedIps($ch, $url)
+    {
+        $resolve = [];
+
+        $parts = parse_url(self::normalizeIPv6InUrl($url ?? ''));
+        $host = mb_strtolower(str_replace(['[', ']'], '', $parts['host'] ?? ''));
+        $ips = self::$last_request['ips'][$host] ?? [];
+
+        // IP addresses and IDN host names are not pinned.
+        // If the host could not be resolved checkUrlHost() stores the host name itself.
+        if ($host && !self::isValidIp($host) && !preg_match('/[^\x21-\x7e]/', $host)
+            && $ips && $ips !== [$host]
+        ) {
+            $addresses = [];
+            foreach ($ips as $ip) {
+                if (!self::isValidIp($ip)) {
+                    $addresses = [];
+                    break;
+                }
+                $addresses[] = strpos($ip, ':') === false ? $ip : '['.$ip.']';
+            }
+            if ($addresses) {
+                $port = $parts['port'] ?? (($parts['scheme'] ?? '') == 'https' ? 443 : 80);
+                $resolve[] = $host.':'.$port.':'.implode(',', $addresses);
+            }
+        }
+
+        // An empty list removes the entries of the previous redirect hop.
+        curl_setopt($ch, CURLOPT_RESOLVE, $resolve);
+    }
+
     // Get next redicred URL and response body.
     public static function curlGetNextRedirect($url, $throw_exception = false, $ch = null)
     {
@@ -2716,6 +2752,9 @@ class Helper
         curl_setopt($ch, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
         curl_setopt($ch, CURLOPT_HEADER, 1);
         curl_setopt($ch, CURLOPT_URL, $url);
+
+        // Connect to the addresses which have just been checked (DNS rebinding).
+        self::pinCheckedIps($ch, $url);
 
         //curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
         $response = curl_exec($ch);
