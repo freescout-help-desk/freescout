@@ -292,6 +292,9 @@ class Header {
         $this->findPriority();
     }
 
+    const MAX_HEADERS_SIZE = 524288;
+    const MAX_HEADER_LINES = 10000;
+
     /**
      * Parse mail headers from a string
      * @link https://php.net/manual/en/function.imap-rfc822-parse-headers.php
@@ -304,6 +307,15 @@ class Header {
         $imap_headers = [];
 
         $raw_headers = $raw_headers ?? '';
+
+        // A header block of megabytes (hundreds of thousands of lines) exhausts memory
+        // and stops fetching of the mailbox: the message stays unread.
+        // Keep only whole lines of the first MAX_HEADERS_SIZE bytes.
+        if (strlen($raw_headers) > self::MAX_HEADERS_SIZE) {
+            $raw_headers = substr($raw_headers, 0, self::MAX_HEADERS_SIZE);
+            $pos = strrpos($raw_headers, "\n");
+            $raw_headers = ($pos !== false) ? substr($raw_headers, 0, $pos + 1) : '';
+        }
 
         // Consider rfc822 option to be always 'true'.
         if (extension_loaded('imap') /*&& isset($this->config) && $this->config["rfc822"]*/) {
@@ -327,7 +339,11 @@ class Header {
         $raw_headers = preg_replace("/\r?\n/", "\r\n", $raw_headers);
         $lines = explode("\r\n", preg_replace("/\r\n\s/", ' ', $raw_headers));
         $prev_header = null;
+        $lines_count = 0;
         foreach ($lines as $line) {
+            if (++$lines_count > self::MAX_HEADER_LINES) {
+                break;
+            }
             if (substr($line, 0, 1) === "\n") {
                 $line = substr($line, 1);
             }
@@ -978,6 +994,12 @@ class Header {
                             }
                             // Set value.
                             $this->set($key, $_key);
+                        }
+                        // A parameter must not become the date of the message
+                        // (a message without Date: header and with "date=garbage"
+                        // in Content-Type stopped fetching of the whole mailbox).
+                        if (in_array(strtolower((string)$_key), ['date'])) {
+                            continue;
                         }
                         if (!isset($this->attributes[$_key])) {
                             $this->set($_key, $_value);

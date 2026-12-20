@@ -2331,8 +2331,7 @@ class FetchEmails extends Command
                 libxml_use_internal_errors(true);
                 //$dom->loadHTML(mb_convert_encoding($html, 'HTML-ENTITIES', 'UTF-8'));
                 //$dom->loadHTML(\Helper::mbConvertEncodingHtmlEntities($html));
-                // LIBXML_PARSEHUGE - https://github.com/freescout-help-desk/freescout/issues/5304
-                $dom->loadHTML(\Symfony\Polyfill\Mbstring\Mbstring::mb_convert_encoding($html, 'HTML-ENTITIES', 'UTF-8') ?: $html, LIBXML_PARSEHUGE);
+                $dom->loadHTML(\Symfony\Polyfill\Mbstring\Mbstring::mb_convert_encoding($html, 'HTML-ENTITIES', 'UTF-8') ?: $html, $this->getLoadHtmlOptions($html));
                 libxml_use_internal_errors(false);
                 $bodies = $dom->getElementsByTagName('body');
                 if ($bodies->length == 1) {
@@ -2499,7 +2498,7 @@ class FetchEmails extends Command
 
         $dom = new \DOMDocument();
         libxml_use_internal_errors(true);
-        $dom->loadHTML(\Symfony\Polyfill\Mbstring\Mbstring::mb_convert_encoding($html, 'HTML-ENTITIES', 'UTF-8') ?: $html, LIBXML_PARSEHUGE);
+        $dom->loadHTML(\Symfony\Polyfill\Mbstring\Mbstring::mb_convert_encoding($html, 'HTML-ENTITIES', 'UTF-8') ?: $html, $this->getLoadHtmlOptions($html));
         libxml_clear_errors();
         libxml_use_internal_errors(false);
 
@@ -2635,10 +2634,80 @@ class FetchEmails extends Command
         }
 
         if (is_object($attr) && get_class($attr) == 'Webklex\PHPIMAP\Attribute') {
-            $attr = $attr->toDate();
+            // A malformed date (for example taken from a "date=" parameter
+            // of a Content-* header) must not stop fetching of the whole mailbox.
+            try {
+                $attr = $attr->toDate();
+            } catch (\Throwable $e) {
+                return null;
+            }
         }
 
         return $attr;
+    }
+
+    /**
+     * Options for DOMDocument::loadHTML().
+     *
+     * LIBXML_PARSEHUGE (https://github.com/freescout-help-desk/freescout/issues/5304)
+     * removes the libxml2 limit of 256 nesting levels. A deeply nested body
+     * exhausts the stack in PHP 8.1 and 8.2 when the tree is walked (segmentation fault,
+     * the message stays unread and stops fetching), so the flag is used
+     * only when the nesting of the HTML is moderate.
+     *
+     * @param string $html
+     *
+     * @return int
+     */
+    public function getLoadHtmlOptions($html)
+    {
+        if (self::getHtmlMaxDepth((string)$html, 200) > 200) {
+            return 0;
+        }
+
+        return LIBXML_PARSEHUGE;
+    }
+
+    /**
+     * Approximate maximum nesting level of HTML tags (void tags are ignored,
+     * unclosed tags are counted as nested). Stops as soon as $limit is exceeded.
+     *
+     * @param string $html
+     * @param int    $limit
+     *
+     * @return int
+     */
+    public static function getHtmlMaxDepth($html, $limit = 200)
+    {
+        // Less tags than the limit can not nest deeper.
+        if (substr_count($html, '<') <= $limit) {
+            return 0;
+        }
+
+        $void = ['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr'];
+        $depth = 0;
+        $max = 0;
+
+        preg_replace_callback('/<(\/?)([a-z][a-z0-9:-]*)[^>]*?(\/?)>/i', function ($m) use (&$depth, &$max, $void, $limit) {
+            if ($max > $limit) {
+                return '';
+            }
+            $name = strtolower($m[2]);
+            if ($m[1] === '/') {
+                if ($depth > 0) {
+                    $depth--;
+                }
+            } elseif ($m[3] !== '/' && !in_array($name, $void)) {
+                $depth++;
+                if ($depth > $max) {
+                    $max = $depth;
+                }
+            }
+
+            return '';
+        }, $html);
+
+        return $max;
     }
 
     /**
