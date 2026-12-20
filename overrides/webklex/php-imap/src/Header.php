@@ -393,6 +393,18 @@ class Header {
                 case 'subject':
                     $value = implode(" ", $values);
                     break;
+                case 'date':
+                    // Date is a single-instance header. Use the first value like
+                    // imap_rfc822_parse_headers() does, otherwise three Date headers
+                    // turn the value into an array and parseDate() fails with TypeError.
+                    $value = '';
+                    foreach ((array)$values as $date_value) {
+                        if (is_string($date_value) && $date_value !== '') {
+                            $value = $date_value;
+                            break;
+                        }
+                    }
+                    break;
                 default:
                     if (is_array($values)) {
                         foreach ($values as $k => $v) {
@@ -668,6 +680,9 @@ class Header {
      */
     private function findPriority() {
         if (($priority = $this->get("x_priority")) === null) return;
+        if (is_array($priority)) {
+            $priority = (string)(reset($priority) ?: '');
+        }
         switch ((int)"$priority") {
             case IMAP::MESSAGE_PRIORITY_HIGHEST:
                 $priority = IMAP::MESSAGE_PRIORITY_HIGHEST;
@@ -1080,9 +1095,15 @@ class Header {
         if (property_exists($header, 'date')) {
             $date = $header->date;
 
+            // Never pass an array to the string functions below.
+            if (is_array($date)) {
+                $date = (string)(reset($date) ?: '');
+                $header->date = $date;
+            }
+
             try {
                 $parsed_date = self::doParseDate($date);
-            } catch (\Exception $e) {
+            } catch (\Throwable $e) {
                 if (!isset($this->config["fallback_date"])) {
                     // Simply use current date.
                     // https://github.com/freescout-help-desk/freescout/issues/4159
