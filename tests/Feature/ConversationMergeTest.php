@@ -43,8 +43,9 @@ class ConversationMergeTest extends TestCase
         return Folder::where('mailbox_id', $this->mailbox->id)->where('type', $type)->value('id');
     }
 
-    public function testActiveConversationMergedIntoClosedOneReactivatesIt()
+    public function testMergeConversations()
     {
+        // An active conversation merged into a closed one reactivates it.
         $target = $this->conv(Conversation::STATUS_CLOSED, '2026-01-01 10:00:00');
         $second = $this->conv(Conversation::STATUS_ACTIVE, '2026-02-01 10:00:00');
         $this->assertEquals($this->folderId(Folder::TYPE_CLOSED), $target->folder_id);
@@ -55,10 +56,8 @@ class ConversationMergeTest extends TestCase
         $this->assertEquals(Conversation::STATUS_ACTIVE, $target->status);
         $this->assertEquals($this->folderId(Folder::TYPE_UNASSIGNED), $target->folder_id);
         $this->assertEquals('2026-02-01 10:00:00', $target->last_reply_at->format('Y-m-d H:i:s'));
-    }
 
-    public function testNullLastReplyAtFallsBackToCreatedAt()
-    {
+        // Null last_reply_at falls back to created_at.
         $target = $this->conv(Conversation::STATUS_PENDING, null);
         $second = $this->conv(Conversation::STATUS_ACTIVE, null);
         Conversation::where('id', $target->id)->update(['created_at' => '2026-01-01 10:00:00']);
@@ -69,10 +68,8 @@ class ConversationMergeTest extends TestCase
         $target = Conversation::find($target->id);
         $this->assertEquals(Conversation::STATUS_ACTIVE, $target->status);
         $this->assertEquals('2026-02-01 10:00:00', $target->last_reply_at->format('Y-m-d H:i:s'));
-    }
 
-    public function testOlderClosedOrSpamConversationChangesNothing()
-    {
+        // An older closed or spam conversation changes nothing.
         foreach ([Conversation::STATUS_CLOSED, Conversation::STATUS_SPAM] as $status) {
             $target = $this->conv(Conversation::STATUS_CLOSED, '2026-02-01 10:00:00');
             $second = $this->conv($status, '2026-01-01 10:00:00');

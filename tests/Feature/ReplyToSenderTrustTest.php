@@ -60,7 +60,7 @@ class ReplyToSenderTrustTest extends TestCase
         $this->assertSame(FetchEmails::SENDER_PARTICIPANT, $fetch->getSenderTrust($this->conversation, $this->victim, ''));
     }
 
-    public function testFromHeaderIgnoresFromInsideOtherHeaders()
+    public function testThreadHeaders()
     {
         // "from:" is in the h= list of the DKIM signature before the real From header.
         $thread = new Thread();
@@ -77,10 +77,8 @@ class ReplyToSenderTrustTest extends TestCase
         $this->assertSame('john.doe@example.org', $thread->getFromHeader());
         $this->assertSame('', $thread->getReplyToHeader());
         $this->assertFalse($thread->isReplyToDifferentFromFrom());
-    }
 
-    public function testReplyToHeaderDetection()
-    {
+        // Reply-To detection.
         $thread = new Thread();
         $thread->headers = "From: Attacker <attacker@evil.example>\nReply-To: victim@example.com\nSubject: x\n";
         $this->assertTrue($thread->isReplyToDifferentFromFrom());

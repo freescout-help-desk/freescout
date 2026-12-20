@@ -6,30 +6,24 @@ use PHPUnit\Framework\TestCase;
 
 class CssMinTest extends TestCase
 {
-    public function testNativeCssCustomPropertiesArePreserved()
+    public function testCssVariables()
     {
-        $css = ':root { --sidebar-width: 360px; } .sidebar { width: var(--sidebar-width); }';
-
+        // Native CSS custom properties are preserved.
         $this->assertSame(
             ':root{--sidebar-width:360px}.sidebar{width:var(--sidebar-width)}',
-            \CssMin::minify($css)
+            \CssMin::minify(':root { --sidebar-width: 360px; } .sidebar { width: var(--sidebar-width); }')
         );
-    }
 
-    public function testNativeCssCustomPropertiesInsideClampArePreserved()
-    {
-        $css = '.sidebar { width: clamp(280px, 25vw, var(--sidebar-width)); }';
-
+        // ... also inside clamp().
         $this->assertSame(
             '.sidebar{width:clamp(280px, 25vw, var(--sidebar-width))}',
-            \CssMin::minify($css)
+            \CssMin::minify('.sidebar { width: clamp(280px, 25vw, var(--sidebar-width)); }')
         );
-    }
 
-    public function testLegacyCssMinVariablesAreStillResolved()
-    {
-        $css = '@variables { sidebarWidth: 360px; } .sidebar { width: var(sidebarWidth); }';
-
-        $this->assertSame('.sidebar{width:360px}', \CssMin::minify($css));
+        // Legacy CssMin variables are still resolved.
+        $this->assertSame(
+            '.sidebar{width:360px}',
+            \CssMin::minify('@variables { sidebarWidth: 360px; } .sidebar { width: var(sidebarWidth); }')
+        );
     }
 }
