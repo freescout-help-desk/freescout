@@ -21,7 +21,7 @@
         <li class="no-link"><span class="text-help">{{ __('Filters') }}</span></li>
 		@foreach ($filters_list as $filter)
             <li class="menu-link menu-padded">
-            	<a href="#" data-filter="{{ $filter }}" @if (isset($filters[$filter]))class="active"@endif>{{ mb_strtolower(__(ucwords($filter))) }}:</a>
+                <a href="#" data-filter="{{ $filter }}" @if (isset($filters[$filter]))class="active"@endif>{{ mb_strtolower($filter === 'waiting_for_reply' ? __('Waiting for a staff reply') : __(ucwords($filter))) }}:</a>
             </li>
         @endforeach
     </ul>
@@ -157,6 +157,13 @@
                         <option value="yes" @if (!empty($filters['following']) && $filters['following'] == 'yes')selected="selected"@endif>{{ __('Yes') }}</option>
                     </select>
 		        </div>
+                <div class="col-sm-6 form-group @if (($filters['waiting_for_reply'] ?? '') === 'yes') active @endif" data-filter="waiting_for_reply">
+                    <label for="search-filter-waiting-for-reply">{{ __('Waiting for a staff reply') }} <b class="remove" data-toggle="tooltip" title="{{ __('Remove filter') }}">×</b></label>
+                    <select id="search-filter-waiting-for-reply" name="f[waiting_for_reply]" class="form-control" @if (($filters['waiting_for_reply'] ?? '') !== 'yes') disabled @endif>
+                        <option value=""></option>
+                        <option value="yes" @if (($filters['waiting_for_reply'] ?? '') === 'yes') selected @endif>{{ __('Yes') }}</option>
+                    </select>
+                </div>
 				<div class="col-sm-6 form-group @if (isset($filters['id'])) active @endif" data-filter="id">
 		            <label>{{ __('ID') }} <b class="remove" data-toggle="tooltip" title="{{ __('Remove filter') }}">×</b></label>
 		            <input type="text" name="f[id]" value="{{ $filters['id'] ?? ''}}" class="form-control" @if (empty($filters['id'])) disabled @endif>
