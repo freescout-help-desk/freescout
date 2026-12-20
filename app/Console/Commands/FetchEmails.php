@@ -40,12 +40,12 @@ class FetchEmails extends Command
      * The problem: anyone can set any Reply-To (for example victim@example.com),
      * and the email still passes SPF, DKIM and DMARC, because they check only From.
      * A Message-ID is not secret either: every recipient of the email knows it.
-     * So an email that replies to an unsigned Message-ID must come from a person
+     * So an email that replies to an unhashed Message-ID must come from a person
      * who is already in the conversation. If we checked only $from (Reply-To),
      * an outsider who knows the Message-ID could pretend to be the customer
      * and change the CC list.
      *
-     * What we do with an email that replies to an unsigned Message-ID:
+     * What we do with an email that replies to an unhashed Message-ID:
      * - SENDER_PARTICIPANT: From is in the conversation (or there is no
      *   different Reply-To and that address is in the conversation).
      *   We trust the email fully.
@@ -719,7 +719,7 @@ class FetchEmails extends Command
             // Detect prev thread
             $is_reply = false;
             $prev_thread = null;
-            // The previous thread was found by an unsigned Message-ID and the sender is not listed
+            // The previous thread was found by an unhashed Message-ID and the sender is not listed
             // in the conversation, but has an address on the same domain as the customer side
             // (a member of a group the customer wrote to): the customer and CC must not be changed.
             // https://github.com/freescout-help-desk/freescout/issues/5898
@@ -867,7 +867,7 @@ class FetchEmails extends Command
 
                 $is_reply = false;
                 // Becomes true only if previous thread has been found by a Message-ID
-                // signed by FreeScout (hash is verified).
+                // hashed by FreeScout (hash is verified).
                 $prev_thread_verified = false;
                 $prev_thread_restricted = false;
                 $reply_to_unverified = false;
@@ -980,7 +980,7 @@ class FetchEmails extends Command
                             $prev_thread_verified = (bool)$prev_thread;
                         } else {
                             // Customer replied to his own message.
-                            // Message-ID is not signed and is not a secret (it is delivered to all
+                            // Message-ID is not hashed and is not a secret (it is delivered to all
                             // recipients of the email), so the sender must be a participant
                             // of the conversation. Otherwise anyone knowing a Message-ID
                             // could hijack the conversation and replace its customer.
@@ -1114,12 +1114,19 @@ class FetchEmails extends Command
                             }
                         }
 
-                        // A thread found by an unhashed Message-ID must belong to a conversation
-                        // in which the sender participates (see above).
-                        if ($prev_thread && !$prev_thread_verified) {
+                        // A prev thread found by an UNHASHED Message-ID must belong to a conversation
+                        // in which the sender participates (see above). If the sender is a stranger,
+                        // the prev thread is dropped and the message creates a new conversation.
+                        //
+                        // A prev thread found by a HASHED Message-ID is kept even if the sender
+                        // is a stranger: the hashed Message-ID lets its holder join the conversation
+                        // (it is delivered to every recipient of the agent's reply and is easily forwarded).
+                        // But a sender who is not in the conversation can only add a message,
+                        // but cannot change the customer, CC or BCC (keep_customer).
+                        if ($prev_thread) {
                             $sender_trust = $this->getSenderTrust($prev_thread->conversation, $from, $from_header_value, $mailbox->getEmails());
 
-                            if ($sender_trust == self::SENDER_NEW) {
+                            if ($sender_trust == self::SENDER_NEW && !$prev_thread_verified) {
                                 $this->line('['.date('Y-m-d H:i:s').'] Sender '.$from.' is not a participant of the conversation found by Message-ID. Ignoring the thread.');
                                 $prev_thread = null;
                                 $is_reply = false;
@@ -1438,7 +1445,7 @@ class FetchEmails extends Command
     /**
      * Check if the Message-ID is the one FreeScout generated for a reply
      * or an auto reply sent from the mailbox.
-     * The Message-ID must be signed, so it can not be forged.
+     * The Message-ID must be hashed, so it can not be forged.
      */
     public function isOwnReply($message_id, $mailbox)
     {
@@ -1496,7 +1503,7 @@ class FetchEmails extends Command
     {
         // Try to find bounced thread by Message-ID.
         // Message-ID of the bounced email is taken from the incoming (unauthenticated) email,
-        // so it must be signed by FreeScout: the hash is verified the same way as for replies.
+        // so it must be hashed by FreeScout: the hash is verified the same way as for replies.
         // The bounced thread must also belong to the mailbox the bounce has been fetched from.
         $bounced_thread = null;
         if ($bounced_message_id) {
@@ -1506,7 +1513,7 @@ class FetchEmails extends Command
             ];
             preg_match('/^('.implode('|', $prefixes).')\-(\d+)\-([a-z0-9]+)(?:@|$)/', $bounced_message_id, $matches);
             if (!empty($matches[2]) && !empty($matches[3])) {
-                // No backward compatibility for unsigned Message-IDs for security reasons.
+                // No backward compatibility for unhashed Message-IDs for security reasons.
                 if (strlen($matches[3]) == 16
                     && \MailHelper::checkMessageIdHash($matches[3], \MailHelper::getMessageIdHash($matches[2]))
                 ) {
@@ -1643,7 +1650,7 @@ class FetchEmails extends Command
     }
 
     /**
-     * Decide how much a sender of an email found by an unsigned Message-ID is trusted.
+     * Decide how much a sender of an email found by an unhashed Message-ID is trusted.
      * Reply-To can be set by anyone, so only the From header gives full trust.
      *
      * @param Conversation $conversation
