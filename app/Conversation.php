@@ -186,6 +186,7 @@ class Conversation extends Model
         'body',
         'number',
         'following',
+        'waiting_for_reply',
         'id',
         'after',
         'before',
@@ -3028,6 +3029,13 @@ class Conversation extends Model
                 $query_conversations->whereIn('conversations.state', $filters['state']);
             }
         }
+        $waiting_for_reply = ($filters['waiting_for_reply'] ?? '') === 'yes';
+        if ($waiting_for_reply) {
+            $query_conversations->where('conversations.state', self::STATE_PUBLISHED)
+                ->where('conversations.status', self::STATUS_ACTIVE)
+                ->where('conversations.last_reply_from', self::PERSON_CUSTOMER)
+                ->whereNotNull('conversations.last_reply_at');
+        }
         if (!empty($filters['priority']) && is_array($filters['priority'])) {
             self::addPriorityCondition($query_conversations, $filters['priority']);
         }
@@ -3089,9 +3097,12 @@ class Conversation extends Model
 
         $sorting = Conversation::getConvTableSorting();
         if ($sorting['sort_by'] == 'date') {
-            $sorting['sort_by'] = 'last_reply_at';
+            $sorting['sort_by'] = 'conversations.last_reply_at';
         }
         $query_conversations->orderBy($sorting['sort_by'], $sorting['order']);
+        if ($waiting_for_reply) {
+            $query_conversations->orderBy('conversations.id');
+        }
 
         return $query_conversations;
     }
