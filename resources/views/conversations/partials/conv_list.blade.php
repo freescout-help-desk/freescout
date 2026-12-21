@@ -12,7 +12,7 @@
 @endphp
 @foreach ($conversations as $conv_i => $conv)
     @if ($conv_i < $list_size)
-        <li class="chat-item @if ($conv->id == $current_conversation_id) active @endif @if ($conv->isActive()) new @endif" data-conv_id="{{ $conv->id }}">
+        <li class="chat-item @if ($conv->id == $current_conversation_id) active @endif @if ($conv->isActive()) new @endif @if (!empty($pinned_conversation_id) && $conv->id == $pinned_conversation_id) conv-list-pinned @endif" data-conv_id="{{ $conv->id }}">
             <a href="{{ $conv->url(null, null, ['chat_mode' => 1]) }}">
                 <strong class="folder-name">{{ $conv->customer ? $conv->customer->getFullName(true) : '' }}</strong>
                 <span class="active-count pull-right small" data-toggle="tooltip" title="{{ App\User::dateFormat($conv->last_reply_at) }}">{{ \App\User::dateDiffForHumans($conv->last_reply_at) }}</span>

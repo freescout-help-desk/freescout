@@ -371,6 +371,10 @@ body.user-is-guest {
 #conv-list-col-items > li > a {
     padding-left: 22px;
 }
+/* The current conversation added after the first page of the list. */
+#conv-list-col-items > li.conv-list-pinned {
+    border-top: 1px dashed var(--fs-border);
+}
 .conv-list-text {
     margin-top: 2px;
 }

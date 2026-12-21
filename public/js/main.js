@@ -4595,12 +4595,32 @@ function initConvListPolling()
 		    // Show conversations
 		    if (typeof(data.list_html) != "undefined" && data.list_html) {
 		    	
-		    	var active_id = conv_list.children('li.active:first').attr('data-chat_id');
+		    	var active_item = conv_list.children('li.active:first');
+		    	var active_id = active_item.attr('data-conv_id');
+		    	var active_visible = active_item.length && convListItemVisible(active_item);
 
 		    	conv_list.html(data.list_html);
+		    	conv_list.find('[data-toggle="tooltip"]').tooltip();
 
-		    	var active_item = conv_list.children('li[data-chat_id="'+active_id+'"]');
-		    	active_item.addClass('active');
+		    	if (active_id) {
+		    		var new_active_item = conv_list.children('li[data-conv_id="'+active_id+'"]');
+		    		if (new_active_item.length) {
+		    			new_active_item.addClass('active');
+		    		} else {
+		    			// Keep the current conversation in the list after the first page.
+		    			active_item.addClass('conv-list-pinned');
+		    			var last_item = conv_list.children('li.chat-item:last');
+		    			if (last_item.length) {
+		    				last_item.after(active_item);
+		    			} else {
+		    				conv_list.prepend(active_item);
+		    			}
+		    			active_item.find('[data-toggle="tooltip"]').tooltip();
+		    		}
+		    		if (active_visible) {
+		    			convListScrollToActive();
+		    		}
+		    	}
 
 		    	initConvListLoadMore();
 		    }
@@ -4727,6 +4747,8 @@ function initConvCol()
 		if (!$(this).hasClass('loaded')) {
 			$(this).addClass('loaded');
 			convListLoad();
+		} else {
+			convListScrollToActive();
 		}
 		initConvListPolling();
 	});
@@ -4761,15 +4783,29 @@ function convListLoad()
 			mailbox_id: col.attr('data-mailbox_id'),
 			folder_id: col.attr('data-folder_id'),
 			conversation_id: col.attr('data-conversation_id'),
-			offset: $('#conv-list-col-items .chat-item').length
+			// The current conversation added after the first page is not counted.
+			offset: $('#conv-list-col-items .chat-item:not(.conv-list-pinned)').length
 		},
 		laroute.route('conversations.ajax'),
 		function(response) {
 			if (isAjaxSuccess(response)) {
+				var first_load = !conv_list.children('.chat-item').length;
+
 				conv_list.append(response.html);
 				conv_list.find('[data-toggle="tooltip"]').tooltip();
 				button.parent().remove();
 				conv_list.parent().addClass('loaded');
+
+				// The current conversation is now loaded at its own place.
+				conv_list.children('.conv-list-pinned').each(function() {
+					if (conv_list.children('li[data-conv_id="'+$(this).attr('data-conv_id')+'"]:not(.conv-list-pinned)').length) {
+						$(this).remove();
+					}
+				});
+
+				if (first_load) {
+					convListScrollToActive();
+				}
 
 				initConvListLoadMore();
 			} else {
@@ -4777,6 +4813,28 @@ function convListLoad()
 			}
 		}, true
 	);
+}
+
+function convListItemVisible(item)
+{
+	var conv_list = $('#conv-list-col-items');
+	var item_top = item.offset().top - conv_list.offset().top;
+
+	return item_top >= 0 && item_top + item.outerHeight() <= conv_list.innerHeight();
+}
+
+function convListScrollToActive()
+{
+	var conv_list = $('#conv-list-col-items');
+	var item = conv_list.children('li.active:first');
+
+	// The column is hidden on narrow screens: nothing to scroll.
+	if (!item.length || !conv_list.is(':visible') || convListItemVisible(item)) {
+		return;
+	}
+
+	var item_top = item.offset().top - conv_list.offset().top;
+	conv_list.scrollTop(conv_list.scrollTop() + item_top - (conv_list.innerHeight() - item.outerHeight()) / 2);
 }
 
 function initConvListLoadMore()
