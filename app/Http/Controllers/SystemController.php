@@ -215,7 +215,7 @@ class SystemController extends Controller
                     ]).'</div>';
                 }
 
-                $status_texts[] = '<div class="alert alert-danger alert-narrow margin-bottom-5">'.__h('"Last run" is the last time cron executed schedule:run. "Last successful run" is the last time schedule:run found exactly one running queue:work process. If the dates differ, check :path.', ['path' => 'storage/logs/queue-jobs.log']).'</div>';
+                $status_texts[] = '<div class="alert alert-danger alert-narrow margin-bottom-5">'.__safe_raw_html('"Last run" is the last time cron executed schedule:run. "Last successful run" is the last time schedule:run found exactly one running queue:work process (:%a_start%read more:%a_end%).', ['%a_start%' => '<a href="'.config('app.freescout_repo').'/wiki/Background-Jobs" target="_blank">', '%a_end%' => '</a>']).'</div>';
             }
 
             // If queue:work is not running, clear cache to let it start if something is wrong with the mutex
