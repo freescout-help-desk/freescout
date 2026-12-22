@@ -2201,7 +2201,14 @@ class FetchEmails extends Command
      */
     public function removeDuplicateAttachments($attachments, $conversation_id, $body)
     {
-        $existing = Attachment::whereIn('thread_id', Thread::where('conversation_id', $conversation_id)->pluck('id'))
+        // Drafts and internal notes are not part of the email exchange.
+        $thread_ids = Thread::where('conversation_id', $conversation_id)
+            ->where('state', '!=', Thread::STATE_DRAFT)
+            ->where('type', '!=', Thread::TYPE_NOTE)
+            ->select('id');
+
+        $existing = Attachment::whereIn('thread_id', $thread_ids)
+            ->where('removed_from_draft', false)
             ->get();
 
         if (!count($existing)) {
