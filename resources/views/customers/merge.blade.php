@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title_full', $customer->getFullName(true).' - '.__('Customer Profile'))
-@section('body_class', 'sidebar-no-height')
+@section('body_class', 'sidebar-no-height content-no-padding')
 
 @section('body_attrs')@parent data-customer_id="{{ $customer->id }}"@endsection
 
