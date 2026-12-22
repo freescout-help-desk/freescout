@@ -3209,13 +3209,9 @@ class Conversation extends Model
     // Get conversation list for Conversations column.
     public static function getConvList($user, $folder, $offset = 0)
     {
-        $query_conversations = Conversation::getQueryByFolder($folder, $user->id);
+        $query_conversations = Conversation::getConvListQuery($user, $folder);
         $folder->queryAddOrderBy($query_conversations);
 
-        // Check access.
-        if ($user->canSeeOnlyAssignedConversations()) {
-            $query_conversations->where('conversations.user_id', $user->id);
-        }
         // Not using standard pagination allow to avoid extra count() SQL query.
         $conversations = $query_conversations
             ->offset($offset)
@@ -3227,6 +3223,33 @@ class Conversation extends Model
         }
 
         return $conversations;
+    }
+
+    // Get one conversation of the folder for the Conversations column,
+    // if the user can see it there.
+    public static function getConvListItem($user, $folder, $conversation_id)
+    {
+        $conversation = Conversation::getConvListQuery($user, $folder)
+            ->where('conversations.id', $conversation_id)
+            ->first();
+
+        if ($conversation) {
+            Conversation::loadCustomers(collect([$conversation]));
+        }
+
+        return $conversation;
+    }
+
+    public static function getConvListQuery($user, $folder)
+    {
+        $query_conversations = Conversation::getQueryByFolder($folder, $user->id);
+
+        // Check access.
+        if ($user->canSeeOnlyAssignedConversations()) {
+            $query_conversations->where('conversations.user_id', $user->id);
+        }
+
+        return $query_conversations;
     }
 
     public static function queryContainsStr($query_str, $substr)

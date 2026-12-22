@@ -2624,11 +2624,30 @@ class ConversationsController extends Controller
 
                 if (!$response['msg']) {
                     $conversations = Conversation::getConvList($user, $folder, (int)$request->offset);
+                    $list_size = Conversation::CONV_LIST_SIZE;
+                    $pinned_conversation_id = 0;
+
+                    // If the current conversation is not on the first page,
+                    // add it after the first page so that it is visible in the list.
+                    if (!(int)$request->offset
+                        && (int)$request->conversation_id
+                        && count($conversations) > $list_size
+                        && !$conversations->take($list_size)->contains('id', (int)$request->conversation_id)
+                    ) {
+                        $current_conversation = Conversation::getConvListItem($user, $folder, (int)$request->conversation_id);
+                        if ($current_conversation) {
+                            $conversations->splice($list_size, 0, [$current_conversation]);
+                            $list_size++;
+                            $pinned_conversation_id = $current_conversation->id;
+                        }
+                    }
 
                     $response['html'] = \View::make('conversations/partials/conv_list')->with([
                             //'folder'                  => $folder,
                             'conversations'           => $conversations,
                             'current_conversation_id' => (int)$request->conversation_id,
+                            'list_size'               => $list_size,
+                            'pinned_conversation_id'  => $pinned_conversation_id,
                         ])->render();
                     $response['status'] = 'success';
                 }
