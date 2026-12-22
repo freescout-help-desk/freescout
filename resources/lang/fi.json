@@ -361,7 +361,7 @@
     "Last Page": "Viimeinen Sivu",
     "Last Updated": "Viimeksi päivitetty",
     "Last name": "Sukunimi",
-    "Last reply by :person": "Viimeisin vastaus",
+    "Last reply by :person": "Viimeisin vastaus: :person",
     "Last run:": "Viimeinen ajo",
     "Last successful run:": "Viimeisin onnistunut ajo",
     "Let's setup your profile.": "Perustetaan sinulle profiili",

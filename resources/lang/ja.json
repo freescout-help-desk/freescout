@@ -685,7 +685,7 @@
     "This is a bounce message.": "これはバウンスメッセージです。",
     "This is a forwarded conversation.": "これは転送された会話です。",
     "This is a quick note to let you know that your :company_name password has been successfully updated. If you didn't request this change, please contact the administrator.": "これは、あなたの :company_name のパスワードが正常に更新されたことをお知らせするためのクイックメモです。この変更を要求していない場合は、管理者に連絡してください。",
-    "This is a test mail sent by :app_name. It means that outgoing email settings of your :mailbox mailbox are fine.": "これは :app_name が送信したテストメールです。メールボックスメールボックスの送信メール設定に問題がないことを意味します。",
+    "This is a test mail sent by :app_name. It means that outgoing email settings of your :mailbox mailbox are fine.": "これは :app_name が送信したテストメールです。:mailbox メールボックスの送信メール設定に問題がないことを意味します。",
     "This is a test system mail sent by :app_name. It means that mail settings are fine.": "これは :app_name で送信されたテストシステムメールです。メールの設定に問題がないことを意味します。",
     "This may take several minutes": "これには数分かかる場合があります",
     "This number is not visible to customers. It is only used to track conversations within :app_name": "この番号は顧客には表示されません。これは、:app_name 内の会話を追跡するためにのみ使用されます。",
