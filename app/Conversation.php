@@ -2670,32 +2670,10 @@ class Conversation extends Model
                 
                 $thread_has_attachments = false;
                 foreach ($reply_thread->attachments as $attachment) {
-                    $new_attachment = $attachment->replicate();
-                    $new_attachment->thread_id = $forwarded_thread->id;
                     // We need to copy attachment file, because conversations
                     // can be deleted along with attachments.
-                    $new_attachment->save();
-
                     try {
-                        $content_stream = '';
-                        $attachment_file = null;
-
-                        if (\Helper::isLocalStorage()) {
-                            $attachment_file = new \Illuminate\Http\UploadedFile(
-                                $attachment->getLocalFilePath(), $attachment->file_name,
-                                null, null, true
-                            );
-                        } else {
-                            // File in remote storage.
-                            $content_stream = $attachment->getFileStream();
-                        }
-
-                        $file_info = Attachment::saveFileToDisk($new_attachment, $new_attachment->file_name, $content_stream, $attachment_file);
-
-                        if (!empty($file_info['file_dir'])) {
-                            $new_attachment->file_dir = $file_info['file_dir'];
-                            $new_attachment->save();
-
+                        if ($attachment->duplicate($forwarded_thread->id)) {
                             $has_attachments = true;
                             $thread_has_attachments = true;
                         }
