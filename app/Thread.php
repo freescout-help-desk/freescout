@@ -1691,6 +1691,11 @@ class Thread extends Model
     {
         \Helper::setPcreBacktrackLimit();
 
+        // A fetched customer message has no agent, even if a user is signed in.
+        if ($thread_id === null && $user_id === null) {
+            $user_id = \Auth::id();
+        }
+
         $body = preg_replace_callback(
             "#(<img[^<>]+src=[\"'])data:image/([^;]+);base64,([^\"']+)([\"'])#",
             function ($match) use ($user_id, $thread_id, &$created_ids) {
@@ -1706,7 +1711,7 @@ class Thread extends Model
                         $uploaded_file = null,
                         $embedded = true,
                         $thread_id,
-                        $user_id ?? \Auth::id()
+                        $user_id
                     );
                 }
                 if ($attachment) {
