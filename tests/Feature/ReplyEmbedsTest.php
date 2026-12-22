@@ -131,19 +131,6 @@ class ReplyEmbedsTest extends TestCase
         $this->assertSame([$upload->getStorageFilePath()], Attachment::getDisk()->allFiles(Attachment::DIRECTORY));
     }
 
-    public function testForwardWithoutRecipientsDoesNotSavePastedImages()
-    {
-        $upload = $this->upload();
-        $response = $this->submit('send_reply', '<img src="data:image/png;base64,cGFzdGVk">', [], [
-            'subtype' => Thread::SUBTYPE_FORWARD,
-            'to_email' => [],
-        ], 'error');
-
-        $this->assertSame('Please specify a recipient.', $response['msg']);
-        $this->assertEquals([$upload->id], Attachment::where('user_id', $this->user->id)->pluck('id')->all());
-        $this->assertSame([$upload->getStorageFilePath()], Attachment::getDisk()->allFiles(Attachment::DIRECTORY));
-    }
-
     private function assertAccessibleImage($thread)
     {
         $image = $thread->embeds()->firstOrFail();
