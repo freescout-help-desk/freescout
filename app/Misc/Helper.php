@@ -2037,8 +2037,9 @@ class Helper
 
         // 2. ps: try the variants one after another, the first one giving output is used.
         // The first variant avoids memory statistics, which are unavailable with systemd ProcSubset=pid.
+        // -A selects all processes (-e does not do that on FreeBSD, it displays the environment).
         if ($lines === null) {
-            foreach (['ps -eww -o user,pid,args', 'ps auxww', 'ps aux'] as $ps_command) {
+            foreach (['ps -Aww -o user,pid,args', 'ps auxww', 'ps aux'] as $ps_command) {
                 $output = \Helper::shellExec($ps_command);
                 if ($output !== false && trim($output) !== '') {
                     $lines = preg_split("/[\r\n]+/", $output);
