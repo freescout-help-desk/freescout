@@ -23,7 +23,7 @@
     ":person added a note": ":person pridal poznámku",
     ":person added a note to conversation": ":person pridal poznámku do konverzácie",
     ":person added a note to conversation #:conversation_number": ":person pridal poznámku do konverzácie #:conversation_number",
-    ":person assigned :assignee conversation #:conversation_number": ":person priradil konverzáciu #:conversation_number",
+    ":person assigned :assignee conversation #:conversation_number": ":person priradil konverzáciu #:conversation_number používateľovi :assignee",
     ":person assigned to :assignee": ":person priradený používateľovi :assignee",
     ":person changed the customer to :customer": ":person zmenil zákazníka na :customer",
     ":person changed the customer to :customer in conversation #:conversation_number": ":person zmenil zákazníka na :customer v konverzácii #:conversation_number",
