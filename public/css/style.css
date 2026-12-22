@@ -6093,8 +6093,11 @@ a.disabled:focus {
 
 @media (min-width: 1001px) {
     /* Desktop only: the list runs edge to edge, other pages are padded.
-   (Below 1000px FreeScout switches to its stacked mobile list, left as is.) */
-    .content-2col:not(:has(#conv-layout, .table-conversations)) {
+   (Below 1000px FreeScout switches to its stacked mobile list, left as is.)
+   Customer profile tabs (Edit Profile / Conversations / Cc / Merge) and the Search
+   page are excluded so they keep the conversations-table padding and their tab bars
+   do not jump between tabs or result modes. */
+    :where(body:not(.content-no-padding):not(.body-search)) .content-2col:not(:has(#conv-layout, .table-conversations)) {
         padding: 28px 30px 32px;
     }
 
@@ -6581,7 +6584,8 @@ html.fs-switching *::after {
    (260 + 160 + 86 + 138 + ...) did not fit: the subject column collapsed, the headers overlapped
    and the table got wider than the viewport. Narrower columns, smaller paddings. */
 @media (min-width: 1001px) and (max-width: 1180px) {
-    .content-2col:not(:has(#conv-layout, .table-conversations)) {
+    /* Same customer profile / Search exception as the base rule above. */
+    :where(body:not(.content-no-padding):not(.body-search)) .content-2col:not(:has(#conv-layout, .table-conversations)) {
         padding-left: 16px;
         padding-right: 16px;
     }
