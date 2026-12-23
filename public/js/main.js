@@ -2797,6 +2797,12 @@ function initReplyForm(load_attachments, init_customer_selector, is_new_conv)
 				}
 			}
 
+			// In chat mode ENTER is processed by the editor before the message is sent,
+			// so empty lines appear at the end of the body.
+			if (isChatMode() && !isNote()) {
+				editor.val(fsTrimTrailingEmptyLines(editor.val()));
+			}
+
 			data = form.serialize();
 	    	data += '&action=send_reply';
 
@@ -7057,6 +7063,40 @@ function initLogsTable()
         return confirm('Are you sure?');
       });
     });
+}
+
+// Remove empty lines from the end of the editor HTML.
+function fsTrimTrailingEmptyLines(html)
+{
+	// Inert document: parsing does not load images or run handlers.
+	var body = document.implementation.createHTMLDocument('').body;
+	body.innerHTML = html;
+
+	var trim = function(parent) {
+		var node;
+		while ((node = parent.lastChild)) {
+			// Text node.
+			if (node.nodeType == 3) {
+				// Non-breaking spaces count as empty here too.
+				if (node.nodeValue.trim()) {
+					return;
+				}
+			} else if (node.nodeType == 1 && node.nodeName != 'BR') {
+				// Keep images and other contentless but visible elements.
+				if (!/^(DIV|P|SPAN|B|STRONG|I|EM|U|FONT)$/.test(node.nodeName)) {
+					return;
+				}
+				trim(node);
+				if (node.firstChild) {
+					return;
+				}
+			}
+			parent.removeChild(node);
+		}
+	};
+	trim(body);
+
+	return body.innerHTML;
 }
 
 function isChatMode()
