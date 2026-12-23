@@ -168,6 +168,8 @@ class Thread extends Model
     const META_FORWARD_PARENT_THREAD_ID = 'fw_pti';
     const META_FORWARD_CHILD_CONVERSATION_NUMBER = 'fw_ccn';
     const META_FORWARD_CHILD_CONVERSATION_ID = 'fw_cci';
+    // New conversation sent separately to multiple recipients: IDs of other conversations by email.
+    const META_SEPARATE_CONVERSATIONS = 'sep_ci';
 
     // At some stage metas have been renamed.
     public static $meta_fw_backward_compat = [
