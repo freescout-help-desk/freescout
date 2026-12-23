@@ -19,6 +19,7 @@ use App\Subscription;
 use App\Thread;
 use App\User;
 use Illuminate\Console\Command;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 //use Webklex\IMAP\Client;
 
 class FetchEmails extends Command
@@ -131,6 +132,18 @@ class FetchEmails extends Command
     }
 
     /**
+     * Write a string to the console. info(), error(), etc. also go through here.
+     *
+     * The output of this command contains data controlled by email senders
+     * (Subject, From, Message-ID, etc). It must not be parsed as console
+     * formatting tags: a tag like <fg=x> throws an exception.
+     */
+    public function line($string, $style = null, $verbosity = null)
+    {
+        parent::line(OutputFormatter::escape((string)$string), $style, $verbosity);
+    }
+
+    /**
      * Execute the console command.
      *
      * @return mixed
@@ -231,8 +244,13 @@ class FetchEmails extends Command
             if (count($this->extra_import)) {
                 $this->line('['.date('Y-m-d H:i:s').'] Importing emails sent to several mailboxes at once: '.count($this->extra_import));
                 foreach ($this->extra_import as $i => $extra_import) {
-                    $this->line('['.date('Y-m-d H:i:s').'] '.($i+1).') '.$extra_import['message']->getSubject());
-                    $this->processMessage($extra_import['message'], $extra_import['message_id'], $extra_import['mailbox'], [], true);
+                    // One broken message must not stop importing the others.
+                    try {
+                        $this->line('['.date('Y-m-d H:i:s').'] '.($i+1).') '.$extra_import['message']->getSubject());
+                        $this->processMessage($extra_import['message'], $extra_import['message_id'], $extra_import['mailbox'], [], true);
+                    } catch (\Throwable $e) {
+                        $this->logError(\Helper::formatException($e));
+                    }
                 }
             }
 
@@ -462,11 +480,16 @@ class FetchEmails extends Command
                 // We have to sort messages manually, as they can be in non-chronological order
                 $messages = $this->sortMessage($messages);
                 foreach ($messages as $message_id => $message) {
-                    $this->line('['.date('Y-m-d H:i:s').'] '.$message_index.') '.$message->getSubject());
-                    $message_index++;
+                    // One broken message must not stop fetching the others.
+                    try {
+                        $this->line('['.date('Y-m-d H:i:s').'] '.$message_index.') '.$message->getSubject());
+                        $message_index++;
 
-                    $dest_mailbox = \Eventy::filter('fetch_emails.mailbox_to_save_message', $mailbox, $folder);
-                    $this->processMessage($message, $message_id, $dest_mailbox, $this->mailboxes);
+                        $dest_mailbox = \Eventy::filter('fetch_emails.mailbox_to_save_message', $mailbox, $folder);
+                        $this->processMessage($message, $message_id, $dest_mailbox, $this->mailboxes);
+                    } catch (\Throwable $e) {
+                        $this->logError(\Helper::formatException($e));
+                    }
                 }
             }
         }
