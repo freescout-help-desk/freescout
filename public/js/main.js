@@ -2567,6 +2567,11 @@ function initNewConversation(is_phone)
 		$('#phone-conv-switch').click(function() {
 			switchToNewPhoneConversation();
 		});
+		// Update the browser tab title as the subject is entered.
+		$('#subject').on('input change keyup', function() {
+			var subject = $.trim($(this).val());
+			document.title = (subject || $(this).attr('data-no-subject')) + $(this).attr('data-title-suffix');
+		});
 		// Delete attachments
 		$('li.attachment-loaded .glyphicon-remove').click(function(e) {
 			removeAttachment($(this).attr('data-attachment-id'));

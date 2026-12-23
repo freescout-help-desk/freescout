@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', __('(no subject)'))
+@section('title', $conversation->getSubject())
 @section('body_class', 'body-conv')
 @if (!empty($conversation->id))
     @section('body_attrs')@parent data-conversation_id="{{ $conversation->id }}"@endsection
@@ -212,7 +212,7 @@
                                 <label for="subject" class="col-sm-2 control-label">{{ __('Subject') }}</label>
 
                                 <div class="col-sm-9">
-                                    <input id="subject" type="text" class="form-control" name="subject" value="{{ old('subject', $conversation->subject) }}" maxlength="998" required autofocus>@action('conversation.create_form.subject_append')
+                                    <input id="subject" type="text" class="form-control" name="subject" value="{{ old('subject', $conversation->subject) }}" maxlength="998" required autofocus data-no-subject="{{ __('(no subject)') }}" data-title-suffix=" - {{ \Eventy::filter('layout.title.name', config('app.name', 'FreeScout')) }}">@action('conversation.create_form.subject_append')
                                     @include('partials/field_error', ['field'=>'subject'])
                                 </div>
                             </div>
