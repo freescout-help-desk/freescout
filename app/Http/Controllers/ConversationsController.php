@@ -1907,7 +1907,7 @@ class ConversationsController extends Controller
                     $response['data'] = [
                         'thread_id'   => $thread->id,
                         'from_alias'  => $thread->from,
-                        'to'          => $thread->getToFirst(),
+                        'to'          => $thread->isForward() ? $thread->getToArray() : $thread->getToFirst(),
                         'cc'          => $thread->getCcArray(),
                         'bcc'         => $thread->getBccArray(),
                         'body'        => $thread->getCleanBody(),
@@ -3797,27 +3797,54 @@ class ConversationsController extends Controller
         // If forwarding has been undone, we need to remove newly created conversation.
         // No need to remove notifications, as they won't work if conversation does not exist.
         if ($thread->isForward()) {
-            $forwarded_conversation = $thread->getForwardChildConversation();
-            // Do not allow to undo (remove) forwarded conversation is someone
-            // merged into it some other conversation during the UNDO period.
-            if ($forwarded_conversation
-                && $forwarded_conversation->threads()
-                    ->whereIn('type', [Thread::TYPE_CUSTOMER, Thread::TYPE_MESSAGE, Thread::TYPE_NOTE])
-                    ->count() > 1
-            ) {
-                $forwarded_conversation = null;
-            }
-            if ($forwarded_conversation) {
-                // The note already owns its inline images. Restore the regular files to the draft.
+            // When forwarding to multiple recipients there is a separate note
+            // and a separate conversation for each recipient.
+            $forward_notes = $conversation->threads()
+                ->where('subtype', Thread::SUBTYPE_FORWARD)
+                ->where('id', '>', $thread->id)
+                ->orderBy('id')
+                ->get()
+                ->prepend($thread);
+            $to = $thread->getToArray();
+
+            foreach ($forward_notes as $forward_note) {
+                $forwarded_conversation = $forward_note->getForwardChildConversation();
+                if (!$forwarded_conversation) {
+                    continue;
+                }
                 $message = $forwarded_conversation->threads()->where('type', Thread::TYPE_MESSAGE)->first();
-                if ($message && $message->attachments()->update(['thread_id' => $thread->id])) {
-                    $thread->has_attachments = true;
-                    $thread->save();
+                // Skip notes created by other forwards.
+                if ($forward_note->id != $thread->id
+                    && (!$message || $message->getMetaFw(Thread::META_FORWARD_PARENT_THREAD_ID) != $thread->id)
+                ) {
+                    continue;
+                }
+                // Do not allow to undo (remove) forwarded conversation is someone
+                // merged into it some other conversation during the UNDO period.
+                if ($forwarded_conversation->threads()
+                        ->whereIn('type', [Thread::TYPE_CUSTOMER, Thread::TYPE_MESSAGE, Thread::TYPE_NOTE])
+                        ->count() > 1
+                ) {
+                    continue;
+                }
+                if ($forward_note->id == $thread->id) {
+                    // The note already owns its inline images. Restore the regular files to the draft.
+                    if ($message && $message->attachments()->update(['thread_id' => $thread->id])) {
+                        $thread->has_attachments = true;
+                    }
+                } else {
+                    // The draft is restored from the first note.
+                    $to = array_merge($to, $forward_note->getToArray());
+                    $forward_note->deleteThread();
                 }
                 $forwarded_conversation->deleteThreads();
                 // todo: maybe perform soft delete of the conversation.
                 $forwarded_conversation->delete();
             }
+
+            $thread->setTo($to);
+            $thread->save();
+            $conversation->mailbox->updateFoldersCounters();
         }
 
         Conversation::updatePreview($conversation->id);

@@ -5446,9 +5446,12 @@ function showForwardForm(data, reply_block)
 	$(".conv-actions .conv-reply:first").addClass('inactive');
 
 	if (data && typeof(data.to) != "undefined") {
-		addSelect2Option($("#to_email"), {
-			id: data.to, text: data.to
-		});
+		// Forward may have multiple recipients.
+		for (var i in data.to) {
+			addSelect2Option($("#to_email"), {
+				id: data.to[i], text: data.to[i]
+			});
+		}
 	} else {
 		$("#to_email").children('option:first').removeAttr('selected');
 	}
