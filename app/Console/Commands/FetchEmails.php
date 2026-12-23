@@ -1920,7 +1920,7 @@ class FetchEmails extends Command
             $thread->updateSendStatusData(['is_bounce' => true]);
         }
         try {
-            $thread->save();
+            $this->saveThreadWithInlineImages($thread, null);
         } catch (\Exception $e) {
             // Could not save thread.
             // https://github.com/freescout-helpdesk/freescout/issues/3186
@@ -1930,29 +1930,19 @@ class FetchEmails extends Command
             throw $e;
         }
 
-        $body_changed = false;
         $saved_attachments = $this->saveAttachments($attachments, $thread->id);
         if ($saved_attachments) {
 
             // After attachments saved to the disk we can replace cids in body (for PLAIN and HTML body)
             $thread->body = $this->replaceCidsWithAttachmentUrls($thread->body, $saved_attachments, $conversation, $prev_has_attachments);
-            $body_changed = true;
-            
+
             foreach ($saved_attachments as $saved_attachment) {
                 if (!$saved_attachment['attachment']->embedded) {
                     $thread->has_attachments = true;
                     break;
                 }
             }
-        }
 
-        $new_body = Thread::replaceBase64ImagesWithAttachments($thread->body, null, $thread->id);
-        if ($new_body != $thread->body) {
-            $thread->body = $new_body;
-            $body_changed = true;
-        }
-
-        if ($body_changed) {
             $thread->save();
         }
 
@@ -2113,14 +2103,12 @@ class FetchEmails extends Command
         $thread->created_by_user_id = $user_id;
         $thread->created_at = $now;
         $thread->updated_at = $now;
-        $thread->save();
+        $this->saveThreadWithInlineImages($thread, $user_id);
 
-        $body_changed = false;
         $saved_attachments = $this->saveAttachments($attachments, $thread->id);
         if ($saved_attachments) {
             // After attachments saved to the disk we can replace cids in body (for PLAIN and HTML body)
             $thread->body = $this->replaceCidsWithAttachmentUrls($thread->body, $saved_attachments, $conversation, $prev_has_attachments);
-            $body_changed = true;
 
             foreach ($saved_attachments as $saved_attachment) {
                 if (!$saved_attachment['attachment']->embedded) {
@@ -2128,15 +2116,7 @@ class FetchEmails extends Command
                     break;
                 }
             }
-        }
 
-        $new_body = Thread::replaceBase64ImagesWithAttachments($thread->body, $user_id, $thread->id);
-        if ($new_body != $thread->body) {
-            $thread->body = $new_body;
-            $body_changed = true;
-        }
-
-        if ($body_changed) {
             $thread->save();
         }
 
@@ -2144,6 +2124,34 @@ class FetchEmails extends Command
         \Eventy::action('conversation.user_replied', $conversation, $thread);
 
         return $thread;
+    }
+
+    private function saveThreadWithInlineImages($thread, $user_id)
+    {
+        if (stripos((string) $thread->body, 'data:image/') === false) {
+            $thread->save();
+
+            return;
+        }
+
+        // Convert inline images before the first INSERT, then link them to the new thread.
+        $files = [];
+        try {
+            \DB::transaction(function () use ($thread, $user_id, &$files) {
+                $image_ids = [];
+                $thread->body = Thread::replaceBase64ImagesWithAttachments($thread->body, $user_id, null, $image_ids, $files);
+                $thread->save();
+                if ($image_ids) {
+                    Attachment::whereIn('id', $image_ids)->update(['thread_id' => $thread->id]);
+                }
+            });
+        } catch (\Throwable $e) {
+            // After rollback the attachment rows are gone but the files remain.
+            if ($files) {
+                Attachment::getDisk()->delete($files);
+            }
+            throw $e;
+        }
     }
 
     /**

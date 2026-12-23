@@ -1745,18 +1745,18 @@ class Thread extends Model
         return $this->type == self::TYPE_MESSAGE;
     }
 
-    public static function replaceBase64ImagesWithAttachments($body, $user_id = null, $thread_id = null, &$created_ids = [])
+    public static function replaceBase64ImagesWithAttachments($body, $user_id = null, $thread_id = null, &$created_ids = [], &$created_files = null)
     {
         \Helper::setPcreBacktrackLimit();
 
-        // A fetched customer message has no agent, even if a user is signed in.
-        if ($thread_id === null && $user_id === null) {
+        // An explicit null means a customer message, even if an agent is signed in.
+        if (func_num_args() === 1) {
             $user_id = \Auth::id();
         }
 
         $body = preg_replace_callback(
             "#(<img[^<>]+src=[\"'])data:image/([^;]+);base64,([^\"']+)([\"'])#",
-            function ($match) use ($user_id, $thread_id, &$created_ids) {
+            function ($match) use ($user_id, $thread_id, &$created_ids, &$created_files) {
                 $attachment = null;
                 $data = base64_decode($match[3]);
 
@@ -1774,6 +1774,9 @@ class Thread extends Model
                 }
                 if ($attachment) {
                     $created_ids[] = $attachment->id;
+                    if (is_array($created_files)) {
+                        $created_files[] = $attachment->getStorageFilePath();
+                    }
                     return $match[1].$attachment->url().$match[4];
                 } else {
                     return $match[0];

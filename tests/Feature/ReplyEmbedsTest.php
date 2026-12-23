@@ -218,6 +218,10 @@ class ReplyEmbedsTest extends TestCase
         $this->actingAs($this->user);
         $mailbox = $this->conversation->mailbox;
         $body = 'Hello<img src="data:image/png;base64,cGFzdGVk">';
+        $inserted = [];
+        Thread::created(function ($thread) use (&$inserted) {
+            $inserted[$thread->id] = $thread->fresh()->body;
+        });
         $fetch = new FetchEmails();
         $incoming = $fetch->saveCustomerThread(
             $mailbox, uniqid().'@example.org', null, $this->conversation->customer_email,
@@ -230,10 +234,36 @@ class ReplyEmbedsTest extends TestCase
 
         foreach ([$incoming, $reply] as $thread) {
             $image = $thread->embeds()->firstOrFail();
+            $this->assertSame($thread->fresh()->body, $inserted[$thread->id]);
             $this->assertSame('Hello<img src="'.$image->url().'">', $thread->fresh()->body);
         }
         $this->assertNull($incoming->embeds()->firstOrFail()->user_id);
         $this->assertEquals($this->user->id, $reply->embeds()->firstOrFail()->user_id);
+    }
+
+    public function testFailedThreadInsertCleansUpFetchedImages()
+    {
+        $upload = $this->upload();
+        $mailbox = $this->conversation->mailbox;
+        $message_id = uniqid().'@example.org';
+        $fetch = new FetchEmails();
+        $fetch->saveCustomerThread(
+            $mailbox, $message_id, null, $this->conversation->customer_email,
+            [$mailbox->email], [], [], 'Test', 'Original', [], '', now()
+        );
+
+        try {
+            $fetch->saveCustomerThread(
+                $mailbox, $message_id, null, $this->conversation->customer_email,
+                [$mailbox->email], [], [], 'Test', '<img src="data:image/png;base64,cGFzdGVk">', [], '', now()
+            );
+            $this->fail('Expected duplicate message ID to be rejected');
+        } catch (\Illuminate\Database\QueryException $e) {
+            $this->assertStringContainsString('message_id', $e->getMessage());
+        }
+
+        $this->assertSame([$upload->getStorageFilePath()], Attachment::getDisk()->allFiles(Attachment::DIRECTORY));
+        $this->assertSame('Original', Thread::where('message_id', $message_id)->firstOrFail()->body);
     }
 
     public function testReopenedDraftReplacesAnImageWithoutTouchingOtherUploads()
