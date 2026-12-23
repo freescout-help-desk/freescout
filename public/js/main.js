@@ -618,7 +618,8 @@ function fsFitConvToolbar()
 	if (!$copies.length) {
 		return;
 	}
-	var $menu = $wrap.closest('.conv-actions').find('.dropdown-menu:first');
+	// Module buttons before the copies can have their own dropdowns.
+	var $menu = $wrap.next('.dropdown').children('.dropdown-menu');
 
 	// Units: one dropdown item and its toolbar button(s) (Follow has two).
 	var units = [];
@@ -696,7 +697,11 @@ function fsInitConvToolbar()
 	// The width of the container changes when the window is resized, the list of conversations
 	// is toggled, the width of .conv-info is changed (assignee name, status, etc.).
 	if (typeof(window.ResizeObserver) != 'undefined') {
-		new ResizeObserver(fit).observe($wrap.get(0));
+		// Once copies are hidden, the wrapper may stay narrow even when more space is available.
+		var observer = new ResizeObserver(fit);
+		$wrap.add('#conv-toolbar, #conv-toolbar > .conv-info, #conv-list-open').each(function() {
+			observer.observe(this);
+		});
 	} else {
 		$(window).on('resize', fit);
 	}
