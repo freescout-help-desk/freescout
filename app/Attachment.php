@@ -139,11 +139,23 @@ class Attachment extends Model
         $attachment->token_type = self::TOKEN_TYPE_HMAC_V2;
         $attachment->save();
 
-        $file_info = self::saveFileToDisk($attachment, $file_name, $content, $uploaded_file);
+        try {
+            $file_info = self::saveFileToDisk($attachment, $file_name, $content, $uploaded_file);
+            if (!$file_info['saved']) {
+                throw new \RuntimeException('Could not save attachment file: '.$file_info['file_path']);
+            }
 
-        $attachment->file_dir = $file_info['file_dir'];
-        $attachment->size = self::getDisk()->size($file_info['file_path']);
-        $attachment->save();
+            $attachment->file_dir = $file_info['file_dir'];
+            $attachment->size = self::getDisk()->size($file_info['file_path']);
+            $attachment->save();
+        } catch (\Exception $e) {
+            // Remove the placeholder row before checking if the file is still in use.
+            self::where('id', $attachment->id)->delete();
+            if (isset($file_info)) {
+                self::deleteUnusedFile($file_info['file_dir'], $file_name);
+            }
+            throw $e;
+        }
 
         return $attachment;
     }
@@ -198,7 +210,9 @@ class Attachment extends Model
         // actual string content, so let it re-read the just-written file in that case instead
         // of treating the resource as file content.
         try {
-            \Helper::sanitizeUploadedFileData($file_path, is_resource($content) ? null : $content, self::getDiskName());
+            if ($saved) {
+                \Helper::sanitizeUploadedFileData($file_path, is_resource($content) ? null : $content, self::getDiskName());
+            }
         } catch (\Exception $e) {
             // The caller does not know the path yet, so it can not remove the file.
             self::deleteUnusedFile($file_dir, $file_name);
