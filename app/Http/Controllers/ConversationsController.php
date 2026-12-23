@@ -861,15 +861,13 @@ class ConversationsController extends Controller
 
                 $body = (string)$request->body;
 
-                // Replace base64 images with attachment URLs in case text
-                // was copy and pasted into the editor.
-                // https://github.com/freescout-helpdesk/freescout/issues/3057
-                $body = Thread::replaceBase64ImagesWithAttachments($body);
-
                 // List of emails.
                 $to_array = [];
                 if ($is_forward) {
                     $to_array = Conversation::sanitizeEmails($request->to_email);
+                    if (!$response['msg'] && !$to_array) {
+                        $response['msg'] = __('Please specify a recipient.');
+                    }
                 } else {
                     $to_array = Conversation::sanitizeEmails($request->to);
                 }
@@ -878,6 +876,13 @@ class ConversationsController extends Controller
                     if (!$to_array) {
                         $response['msg'] .= __('Incorrect recipients');
                     }
+                }
+
+                // Pasted images are converted on the server, so the editor
+                // cannot include their attachment IDs in the request.
+                $pasted_ids = [];
+                if (!$response['msg']) {
+                    $body = Thread::replaceBase64ImagesWithAttachments($body, $user->id, null, $pasted_ids);
                 }
 
                 // Check max. message size.
@@ -890,7 +895,7 @@ class ConversationsController extends Controller
 
                         // Calculate attachments size.
                         $attachments_ids = array_merge($request->attachments ?? [], $request->embeds ?? []);
-                        $attachments_ids = $this->decodeAttachmentsIds($attachments_ids);
+                        $attachments_ids = array_merge($this->decodeAttachmentsIds($attachments_ids), $pasted_ids);
 
                         if (count($attachments_ids)) {
                             $attachments_query = Attachment::select('size')->whereIn('id', $attachments_ids);
@@ -913,6 +918,7 @@ class ConversationsController extends Controller
 
                     // Get attachments info
                     $attachments_info = $this->processReplyAttachments($request, $thread && $thread->isDraft() ? $thread->id : null, $body);
+                    $attachments_info['attachments'] = array_merge($attachments_info['attachments'], $pasted_ids);
 
                     // Forwarding and multi-recipient branches copy or re-bind attachments
                     // by client-supplied ids, so accept only the attachments uploaded
@@ -1062,11 +1068,7 @@ class ConversationsController extends Controller
                     // List of emails.
                     $to_list = [];
                     if ($is_forward) {
-                        if (empty($request->to_email[0])) {
-                            $response['msg'] = __('Please specify a recipient.');
-                            break;
-                        }
-                        $to = $request->to_email[0];
+                        $to = reset($to_array);
                     } else {
                         if (!empty($request->to)) {
                             // When creating a new conversation, to is a list of emails.
@@ -1275,6 +1277,7 @@ class ConversationsController extends Controller
 
                     if ($is_forward) {
                         // Save forwarded threads.
+                        $forward_notes = [$thread];
                         foreach ($forwarded_conversations as $i => $forwarded_conversation) {
                             $forwarded_thread = $forwarded_threads[$i];
 
@@ -1299,6 +1302,7 @@ class ConversationsController extends Controller
                                 $forward_note->setMeta(Thread::META_FORWARD_CHILD_CONVERSATION_NUMBER, $forwarded_conversation->number);
                                 $forward_note->setMeta(Thread::META_FORWARD_CHILD_CONVERSATION_ID, $forwarded_conversation->id);
                                 $forward_note->save();
+                                $forward_notes[] = $forward_note;
                             }
                         }
                     }
@@ -1327,16 +1331,16 @@ class ConversationsController extends Controller
                     // Set thread_id for uploaded attachments
                     if ($attachments_info['attachments']) {
                         if ($is_forward) {
-                            // Copy attachments for each thread.
-                            if (count($forwarded_threads) > 1) {
-                                $attachments = Attachment::whereIn('id', $forward_attachments_ids)->get();
-                            }
+                            $attachments = Attachment::whereIn('id', $forward_attachments_ids)->get();
+                            $embeds = $attachments->where('embedded', true);
                             foreach ($forwarded_threads as $i => $forwarded_thread) {
                                 if ($i == 0) {
                                     Attachment::whereIn('id', $forward_attachments_ids)->update(['thread_id' => $forwarded_thread->id]);
                                 } else {
                                     $this->copyReplyAttachments($attachments, $forwarded_thread);
                                 }
+                                // A note must outlive its forward, but should not list its regular files.
+                                $this->copyReplyAttachments($embeds, $forward_notes[$i]);
                             }
                         } else {
                             // Bind only fresh uploads of the current user,
@@ -2728,6 +2732,11 @@ class ConversationsController extends Controller
                 break;
         }
 
+        // Only remove images created by this request that never reached a thread.
+        if ($response['status'] == 'error' && !empty($pasted_ids)) {
+            Attachment::deleteForever(Attachment::whereIn('id', $pasted_ids)->whereNull('thread_id')->get());
+        }
+
         if ($response['status'] == 'error' && empty($response['msg'])) {
             $response['msg'] = 'Unknown error occurred';
         }
@@ -3799,7 +3808,13 @@ class ConversationsController extends Controller
                 $forwarded_conversation = null;
             }
             if ($forwarded_conversation) {
-                $forwarded_conversation->threads()->delete();
+                // The note already owns its inline images. Restore the regular files to the draft.
+                $message = $forwarded_conversation->threads()->where('type', Thread::TYPE_MESSAGE)->first();
+                if ($message && $message->attachments()->update(['thread_id' => $thread->id])) {
+                    $thread->has_attachments = true;
+                    $thread->save();
+                }
+                $forwarded_conversation->deleteThreads();
                 // todo: maybe perform soft delete of the conversation.
                 $forwarded_conversation->delete();
             }
