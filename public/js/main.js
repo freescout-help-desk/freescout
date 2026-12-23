@@ -4551,12 +4551,12 @@ function polycastInit()
 
 		    // Show chats
 		    if (typeof(data.chats_html) != "undefined" && data.chats_html) {
-		    	var chat_id = chats.children('li.active:first').attr('data-chat_id');
+		    	var conv_id = chats.children('li.active:first').attr('data-conv_id');
 		    	var header_html = chats.children('li:first').prop('outerHTML');
 
 		    	chats.html(header_html+data.chats_html);
 		    	
-		    	var active_chat = chats.children('li[data-chat_id="'+chat_id+'"]');
+		    	var active_chat = chats.children('li[data-conv_id="'+conv_id+'"]');
 		    	active_chat.addClass('active');
 
 		    	initChatsLoadMore();
