@@ -3725,6 +3725,11 @@ class ConversationsController extends Controller
             return redirect()->away($conversation->url($conversation->folder_id));
         }
 
+        // The reply will be counted again when the draft is sent.
+        if ($thread->state == Thread::STATE_PUBLISHED && !$thread->isNote() && $conversation->threads_count > 0) {
+            $conversation->threads_count--;
+        }
+
         // Convert reply into draft
         $thread->state = Thread::STATE_DRAFT;
         $thread->save();
@@ -3768,6 +3773,8 @@ class ConversationsController extends Controller
         $last_thread = $conversation->threads()
             ->where('id', '<>', $thread->id)
             ->whereIn('type', [Thread::TYPE_CUSTOMER, Thread::TYPE_MESSAGE])
+            // Skip drafts, for example saved by other users.
+            ->where('state', Thread::STATE_PUBLISHED)
             ->orderBy('created_at', 'desc')
             ->first();
 
@@ -3781,12 +3788,12 @@ class ConversationsController extends Controller
             $conversation->last_reply_from = $last_thread->source_via;
             $conversation->user_updated_at = date('Y-m-d H:i:s');
         }
+        // Add a record to the conversation_folder table.
+        $conversation->addToFolder(Folder::TYPE_DRAFTS);
+
         if ($thread->first) {
             // This was a new conversation, move it to drafts
             $conversation->state = Thread::STATE_DRAFT;
-
-            // Add a record to the conversation_folder table.
-            $conversation->addToFolder(Folder::TYPE_DRAFTS);
 
             $conversation->updateFolder();
             $conversation->mailbox->updateFoldersCounters();
