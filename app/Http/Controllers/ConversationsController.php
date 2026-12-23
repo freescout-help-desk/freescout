@@ -1744,6 +1744,7 @@ class ConversationsController extends Controller
                         $thread->edited_by_user_id = $user->id;
                         $thread->edited_at = $now;
                     }
+                    \Eventy::action('thread.before_save_draft', $thread, $request);
                     $thread->save();
 
                     $conversation->addToFolder(Folder::TYPE_DRAFTS);
