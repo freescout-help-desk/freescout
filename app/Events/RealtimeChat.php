@@ -6,6 +6,7 @@ namespace App\Events;
 
 use App\Conversation;
 use App\Mailbox;
+use App\Thread;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
@@ -69,7 +70,7 @@ class RealtimeChat implements ShouldBroadcastNow
     /**
      * Helper funciton.
      */
-    public static function dispatchSelf($mailbox_id, $thread_id, $is_chat)
+    public static function dispatchSelf($mailbox_id, $thread_id, $is_chat, $thread_type = null)
     {
         if (!\Helper::isChatModeAvailable()) {
             return;
@@ -78,6 +79,7 @@ class RealtimeChat implements ShouldBroadcastNow
             'mailbox_id' => $mailbox_id,
             'thread_id'  => $thread_id,
             'is_chat'    => (int)$is_chat,
+            'thread_type' => (int)$thread_type,
         ];
         event(new \App\Events\RealtimeChat($notification_data));
     }
@@ -99,8 +101,10 @@ class RealtimeChat implements ShouldBroadcastNow
 
         $payload->chats_html = \View::make('mailboxes/partials/chat_list')->with($template_data)->render();
 
-        // Audio notification for chats.
-        if ((int)$payload->is_chat && $payload->thread_id) {
+        // Audio notification for chats: customer messages only.
+        if ((int)$payload->is_chat && $payload->thread_id
+            && ($payload->thread_type ?? null) == Thread::TYPE_CUSTOMER
+        ) {
             $payload->audio = [
                 'thread_id' => $payload->thread_id,
             ];

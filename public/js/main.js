@@ -4543,7 +4543,7 @@ function polycastInit()
 		    }
 
 			// Play audio notification for chat conversations.
-	        playAudioNotification(data.audio.thread_id);
+	        playAudioNotification(data);
 
 	        if (typeof(data.mailbox_id) == "undefined" || data.mailbox_id != mailbox_id) {
 	        	return;

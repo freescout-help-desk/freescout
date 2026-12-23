@@ -71,13 +71,14 @@ class RealtimeMailboxNewThread implements ShouldBroadcastNow
     /**
      * Helper funciton.
      */
-    public static function dispatchSelf($mailbox_id, $thread_id, $is_chat, $state)
+    public static function dispatchSelf($mailbox_id, $thread_id, $is_chat, $state, $thread_type = null)
     {
         $notification_data = [
             'mailbox_id' => $mailbox_id,
             'thread_id'  => $thread_id,
             'is_chat'    => (int)$is_chat,
             'state'      => (int)$state,
+            'thread_type' => (int)$thread_type,
         ];
         event(new \App\Events\RealtimeMailboxNewThread($notification_data));
     }
@@ -109,8 +110,10 @@ class RealtimeMailboxNewThread implements ShouldBroadcastNow
 
         $payload->folders_html = \View::make('mailboxes/partials/folders')->with($template_data)->render();
 
-        // Audio notification for chats.
-        if ((int)$payload->is_chat && $payload->thread_id && $payload->state != Thread::STATE_DRAFT) {
+        // Audio notification for chats: customer messages only.
+        if ((int)$payload->is_chat && $payload->thread_id && $payload->state != Thread::STATE_DRAFT
+            && ($payload->thread_type ?? null) == Thread::TYPE_CUSTOMER
+        ) {
             $payload->audio = [
                 'thread_id' => $payload->thread_id,
             ];
