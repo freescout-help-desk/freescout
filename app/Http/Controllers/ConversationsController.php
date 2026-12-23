@@ -450,8 +450,8 @@ class ConversationsController extends Controller
                             // The copy is a fresh upload of the current user.
                             $attachment_copy->user_id = auth()->id();
                             $attachment_copy->save();
+                            $attachments[] = $attachment_copy;
                         }
-                        $attachments[] = $attachment_copy;
                     }
                 }
             }
