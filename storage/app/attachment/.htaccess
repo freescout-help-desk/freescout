@@ -1,0 +1,3 @@
+# Attachments must be accessed only via the application (/storage/attachment/...),
+# which checks the token. Direct requests to this folder are not allowed.
+Require all denied

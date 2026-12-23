@@ -3018,6 +3018,12 @@ class Helper
         // Remove unprintable characters and invalid unicode characters.
         $file_name = self::stripUnprintableAndUnsafeChars($file_name);
 
+        // Some web servers execute a file having such extension in the middle
+        // of its name (file.php.txt), so inner extensions are renamed too.
+        // Only unambiguous ones are checked here: "pl", "sh" or "config"
+        // are common parts of legitimate file names.
+        $file_name = preg_replace('/\.(ph(p[0-9]*|t|tm|tml|ar|ps)|shtml|cgi)(?=\.)/i', '.$1_', $file_name);
+
         // Check extension.
         $ext = strtolower(pathinfo($file_name, PATHINFO_EXTENSION));
 
