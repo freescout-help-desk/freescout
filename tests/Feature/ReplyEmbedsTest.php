@@ -182,6 +182,13 @@ class ReplyEmbedsTest extends TestCase
         $notes = $this->conversation->threads()->where('type', Thread::TYPE_NOTE)->orderBy('id')->get();
         $first = $notes[0]->getForwardChildConversation();
         $abandoned = $first->threads()->firstOrFail()->embeds()->firstOrFail();
+        $second = $notes[1]->getForwardChildConversation();
+        $second_thread = $second->threads()->firstOrFail();
+        $abandoned_copies = [
+            $second_thread->embeds()->firstOrFail(),
+            $second_thread->attachments()->firstOrFail(),
+            $notes[1]->embeds()->firstOrFail(),
+        ];
         $this->get(route('conversations.undo', ['thread_id' => $notes[0]->id, 'token' => csrf_token()]))
             ->assertStatus(302);
 
@@ -189,6 +196,13 @@ class ReplyEmbedsTest extends TestCase
         $this->assertTrue($draft->isDraft());
         $this->assertNull($first->fresh());
         $this->assertRemoved($abandoned);
+        // Undo cancels the forward for all recipients.
+        $this->assertNull($second->fresh());
+        $this->assertNull($notes[1]->fresh());
+        foreach ($abandoned_copies as $copy) {
+            $this->assertRemoved($copy);
+        }
+        $this->assertEquals(['one@example.org', 'two@example.org'], $draft->getToArray());
         $image = $this->assertAccessibleImage($draft);
         $this->assertTrue((bool)$draft->has_attachments);
         $this->assertEquals($draft->id, $file->fresh()->thread_id);
@@ -197,9 +211,6 @@ class ReplyEmbedsTest extends TestCase
         $this->submit('discard_draft', '', [], ['thread_id' => $draft->id]);
         $this->assertRemoved($image);
         $this->assertRemoved($file);
-        $remaining = $notes[1]->getForwardChildConversation()->threads()->firstOrFail();
-        $this->assertAccessibleImage($remaining);
-        $this->assertTrue($remaining->attachments()->firstOrFail()->fileExists());
     }
 
     public function testFetchedMessagesOwnTheirBase64Images()
