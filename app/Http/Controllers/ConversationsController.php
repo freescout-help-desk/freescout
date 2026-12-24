@@ -1021,7 +1021,10 @@ class ConversationsController extends Controller
                             // set 'customer_email' for the conversation.
                             $customer_email = $conversation->customer->getMainEmail();
                         }
-                        if (!$conversation->customer_id) {
+                        // Recipient may have been changed in the draft, for example after Undo.
+                        if (!$conversation->customer_id
+                            || ($is_create && $customer_email && $conversation->isDraft())
+                        ) {
                             $customer = Customer::create($customer_email);
                             $conversation->customer_id = $customer->id;
                         } else {
