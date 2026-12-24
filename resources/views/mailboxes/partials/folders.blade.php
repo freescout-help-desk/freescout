@@ -11,13 +11,10 @@
         )
     )
         @php
-            if ($folder_item->type == App\Folder::TYPE_SPAM) {
-                $active_count = $folder_item->total_count;
-            } else {
-                $active_count = $folder_item->getCount($folders);
-            }
+            $title_count = $folder_item->getCount($folders);
+            $active_count = $folder_item->type == App\Folder::TYPE_SPAM ? $folder_item->total_count : $title_count;
         @endphp
-        <li class="{{ $folder_item->getTypeIcon() }}@if ($folder_item->id == $folder->id) active @endif" data-folder_id="{{ $folder_item->id }}" data-active-count="{{ $folder_item->active_count }}">
+        <li class="{{ $folder_item->getTypeIcon() }}@if ($folder_item->id == $folder->id) active @endif" data-folder_id="{{ $folder_item->id }}" data-active-count="{{ $title_count }}">
             <a href="{{ $folder_item->url($mailbox->id) }}" @if (!$folder_item->active_count) class="no-active" @endif><i class="glyphicon glyphicon-{{ $folder_item->getTypeIcon() }}"></i> <span class="folder-name">{{ $folder_item->getTypeName() }}</span>
                 
                 @if ($active_count)

@@ -3,8 +3,11 @@
 @section('body_attrs')@parent data-mailbox_id="{{ $mailbox->id }}"@endsection
 @section('body_attrs')@parent data-folder_id="{{ $folder->id }}"@endsection
 
-@if ($folder->active_count)
-    @section('title', '('.(int)$folder->getCount().') '.$folder->getTypeName().' - '.$mailbox->name)
+@php
+    $folder_count = $folder->getCount($folders);
+@endphp
+@if ($folder_count)
+    @section('title', '('.(int)$folder_count.') '.$folder->getTypeName().' - '.$mailbox->name)
 @else
     @section('title', $folder->getTypeName().' - '.$mailbox->name)
 @endif
