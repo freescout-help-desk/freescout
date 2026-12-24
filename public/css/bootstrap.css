@@ -53,10 +53,10 @@
     --fs-success-soft:    #e8f6ed;
 
     /* Alerts: soft tinted background, thin border, dark readable text */
-    --fs-alert-success-bg:     #f0fdf4;
-    --fs-alert-success-border: #bbf7d0;
-    --fs-alert-success-text:   #15803d;
-    --fs-alert-success-link:   #166534;
+    --fs-alert-success-bg:     #e3f9ea;
+    --fs-alert-success-border: #97dcae;
+    --fs-alert-success-text:   #166534;
+    --fs-alert-success-link:   #14532d;
     --fs-alert-info-bg:        #f0f7ff;
     --fs-alert-info-border:    #bde0fd;
     --fs-alert-info-text:      #1155a8;

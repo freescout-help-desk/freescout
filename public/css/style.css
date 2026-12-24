@@ -3635,7 +3635,7 @@ ul.sidebar-block-list {
     vertical-align: inherit;
 }
 .alert-floating.alert-success .glyphicon {
-    color: #53b961;
+    color: var(--fs-success);
 }
 .alert-floating.alert-danger .glyphicon {
     color: #d43f3a;
