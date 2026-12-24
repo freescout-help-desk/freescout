@@ -25,7 +25,8 @@ class SendReplyToCustomer
     {
         $conversation = $event->conversation;
 
-        $main_customer_email = $conversation->customer->getMainEmail();
+        // Custom conversations may have no customer.
+        $main_customer_email = $conversation->customer ? $conversation->customer->getMainEmail() : '';
 
         // Do not send email if this is a Phone conversation and customer has no email.
         if ($conversation->isPhone()) {
@@ -112,6 +113,11 @@ class SendReplyToCustomer
             if ($other_customer) {
                 $recipient_customer = $other_customer;
             }
+        }
+
+        // There is no one to send the reply to.
+        if (!$recipient_customer) {
+            return;
         }
 
         \App\Jobs\SendReplyToCustomer::dispatch($conversation, $replies, $recipient_customer)
