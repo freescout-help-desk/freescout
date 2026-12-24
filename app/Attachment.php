@@ -148,7 +148,7 @@ class Attachment extends Model
             $attachment->file_dir = $file_info['file_dir'];
             $attachment->size = self::getDisk()->size($file_info['file_path']);
             $attachment->save();
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             // Remove the placeholder row before checking if the file is still in use.
             self::where('id', $attachment->id)->delete();
             if (isset($file_info)) {
@@ -213,7 +213,7 @@ class Attachment extends Model
             if ($saved) {
                 \Helper::sanitizeUploadedFileData($file_path, is_resource($content) ? null : $content, self::getDiskName());
             }
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             // The caller does not know the path yet, so it can not remove the file.
             self::deleteUnusedFile($file_dir, $file_name);
             throw $e;

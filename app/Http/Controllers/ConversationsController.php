@@ -1272,6 +1272,9 @@ class ConversationsController extends Controller
                         }
                     }
 
+                    // May be left from the previous sending which has been undone.
+                    $thread->unsetMeta(Thread::META_SEPARATE_CONVERSATIONS);
+
                     \Eventy::action('thread.before_save_from_request', $thread, $request);
                     $thread->save();
 
@@ -1398,11 +1401,14 @@ class ConversationsController extends Controller
                     // Send new conversation separately to each customer.
                     if ($is_create && count($to_array) > 1 && $is_multiple) {
                         $prev_customers_ids = [];
+                        // IDs of conversations by email, needed to undo all emails.
+                        $separate_conversations = [];
                         foreach ($to_array as $i => $customer_email) {
                             // Skip first email, as conversation has already been created for it.
                             if ($i == 0) {
                                 continue;
                             }
+                            $separate_conversations[$customer_email] = null;
                             // Get customer by email.
                             $customer_tmp = Customer::getByEmail($customer_email);
                             // Skip same customers.
@@ -1440,6 +1446,7 @@ class ConversationsController extends Controller
                             \Eventy::action('thread.before_save_from_request', $thread_copy, $request);
 
                             $thread_copy->push();
+                            $separate_conversations[$customer_email] = $conversation_copy->id;
 
                             // Copy attachments.
                             if (!empty($forward_attachments_ids)) {
@@ -1448,12 +1455,13 @@ class ConversationsController extends Controller
                             }
 
                             // Events.
-                            // todo: allow to undo all emails
                             event(new UserCreatedConversation($conversation_copy, $thread_copy));
                             \Eventy::action('conversation.created_by_user_can_undo', $conversation_copy, $thread_copy);
                             // After Conversation::UNDO_TIMOUT period trigger final event.
                             \Helper::backgroundAction('conversation.created_by_user', [$conversation_copy, $thread_copy], now()->addSeconds($this->getUndoTimeout($can_undo)));
                         }
+                        $thread->setMeta(Thread::META_SEPARATE_CONVERSATIONS, $separate_conversations);
+                        $thread->save();
                     }
 
                     // Compose flash message.
@@ -1743,6 +1751,9 @@ class ConversationsController extends Controller
                     if ($thread->created_by_user_id != $user->id) {
                         $thread->edited_by_user_id = $user->id;
                         $thread->edited_at = $now;
+                    }
+                    if (empty($request->multiple_conversations)) {
+                        $thread->unsetMeta(Thread::META_SEPARATE_CONVERSATIONS);
                     }
                     \Eventy::action('thread.before_save_draft', $thread, $request);
                     $thread->save();
@@ -3731,25 +3742,56 @@ class ConversationsController extends Controller
             $conversation->threads_count--;
         }
 
+        // When a new conversation is sent separately to multiple recipients
+        // there is a separate conversation for each recipient.
+        $undo_threads_ids = [$thread->id];
+        $undo_conversations = [];
+        $separate_conversations = $thread->getMeta(Thread::META_SEPARATE_CONVERSATIONS);
+        if ($separate_conversations && $thread->state == Thread::STATE_PUBLISHED) {
+            $to = $thread->getToArray();
+            foreach ($separate_conversations as $email => $separate_conversation_id) {
+                $separate_conversation = Conversation::find($separate_conversation_id);
+                if ($separate_conversation) {
+                    $separate_threads = $separate_conversation->threads()
+                        ->whereIn('type', [Thread::TYPE_CUSTOMER, Thread::TYPE_MESSAGE, Thread::TYPE_NOTE])
+                        ->get();
+                    // Keep the conversation if something has been added to it (for example by a merge)
+                    // or if its email has been already sent.
+                    if (count($separate_threads) != 1
+                        || $separate_threads[0]->created_by_user_id != \Auth::id()
+                        || $separate_threads[0]->state != Thread::STATE_PUBLISHED
+                        || $separate_threads[0]->send_status
+                        || !\Auth::user()->can('view', $separate_conversation)
+                    ) {
+                        continue;
+                    }
+                    $undo_threads_ids[] = $separate_threads[0]->id;
+                    $undo_conversations[] = $separate_conversation;
+                }
+                $to[] = $email;
+            }
+            $thread->setTo($to);
+        }
+
         // Convert reply into draft
         $thread->state = Thread::STATE_DRAFT;
         $thread->save();
 
         // https://github.com/freescout-helpdesk/freescout/issues/3300
-        // Cancel all SendReplyToCustomer jobs for this thread.
+        // Cancel all SendReplyToCustomer jobs for undone threads.
         $jobs_to_cancel = \App\Job::where('queue', 'emails')
             ->where('payload', 'like', '{"displayName":"App\\\\\\\\Jobs\\\\\\\\SendReplyToCustomer"%')
             ->get();
 
         foreach ($jobs_to_cancel as $job) {
             $job_thread = $job->getCommandLastThread();
-            if ($job_thread && $job_thread->id == $thread->id) {
+            if ($job_thread && in_array($job_thread->id, $undo_threads_ids)) {
                 $job->delete();
             }
         }
 
         // Cancel the delayed conversation.user_replied / conversation.created_by_user
-        // action of this thread (see Helper::backgroundAction()), otherwise listeners
+        // action of undone threads (see Helper::backgroundAction()), otherwise listeners
         // of the action will be triggered for the reply which has not been sent.
         $trigger_jobs_to_cancel = \App\Job::where('queue', 'default')
             ->whereNull('reserved_at')
@@ -3765,7 +3807,7 @@ class ConversationsController extends Controller
                 continue;
             }
             $job_thread = $job->getTriggerActionThread();
-            if ($job_thread && $job_thread->id == $thread->id) {
+            if ($job_thread && in_array($job_thread->id, $undo_threads_ids)) {
                 $job->delete();
             }
         }
@@ -3801,6 +3843,15 @@ class ConversationsController extends Controller
             $folder_id = null;
         }
         $conversation->save();
+
+        // The draft contains all the recipients, so separate conversations are not needed.
+        foreach ($undo_conversations as $separate_conversation) {
+            $separate_conversation->deleteThreads();
+            $separate_conversation->delete();
+        }
+        if ($undo_conversations) {
+            $conversation->mailbox->updateFoldersCounters();
+        }
 
         // If forwarding has been undone, we need to remove newly created conversation.
         // No need to remove notifications, as they won't work if conversation does not exist.
