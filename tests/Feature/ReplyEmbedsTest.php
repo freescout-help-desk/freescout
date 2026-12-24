@@ -36,9 +36,9 @@ class ReplyEmbedsTest extends TestCase
         ]);
     }
 
-    private function upload($embedded = true)
+    private function upload($embedded = true, $file_name = 'screen.png')
     {
-        return Attachment::create('screen.png', 'image/png', Attachment::TYPE_IMAGE, 'data', null, $embedded, null, $this->user->id);
+        return Attachment::create($file_name, 'image/png', Attachment::TYPE_IMAGE, 'data', null, $embedded, null, $this->user->id);
     }
 
     private function submit($action, $body, $files = [], $extra = [], $expected_status = 'success')
@@ -354,7 +354,8 @@ class ReplyEmbedsTest extends TestCase
     public function testForwards()
     {
         $image = $this->upload();
-        $regular = $this->upload(false);
+        // A forwarded copy can reuse the removed image's path if both files have the same name.
+        $regular = $this->upload(false, 'regular.png');
         $draft = $this->submit('save_draft', 'Hello<img src="'.$image->url().'">', [$image, $regular]);
         $this->submit('send_reply', 'Hello', [$regular], [
             'thread_id' => $draft['thread_id'],
