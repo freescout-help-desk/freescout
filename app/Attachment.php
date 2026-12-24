@@ -549,6 +549,7 @@ class Attachment extends Model
 
     /**
      * Create a copy of the attachment and it's file.
+     * The copy belongs to the current user, as users can send only their own uploads.
      * Returns null if the file could not be copied.
      */
     public function duplicate($thread_id = null)
@@ -578,6 +579,9 @@ class Attachment extends Model
 
             $new_attachment = $this->replicate();
             $new_attachment->thread_id = $thread_id;
+            if (auth()->id()) {
+                $new_attachment->user_id = auth()->id();
+            }
             // Never let the copy point to the original file,
             // otherwise deleting the copy deletes the original file.
             $new_attachment->file_dir = null;

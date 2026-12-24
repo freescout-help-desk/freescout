@@ -447,9 +447,6 @@ class ConversationsController extends Controller
                     foreach ($orig_attachments as $attachment) {
                         $attachment_copy = $attachment->duplicate();
                         if ($attachment_copy) {
-                            // The copy is a fresh upload of the current user.
-                            $attachment_copy->user_id = auth()->id();
-                            $attachment_copy->save();
                             $attachments[] = $attachment_copy;
                         }
                     }
@@ -1955,11 +1952,6 @@ class ConversationsController extends Controller
                                 foreach ($thread->attachments as $attachment) {
                                     if ($request->is_forwarding == 'true') {
                                         $attachment_copy = $attachment->duplicate();
-                                        if ($attachment_copy) {
-                                            // The copy is a fresh upload of the current user.
-                                            $attachment_copy->user_id = $user->id;
-                                            $attachment_copy->save();
-                                        }
                                     } else {
                                         $attachment_copy = $attachment;
                                     }
