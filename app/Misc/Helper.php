@@ -2815,7 +2815,7 @@ class Helper
         preg_match('/Location: (.*)/i', $headers, $matches);
 
         if (isset($matches[1])) {
-            $redirected_url = trim($matches[1]);
+            $redirected_url = self::resolveRedirectUrl(trim($matches[1]), $ch);
         }
         //}
 
@@ -2829,6 +2829,21 @@ class Helper
         }
 
         return $redirected_url;
+    }
+
+    /**
+     * "Location" may be relative ("/en", "en", "//example.org/en"), in this case
+     * the absolute URL is taken from cURL, which resolves it against the requested URL.
+     * The result must be checked by checkUrlHost().
+     */
+    public static function resolveRedirectUrl($location, $ch)
+    {
+        if (parse_url($location, PHP_URL_SCHEME)) {
+            return $location;
+        }
+
+        // Empty if the response is not a 3xx redirect.
+        return (string)curl_getinfo($ch, CURLINFO_REDIRECT_URL);
     }
 
     // Returns mask or false.
