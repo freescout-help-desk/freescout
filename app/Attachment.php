@@ -199,7 +199,7 @@ class Attachment extends Model
         // of treating the resource as file content.
         try {
             \Helper::sanitizeUploadedFileData($file_path, is_resource($content) ? null : $content, self::getDiskName());
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             // The caller does not know the path yet, so it can not remove the file.
             self::deleteUnusedFile($file_dir, $file_name);
             throw $e;

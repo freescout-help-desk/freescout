@@ -2156,18 +2156,45 @@ class Helper
                 $content = $storage->get($file_path);
             }
             if ($content) {
-                // Remove comments from SVG content.
-                // https://github.com/freescout-help-desk/freescout/security/advisories/GHSA-cvr8-cw5c-5pfw
-                $content = preg_replace('/<!--(.|\s)*?-->/', '', $content);
-
-                $svg_sanitizer = new \enshrined\svgSanitize\Sanitizer();
-                $clean_content = $svg_sanitizer->sanitize($content);
-                // If XML parsing fails, remove <script> tags. Other attributes will be protected by CSP.
-                if (!$clean_content)  {
-                    $clean_content = preg_replace('#<script(.*?)>(.*?)</script>#is', '', $content);
-                }
-                $storage->put($file_path, $clean_content);
+                $storage->put($file_path, self::sanitizeSvgContent($content));
             }
+        }
+    }
+
+    /**
+     * Clean SVG content. Never throws: content which can not be cleaned
+     * is replaced with an empty string.
+     */
+    public static function sanitizeSvgContent($content)
+    {
+        $libxml_previous = libxml_use_internal_errors(true);
+
+        try {
+            // Remove comments from SVG content.
+            // https://github.com/freescout-help-desk/freescout/security/advisories/GHSA-cvr8-cw5c-5pfw
+            // Do not use (.|\s)*? here: it exhausts PCRE JIT stack on long comments.
+            $content = preg_replace('/<!--.*?-->/s', '', $content);
+            if ($content === null) {
+                throw new \Exception('Could not remove comments, PCRE error: '.preg_last_error());
+            }
+
+            $svg_sanitizer = new \enshrined\svgSanitize\Sanitizer();
+            $clean_content = $svg_sanitizer->sanitize($content);
+            // If XML parsing fails, remove <script> tags. Other attributes will be protected by CSP.
+            if (!$clean_content)  {
+                $clean_content = preg_replace('#<script(.*?)>(.*?)</script>#is', '', $content);
+            }
+
+            return (string)$clean_content;
+        } catch (\Throwable $e) {
+            // The sanitizer throws if there is no <svg> tag or nothing to parse.
+            \Helper::logException($e, '[Helper::sanitizeSvgContent()] SVG can not be sanitized, its content has been removed.');
+
+            return '';
+        } finally {
+            // The sanitizer does not restore this setting if it throws.
+            libxml_clear_errors();
+            libxml_use_internal_errors($libxml_previous);
         }
     }
 
