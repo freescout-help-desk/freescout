@@ -1747,7 +1747,7 @@ class Thread extends Model
         return $this->type == self::TYPE_MESSAGE;
     }
 
-    public static function replaceBase64ImagesWithAttachments($body, $user_id = null, $thread_id = null, &$created_ids = [], &$created_files = null)
+    public static function replaceBase64ImagesWithAttachments($body, $user_id = null, $thread_id = null, &$created_ids = [])
     {
         \Helper::setPcreBacktrackLimit();
 
@@ -1758,7 +1758,7 @@ class Thread extends Model
 
         $body = preg_replace_callback(
             "#(<img[^<>]+src=[\"'])data:image/([^;]+);base64,([^\"']+)([\"'])#",
-            function ($match) use ($user_id, $thread_id, &$created_ids, &$created_files) {
+            function ($match) use ($user_id, $thread_id, &$created_ids) {
                 $attachment = null;
                 $data = base64_decode($match[3]);
 
@@ -1776,9 +1776,6 @@ class Thread extends Model
                 }
                 if ($attachment) {
                     $created_ids[] = $attachment->id;
-                    if (is_array($created_files)) {
-                        $created_files[] = $attachment->getStorageFilePath();
-                    }
                     return $match[1].$attachment->url().$match[4];
                 } else {
                     return $match[0];

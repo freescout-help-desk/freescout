@@ -10,6 +10,7 @@ use App\Events\ConversationCustomerChanged;
 use App\Events\CustomerCreatedConversation;
 use App\Events\CustomerReplied;
 use App\Events\UserReplied;
+use App\Exceptions\AttachmentStorageException;
 use App\Jobs\SendEmailReplyError;
 use App\Mailbox;
 use App\Misc\Mail;
@@ -1455,7 +1456,11 @@ class FetchEmails extends Command
             } catch (\Exception $e_seen) {
                 $this->logError('Could not mark message as seen: '.$e_seen->getMessage());
             }
-            $this->logError(\Helper::formatException($e));
+            if ($e instanceof AttachmentStorageException) {
+                $this->logAttachmentStorageError($e, $message, $mailbox);
+            } else {
+                $this->logError(\Helper::formatException($e));
+            }
         }
     }
 
@@ -1588,7 +1593,7 @@ class FetchEmails extends Command
         }
     }
 
-    public function logError($message)
+    public function logError($message, $properties = [])
     {
         $this->error('['.date('Y-m-d H:i:s').'] '.$message);
 
@@ -1602,12 +1607,75 @@ class FetchEmails extends Command
                 ->withProperties([
                     'error'   => $message,
                     'mailbox' => $mailbox_name,
-                ])
+                ] + $properties)
                 ->useLog(\App\ActivityLog::NAME_EMAILS_FETCHING)
                 ->log(\App\ActivityLog::DESCRIPTION_EMAILS_FETCHING_ERROR);
         } catch (\Exception $e) {
             // Do nothing
         }
+    }
+
+    /**
+     * Log an email which has not been imported because its attachments could not be stored,
+     * along with the command to import it again.
+     * https://github.com/freescout-help-desk/freescout/issues/5982
+     */
+    public function logAttachmentStorageError($e, $message, $mailbox)
+    {
+        // Emails fetched via POP3 have no permanent IDs.
+        // They are imported by the next fetching, as they are not marked as seen on the server.
+        $properties = [];
+        if ($this->mailbox && $this->mailbox->in_protocol == Mailbox::IN_PROTOCOL_IMAP) {
+            $properties = $this->getRetryProperties($message, $mailbox);
+        }
+
+        // The message is always the same, the reason is in the App Logs.
+        $this->logError($e->getMessage(), $properties);
+
+        // Send an alert only once, until attachments are stored again.
+        if (\Option::get('alert_fetch') && !\Option::get('alert_attachment_storage_sent', false, true, false)) {
+            \Option::set('alert_attachment_storage_sent', true);
+
+            $text = 'An email has not been imported because its attachments could not be stored. Please check the attachments storage and <a href="'.route('logs', ['name' => 'fetch_errors']).'">fetching logs</a>: they contain a command to import each such email again.';
+            if (!empty($properties['retry_command'])) {
+                $text .= '<br/><br/>Command for this email:<br/>'.htmlspecialchars($properties['retry_command']);
+            }
+            \MailHelper::sendAlertMail($text, 'Attachment Storage Problems');
+        }
+    }
+
+    /**
+     * Data allowing to find the email on the mail server and to import it again.
+     */
+    public function getRetryProperties($message, $mailbox)
+    {
+        try {
+            $folder_path = $message->getFolderPath();
+            // Select the folder again to get its UIDVALIDITY.
+            $status = $message->getClient()->openFolder($folder_path, true);
+        } catch (\Exception $e) {
+            \Helper::logException($e, '[FetchEmails::getRetryProperties()]');
+            return [];
+        }
+        if (empty($status['uidvalidity'])) {
+            return [];
+        }
+
+        $properties = [
+            'source_mailbox_id'      => $this->mailbox->id,
+            'destination_mailbox_id' => $mailbox->id,
+            'imap_folder'            => \Helper::mbConvertEncoding($folder_path, 'UTF-8', 'UTF7-IMAP'),
+            'imap_uidvalidity'       => $status['uidvalidity'],
+            'imap_uid'               => (int)$message->getUid(),
+        ];
+        $properties['retry_command'] = 'php artisan freescout:retry-email'
+            .' --mailbox='.$properties['source_mailbox_id']
+            .' --folder='.escapeshellarg($properties['imap_folder'])
+            .' --uidvalidity='.$properties['imap_uidvalidity']
+            .' --uid='.$properties['imap_uid']
+            .' --destination='.$properties['destination_mailbox_id'];
+
+        return $properties;
     }
 
     /**
@@ -1883,11 +1951,9 @@ class FetchEmails extends Command
         }
         // Set folder id
         $conversation->updateFolder();
-        $conversation->save();
 
         // Thread
         $thread = new Thread();
-        $thread->conversation_id = $conversation->id;
         $thread->user_id = $conversation->user_id;
         $thread->type = Thread::TYPE_CUSTOMER;
         $thread->status = $conversation->status;
@@ -1919,32 +1985,7 @@ class FetchEmails extends Command
             // The rest of the bounce data is saved later in saveBounceData().
             $thread->updateSendStatusData(['is_bounce' => true]);
         }
-        try {
-            $this->saveThreadWithInlineImages($thread, null);
-        } catch (\Exception $e) {
-            // Could not save thread.
-            // https://github.com/freescout-helpdesk/freescout/issues/3186
-            if ($new) {
-                $conversation->deleteForever();
-            }
-            throw $e;
-        }
-
-        $saved_attachments = $this->saveAttachments($attachments, $thread->id);
-        if ($saved_attachments) {
-
-            // After attachments saved to the disk we can replace cids in body (for PLAIN and HTML body)
-            $thread->body = $this->replaceCidsWithAttachmentUrls($thread->body, $saved_attachments, $conversation, $prev_has_attachments);
-
-            foreach ($saved_attachments as $saved_attachment) {
-                if (!$saved_attachment['attachment']->embedded) {
-                    $thread->has_attachments = true;
-                    break;
-                }
-            }
-
-            $thread->save();
-        }
+        $this->saveConversationThread($conversation, $thread, $attachments, $prev_has_attachments);
 
         // Update conversation here if needed.
         if ($new) {
@@ -2065,17 +2106,12 @@ class FetchEmails extends Command
         $new_status = ($mailbox->ticket_status == Mailbox::TICKET_STATUS_KEEP_CURRENT ? $conversation->status : $mailbox->ticket_status);
         if ($new_status != $prev_status) {
             $conversation->setStatus($new_status, $user, $update_folder = false);
-            \Eventy::action('conversation.status_changed', $conversation, $user, true, $prev_status);
         }
         $conversation->last_reply_at = $now;
         $conversation->last_reply_from = Conversation::PERSON_USER;
         $conversation->user_updated_at = $now;
         // Set folder id
         $conversation->updateFolder();
-        $conversation->save();
-
-        // Update folders counters
-        $conversation->mailbox->updateFoldersCounters();
 
         // Set CC for the thread to send user reply to CCed emails also.
         if ($conv_cc) {
@@ -2084,7 +2120,6 @@ class FetchEmails extends Command
 
         // Thread
         $thread = new Thread();
-        $thread->conversation_id = $conversation->id;
         $thread->user_id = $conversation->user_id;
         $thread->type = Thread::TYPE_MESSAGE;
         $thread->status = $conversation->status;
@@ -2103,21 +2138,13 @@ class FetchEmails extends Command
         $thread->created_by_user_id = $user_id;
         $thread->created_at = $now;
         $thread->updated_at = $now;
-        $this->saveThreadWithInlineImages($thread, $user_id);
+        $this->saveConversationThread($conversation, $thread, $attachments, $prev_has_attachments, $user_id);
 
-        $saved_attachments = $this->saveAttachments($attachments, $thread->id);
-        if ($saved_attachments) {
-            // After attachments saved to the disk we can replace cids in body (for PLAIN and HTML body)
-            $thread->body = $this->replaceCidsWithAttachmentUrls($thread->body, $saved_attachments, $conversation, $prev_has_attachments);
+        // Update folders counters
+        $conversation->mailbox->updateFoldersCounters();
 
-            foreach ($saved_attachments as $saved_attachment) {
-                if (!$saved_attachment['attachment']->embedded) {
-                    $thread->has_attachments = true;
-                    break;
-                }
-            }
-
-            $thread->save();
+        if ($new_status != $prev_status) {
+            \Eventy::action('conversation.status_changed', $conversation, $user, true, $prev_status);
         }
 
         event(new UserReplied($conversation, $thread));
@@ -2126,56 +2153,106 @@ class FetchEmails extends Command
         return $thread;
     }
 
-    private function saveThreadWithInlineImages($thread, $user_id)
+    /**
+     * Save the conversation and the thread along with the attachments: either everything or nothing.
+     * Otherwise if an attachment can not be stored, the conversation contains an incomplete message.
+     * https://github.com/freescout-help-desk/freescout/issues/5982
+     */
+    protected function saveConversationThread($conversation, $thread, $attachments, $prev_has_attachments, $user_id = null)
     {
-        if (stripos((string) $thread->body, 'data:image/') === false) {
-            $thread->save();
+        $saved_attachments = [];
+        $attachment_ids = [];
+        $image_ids = [];
 
-            return;
-        }
-
-        // Convert inline images before the first INSERT, then link them to the new thread.
-        $files = [];
         try {
-            \DB::transaction(function () use ($thread, $user_id, &$files) {
-                $image_ids = [];
-                $thread->body = Thread::replaceBase64ImagesWithAttachments($thread->body, $user_id, null, $image_ids, $files);
+            // Attachments are stored before starting the transaction, as uploading files
+            // to a remote storage may be slow and the conversation must not be locked all that time.
+            try {
+                $saved_attachments = $this->saveAttachments($attachments, null);
+                foreach ($saved_attachments as $saved_attachment) {
+                    $attachment_ids[] = $saved_attachment['attachment']->id;
+                }
+                if ($saved_attachments) {
+                    // After attachments saved to the disk we can replace cids in body (for PLAIN and HTML body)
+                    $thread->body = $this->replaceCidsWithAttachmentUrls($thread->body, $saved_attachments, $conversation, $prev_has_attachments);
+                }
+                $thread->body = Thread::replaceBase64ImagesWithAttachments($thread->body, $user_id, null, $image_ids);
+            } catch (\Throwable $e) {
+                \Helper::logException($e, '[FetchEmails::saveConversationThread()]');
+                throw new AttachmentStorageException('Attachment storage failed', 0, $e);
+            }
+
+            foreach ($saved_attachments as $saved_attachment) {
+                if (!$saved_attachment['attachment']->embedded) {
+                    $thread->has_attachments = true;
+                    break;
+                }
+            }
+
+            $all_ids = array_merge($attachment_ids, $image_ids);
+            \DB::transaction(function () use ($conversation, $thread, $all_ids) {
+                $conversation->save();
+
+                $thread->conversation_id = $conversation->id;
                 $thread->save();
-                if ($image_ids) {
-                    Attachment::whereIn('id', $image_ids)->update(['thread_id' => $thread->id]);
+
+                if ($all_ids) {
+                    Attachment::whereIn('id', $all_ids)->update(['thread_id' => $thread->id]);
                 }
             });
         } catch (\Throwable $e) {
-            // After rollback the attachment rows are gone but the files remain.
-            if ($files) {
-                Attachment::getDisk()->delete($files);
-            }
+            $this->deleteSavedAttachments(array_merge($attachment_ids, $image_ids));
             throw $e;
+        }
+
+        // Attachments are stored successfully, so the next problem needs a new alert.
+        if ($all_ids && \Option::get('alert_attachment_storage_sent', false, true, false)) {
+            \Option::set('alert_attachment_storage_sent', false);
         }
     }
 
     /**
-     * Save attachments from email.
+     * Delete attachments saved by the import which has failed.
+     */
+    protected function deleteSavedAttachments($attachment_ids)
+    {
+        try {
+            Attachment::deleteByIds($attachment_ids);
+        } catch (\Exception $e) {
+            // The original error is more important.
+            \Helper::logException($e, '[FetchEmails::deleteSavedAttachments()]');
+        }
+    }
+
+    /**
+     * Save attachments from email. If one of them can not be saved, none is kept.
      *
-     * @param array $attachments
-     * @param int   $thread_id
+     * @param array    $attachments
+     * @param int|null $thread_id
      *
-     * @return bool
+     * @return array
      */
     public function saveAttachments($email_attachments, $thread_id)
     {
         $created_attachments = [];
+        $created_ids = [];
         foreach ($email_attachments as $email_attachment) {
-            $created_attachment = Attachment::create(
-                $this->processAttachmentName($email_attachment->getName()),
-                $email_attachment->getMimeType(),
-                Attachment::typeNameToInt($email_attachment->getType()),
-                $email_attachment->getContent(),
-                $uploaded_file = '',
-                $embedded = false,
-                $thread_id
-            );
+            try {
+                $created_attachment = Attachment::create(
+                    $this->processAttachmentName($email_attachment->getName()),
+                    $email_attachment->getMimeType(),
+                    Attachment::typeNameToInt($email_attachment->getType()),
+                    $email_attachment->getContent(),
+                    $uploaded_file = '',
+                    $embedded = false,
+                    $thread_id
+                );
+            } catch (\Throwable $e) {
+                $this->deleteSavedAttachments($created_ids);
+                throw $e;
+            }
             if ($created_attachment) {
+                $created_ids[] = $created_attachment->id;
                 $created_attachments[] = [
                     'imap_attachment' => $email_attachment,
                     'attachment'      => $created_attachment,
@@ -2618,8 +2695,8 @@ class FetchEmails extends Command
             && $conversation->has_attachments
             && !$prev_has_attachments
         ) {
+            // The conversation is saved later along with the thread.
             $conversation->has_attachments = false;
-            $conversation->save();
         }
 
         return $body;
