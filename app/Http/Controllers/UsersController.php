@@ -119,6 +119,11 @@ class UsersController extends Controller
         // Set system timezone.
         $user->timezone = config('app.timezone') ?: User::DEFAULT_TIMEZONE;
         $user = \Eventy::filter('user.create_save', $user, $request);
+        // A creator who can see only assigned conversations must not be able
+        // to get around this restriction by creating a new user.
+        if ($auth_user->canSeeOnlyAssignedConversations()) {
+            $user->addPermission(User::PERM_ONLY_ASSIGNED_TICKETS, $save = false);
+        }
         $user->save();
 
         $mailbox_ids = $request->mailboxes ?: [];
