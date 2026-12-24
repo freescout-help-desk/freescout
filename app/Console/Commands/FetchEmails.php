@@ -10,7 +10,7 @@ use App\Events\ConversationCustomerChanged;
 use App\Events\CustomerCreatedConversation;
 use App\Events\CustomerReplied;
 use App\Events\UserReplied;
-use App\Exceptions\AttachmentStorageException;
+use App\Exceptions\EmailImportException;
 use App\Jobs\SendEmailReplyError;
 use App\Mailbox;
 use App\Misc\Mail;
@@ -118,6 +118,16 @@ class FetchEmails extends Command
     public $extra_import = [];
 
     /**
+     * UIDVALIDITY of the fetched IMAP folders of the current mailbox: path => value.
+     */
+    protected $uidvalidities = [];
+
+    /**
+     * Lock file, see lock().
+     */
+    protected $lock;
+
+    /**
      * Page size when requesting emails from mail server.
      */
     const PAGE_SIZE = 300;
@@ -150,6 +160,54 @@ class FetchEmails extends Command
      * @return mixed
      */
     public function handle()
+    {
+        if (!$this->lock(LOCK_SH)) {
+            $this->line('['.date('Y-m-d H:i:s').'] freescout:retry-email command is running at the moment. Skipping fetching.');
+            return;
+        }
+
+        try {
+            $this->fetchMailboxes();
+        } finally {
+            $this->unlock();
+        }
+    }
+
+    /**
+     * Several fetchings may work at the same time (see --mailboxes), so they take a shared lock.
+     * freescout:retry-email takes an exclusive one.
+     *
+     * Cache locks are not available for the default "file" cache driver. The file lock
+     * is also released by the OS if the process is killed.
+     */
+    protected function lock($type)
+    {
+        $path = storage_path('framework/fetch-emails.lock');
+        // The file may belong to another system user, reading is enough to lock it.
+        $this->lock = @fopen($path, 'ce') ?: @fopen($path, 're');
+        if (!$this->lock) {
+            // Fetching must work even if the lock is not available.
+            \Log::error('[FetchEmails::lock()] Could not open the file: '.$path);
+            return true;
+        }
+
+        if (!flock($this->lock, $type | LOCK_NB, $busy) && $busy) {
+            $this->unlock();
+            return false;
+        }
+        return true;
+    }
+
+    protected function unlock()
+    {
+        if ($this->lock) {
+            flock($this->lock, LOCK_UN);
+            fclose($this->lock);
+            $this->lock = null;
+        }
+    }
+
+    protected function fetchMailboxes()
     {
         $now = time();
         $successfully = true;
@@ -296,6 +354,7 @@ class FetchEmails extends Command
     public function fetch($mailbox)
     {
         $no_charset = false;
+        $this->uidvalidities = [];
 
         $client = \MailHelper::getMailboxClient($mailbox);
 
@@ -394,6 +453,10 @@ class FetchEmails extends Command
             // the unseen set between pages and shifting forPage() — a separate,
             // pre-existing drift (#4047), not addressed here.
             try {
+                if ($mailbox->in_protocol == Mailbox::IN_PROTOCOL_IMAP) {
+                    // The folder has to be selected before searching anyway, so this is not an extra request.
+                    $this->setUidvalidity($folder, $client->openFolder($folder->path, true));
+                }
                 $count_query = $folder->query()->since(now()->subDays($this->option('days')))->leaveUnread();
                 if ($unseen) {
                     $count_query->unseen();
@@ -600,6 +663,10 @@ class FetchEmails extends Command
 
     public function processMessage($message, $message_id, $mailbox, $mailboxes, $extra = false)
     {
+        $user = null;
+        $message_from_customer = true;
+        $from_header_value = '';
+
         try {
 
             // From - $from is the plain text email.
@@ -1456,8 +1523,11 @@ class FetchEmails extends Command
             } catch (\Exception $e_seen) {
                 $this->logError('Could not mark message as seen: '.$e_seen->getMessage());
             }
-            if ($e instanceof AttachmentStorageException) {
-                $this->logAttachmentStorageError($e, $message, $mailbox);
+            if ($e instanceof EmailImportException) {
+                $this->logImportError($e, $message, $mailbox);
+                if (!$message_from_customer && $user && $e->getMessage() != EmailImportException::UNKNOWN) {
+                    $this->sendImportErrorToUser($from_header_value, $user, $message_id, $mailbox);
+                }
             } else {
                 $this->logError(\Helper::formatException($e));
             }
@@ -1616,64 +1686,107 @@ class FetchEmails extends Command
     }
 
     /**
-     * Log an email which has not been imported because its attachments could not be stored,
-     * along with the command to import it again.
+     * Log an email which could not be imported along with the data needed to import it again.
      * https://github.com/freescout-help-desk/freescout/issues/5982
      */
-    public function logAttachmentStorageError($e, $message, $mailbox)
+    public function logImportError($e, $message, $mailbox)
     {
-        // Emails fetched via POP3 have no permanent IDs.
-        // They are imported by the next fetching, as they are not marked as seen on the server.
-        $properties = [];
-        if ($this->mailbox && $this->mailbox->in_protocol == Mailbox::IN_PROTOCOL_IMAP) {
-            $properties = $this->getRetryProperties($message, $mailbox);
-        }
+        $properties = $this->getRetryProperties($message, $mailbox, $e->getMessage() != EmailImportException::UNKNOWN);
 
         // The message is always the same, the reason is in the App Logs.
         $this->logError($e->getMessage(), $properties);
 
-        // Send an alert only once, until attachments are stored again.
-        if (\Option::get('alert_fetch') && !\Option::get('alert_attachment_storage_sent', false, true, false)) {
-            \Option::set('alert_attachment_storage_sent', true);
+        if ($e->getMessage() != EmailImportException::ATTACHMENTS) {
+            return;
+        }
+
+        try {
+            // Send an alert only once, until attachments are stored again.
+            if (!\Option::get('alert_fetch') || \Option::get('alert_attachment_storage_sent', false, true, false)) {
+                return;
+            }
 
             $text = 'An email has not been imported because its attachments could not be stored. Please check the attachments storage and <a href="'.route('logs', ['name' => 'fetch_errors']).'">fetching logs</a>: they contain a command to import each such email again.';
             if (!empty($properties['retry_command'])) {
                 $text .= '<br/><br/>Command for this email:<br/>'.htmlspecialchars($properties['retry_command']);
             }
             \MailHelper::sendAlertMail($text, 'Attachment Storage Problems');
+
+            // Only after the alert has been queued, otherwise nobody would be alerted.
+            \Option::set('alert_attachment_storage_sent', true);
+        } catch (\Throwable $e_alert) {
+            \Helper::logException($e_alert, '[FetchEmails::logImportError()] Alert has not been sent.');
+        }
+    }
+
+    /**
+     * Tell the user that the reply sent by email has not been imported.
+     */
+    protected function sendImportErrorToUser($email, $user, $message_id, $mailbox)
+    {
+        // The same email is processed by each fetching if all emails are fetched, not only unread ones.
+        $cache_key = 'import_error_sent_'.md5($mailbox->id.'_'.$message_id);
+
+        try {
+            if (\Cache::has($cache_key)) {
+                return;
+            }
+            SendEmailReplyError::dispatch($email, $user, $mailbox, __("Your reply could not be saved and has not been sent. Your administrator can import it again."))->onQueue('emails');
+            \Cache::put($cache_key, true, now()->addDays(30));
+        } catch (\Throwable $e) {
+            \Helper::logException($e, '[FetchEmails::sendImportErrorToUser()]');
+        }
+    }
+
+    /**
+     * Remember UIDVALIDITY returned by the mail server when the folder was selected.
+     */
+    protected function setUidvalidity($folder, $status)
+    {
+        if (is_array($status) && !empty($status['uidvalidity'])) {
+            $this->uidvalidities[$folder->path] = (int)$status['uidvalidity'];
         }
     }
 
     /**
      * Data allowing to find the email on the mail server and to import it again.
+     * The command is added only if everything it needs is known.
      */
-    public function getRetryProperties($message, $mailbox)
+    public function getRetryProperties($message, $mailbox, $add_command = true)
     {
-        try {
-            $folder_path = $message->getFolderPath();
-            // Select the folder again to get its UIDVALIDITY.
-            $status = $message->getClient()->openFolder($folder_path, true);
-        } catch (\Exception $e) {
-            \Helper::logException($e, '[FetchEmails::getRetryProperties()]');
-            return [];
-        }
-        if (empty($status['uidvalidity'])) {
-            return [];
+        $properties = [
+            'source_mailbox_id'      => $this->mailbox->id ?? $mailbox->id,
+            'destination_mailbox_id' => $mailbox->id,
+        ];
+
+        // Emails fetched via POP3 have no permanent IDs.
+        // They are imported by the next fetching, as they are not marked as seen on the server.
+        if (($this->mailbox ?: $mailbox)->in_protocol != Mailbox::IN_PROTOCOL_IMAP) {
+            return $properties;
         }
 
-        $properties = [
-            'source_mailbox_id'      => $this->mailbox->id,
-            'destination_mailbox_id' => $mailbox->id,
-            'imap_folder'            => \Helper::mbConvertEncoding($folder_path, 'UTF-8', 'UTF7-IMAP'),
-            'imap_uidvalidity'       => $status['uidvalidity'],
-            'imap_uid'               => (int)$message->getUid(),
-        ];
-        $properties['retry_command'] = 'php artisan freescout:retry-email'
-            .' --mailbox='.$properties['source_mailbox_id']
-            .' --folder='.escapeshellarg($properties['imap_folder'])
-            .' --uidvalidity='.$properties['imap_uidvalidity']
-            .' --uid='.$properties['imap_uid']
-            .' --destination='.$properties['destination_mailbox_id'];
+        $properties['imap_uid'] = (int)$message->getUid();
+        try {
+            $folder_path = $message->getFolderPath();
+        } catch (\TypeError $e) {
+            // The path is empty if the connection to the mail server has been lost.
+            return $properties;
+        }
+        $properties['imap_folder'] = \Helper::mbConvertEncoding($folder_path, 'UTF-8', 'UTF7-IMAP');
+        // The server is not asked again, as the connection may be the reason of the error.
+        if (!empty($this->uidvalidities[$folder_path])) {
+            $properties['imap_uidvalidity'] = $this->uidvalidities[$folder_path];
+        }
+
+        if ($add_command && $properties['imap_uid'] && !empty($properties['imap_uidvalidity'])) {
+            // escapeshellarg() removes non-ASCII characters if the locale is not UTF-8.
+            $properties['retry_command'] = 'php artisan freescout:retry-email'
+                .' --mailbox='.$properties['source_mailbox_id']
+                ." --folder='".str_replace("'", "'\\''", $properties['imap_folder'])."'"
+                .' --uidvalidity='.$properties['imap_uidvalidity']
+                .' --uid='.$properties['imap_uid']
+                .' --destination='.$properties['destination_mailbox_id'];
+        }
 
         return $properties;
     }
@@ -2164,63 +2277,150 @@ class FetchEmails extends Command
         $attachment_ids = [];
         $image_ids = [];
 
+        // Attachments are stored before starting the transaction, as uploading files
+        // to a remote storage may be slow and the conversation must not be locked all that time.
         try {
-            // Attachments are stored before starting the transaction, as uploading files
-            // to a remote storage may be slow and the conversation must not be locked all that time.
-            try {
-                $saved_attachments = $this->saveAttachments($attachments, null);
-                foreach ($saved_attachments as $saved_attachment) {
-                    $attachment_ids[] = $saved_attachment['attachment']->id;
-                }
-                if ($saved_attachments) {
-                    // After attachments saved to the disk we can replace cids in body (for PLAIN and HTML body)
-                    $thread->body = $this->replaceCidsWithAttachmentUrls($thread->body, $saved_attachments, $conversation, $prev_has_attachments);
-                }
-                $thread->body = Thread::replaceBase64ImagesWithAttachments($thread->body, $user_id, null, $image_ids);
-            } catch (\Throwable $e) {
-                \Helper::logException($e, '[FetchEmails::saveConversationThread()]');
-                throw new AttachmentStorageException('Attachment storage failed', 0, $e);
-            }
-
+            $saved_attachments = $this->saveAttachments($attachments, null);
             foreach ($saved_attachments as $saved_attachment) {
-                if (!$saved_attachment['attachment']->embedded) {
-                    $thread->has_attachments = true;
-                    break;
-                }
+                $attachment_ids[] = $saved_attachment['attachment']->id;
+            }
+            if ($saved_attachments) {
+                // After attachments saved to the disk we can replace cids in body (for PLAIN and HTML body)
+                $thread->body = $this->replaceCidsWithAttachmentUrls($thread->body, $saved_attachments, $conversation, $prev_has_attachments);
+            }
+            $thread->body = Thread::replaceBase64ImagesWithAttachments($thread->body, $user_id, null, $image_ids);
+        } catch (\Throwable $e) {
+            \Helper::logException($e, '[FetchEmails::saveConversationThread()]');
+            $this->deleteSavedAttachments(array_merge($attachment_ids, $image_ids));
+            throw new EmailImportException($e instanceof \PDOException ? EmailImportException::DATABASE : EmailImportException::ATTACHMENTS, 0, $e);
+        }
+
+        foreach ($saved_attachments as $saved_attachment) {
+            if (!$saved_attachment['attachment']->embedded) {
+                $thread->has_attachments = true;
+                break;
+            }
+        }
+
+        $attachment_ids = array_merge($attachment_ids, $image_ids);
+        $this->saveToDatabase($conversation, $thread, $attachment_ids);
+
+        // Attachments are stored successfully, so the next problem needs a new alert.
+        try {
+            if ($attachment_ids && \Option::get('alert_attachment_storage_sent', false, true, false)) {
+                \Option::set('alert_attachment_storage_sent', false);
+            }
+        } catch (\Throwable $e) {
+            // The email is already saved.
+            \Helper::logException($e, '[FetchEmails::saveConversationThread()]');
+        }
+    }
+
+    /**
+     * Save the conversation and the thread in one transaction and link the stored attachments to them.
+     * The attachments are deleted only if it is certain that the email has not been saved.
+     */
+    protected function saveToDatabase($conversation, $thread, $attachment_ids)
+    {
+        $level = \DB::transactionLevel();
+        $committing = false;
+
+        try {
+            \DB::beginTransaction();
+
+            // save() returns false if saving has been cancelled by a listener.
+            if (!$conversation->save()) {
+                throw new \RuntimeException('Conversation has not been saved');
+            }
+            $thread->conversation_id = $conversation->id;
+            if (!$thread->save()) {
+                throw new \RuntimeException('Thread has not been saved');
+            }
+            if ($attachment_ids) {
+                Attachment::whereIn('id', $attachment_ids)->update(['thread_id' => $thread->id]);
             }
 
-            $all_ids = array_merge($attachment_ids, $image_ids);
-            \DB::transaction(function () use ($conversation, $thread, $all_ids) {
-                $conversation->save();
-
-                $thread->conversation_id = $conversation->id;
-                $thread->save();
-
-                if ($all_ids) {
-                    Attachment::whereIn('id', $all_ids)->update(['thread_id' => $thread->id]);
-                }
-            });
+            $committing = true;
+            \DB::commit();
+            return;
         } catch (\Throwable $e) {
-            $this->deleteSavedAttachments(array_merge($attachment_ids, $image_ids));
+            // Processed below.
+        }
+
+        $connected = $this->isDbConnected();
+        $this->closeTransaction($level);
+        $exists = null;
+        try {
+            // Another process may have imported the same email in the meantime.
+            $exists = Thread::where('message_id', $thread->message_id)->useWritePdo()->value('id');
+        } catch (\Throwable $e_exists) {
+            $connected = false;
+        }
+
+        // An error before the commit always means that nothing has been saved.
+        if ($committing) {
+            if ($exists && $exists == $thread->id) {
+                // The error occurred after the commit, for example in a listener.
+                \Helper::logException($e, '[FetchEmails::saveToDatabase()] The email has been saved.');
+                return;
+            }
+            if (!$connected) {
+                \Helper::logException($e, '[FetchEmails::saveToDatabase()] Attachments are kept, IDs: '.implode(', ', $attachment_ids).'.');
+                throw new EmailImportException(EmailImportException::UNKNOWN, 0, $e);
+            }
+        }
+
+        $this->deleteSavedAttachments($attachment_ids);
+
+        if ($exists) {
             throw $e;
         }
 
-        // Attachments are stored successfully, so the next problem needs a new alert.
-        if ($all_ids && \Option::get('alert_attachment_storage_sent', false, true, false)) {
-            \Option::set('alert_attachment_storage_sent', false);
+        \Helper::logException($e, '[FetchEmails::saveToDatabase()]');
+        throw new EmailImportException(EmailImportException::DATABASE, 0, $e);
+    }
+
+    /**
+     * DB::select() can not be used here, as it reconnects automatically.
+     */
+    protected function isDbConnected()
+    {
+        try {
+            return (bool)\DB::connection()->getPdo()->query('SELECT 1');
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
+     * Roll back the failed transaction, so that the next emails can be saved.
+     */
+    protected function closeTransaction($level)
+    {
+        try {
+            if (\DB::transactionLevel() > $level) {
+                \DB::rollBack($level);
+            }
+        } catch (\Throwable $e) {
+            // The connection has been lost, so the server rolls back the transaction.
+            try {
+                \DB::reconnect();
+            } catch (\Throwable $e_reconnect) {
+                \Helper::logException($e_reconnect, '[FetchEmails::closeTransaction()]');
+            }
         }
     }
 
     /**
      * Delete attachments saved by the import which has failed.
      */
-    protected function deleteSavedAttachments($attachment_ids)
+    protected function deleteSavedAttachments($attachment_ids, $thread_id = null)
     {
         try {
-            Attachment::deleteByIds($attachment_ids);
-        } catch (\Exception $e) {
+            Attachment::deleteUnused($attachment_ids, $thread_id);
+        } catch (\Throwable $e) {
             // The original error is more important.
-            \Helper::logException($e, '[FetchEmails::deleteSavedAttachments()]');
+            \Helper::logException($e, '[FetchEmails::deleteSavedAttachments()] Attachment IDs: '.implode(', ', $attachment_ids).'.');
         }
     }
 
@@ -2248,7 +2448,7 @@ class FetchEmails extends Command
                     $thread_id
                 );
             } catch (\Throwable $e) {
-                $this->deleteSavedAttachments($created_ids);
+                $this->deleteSavedAttachments($created_ids, $thread_id);
                 throw $e;
             }
             if ($created_attachment) {

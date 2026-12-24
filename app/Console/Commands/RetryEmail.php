@@ -54,9 +54,7 @@ class RetryEmail extends FetchEmails
             return 1;
         }
 
-        // Mutex of the scheduled freescout:fetch-emails command.
-        $mutex_name = \Cache::get('fetch_mutex_name');
-        if ($mutex_name && \Cache::has($mutex_name)) {
+        if (!$this->lock(LOCK_EX)) {
             $this->error('Emails are being fetched at the moment. Please try again when fetching finishes');
             return 1;
         }
@@ -67,6 +65,8 @@ class RetryEmail extends FetchEmails
             $this->retry($mailbox, $uidvalidity, $uid);
         } catch (\Throwable $e) {
             $this->logError(\Helper::formatException($e));
+        } finally {
+            $this->unlock();
         }
 
         // Same as in freescout:fetch-emails.
@@ -92,6 +92,7 @@ class RetryEmail extends FetchEmails
             $this->fail('UIDVALIDITY of the folder has changed, the email can not be found by its UID');
             return;
         }
+        $this->setUidvalidity($folder, $status);
 
         // The mailbox to which freescout:fetch-emails saves emails from this folder.
         $default_destination = \Eventy::filter('fetch_emails.mailbox_to_save_message', $mailbox, $folder);

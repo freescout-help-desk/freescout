@@ -227,6 +227,26 @@ class Attachment extends Model
     }
 
     /**
+     * Delete attachments of an email which could not be imported.
+     * Rows are deleted first: an extra file does less harm than an attachment without a file.
+     */
+    public static function deleteUnused($ids, $thread_id = null)
+    {
+        // Attachments could have been linked to another thread in the meantime.
+        $attachments = self::whereIn('id', $ids)->where('thread_id', $thread_id)->get();
+        if (!count($attachments)) {
+            return;
+        }
+        self::whereIn('id', $attachments->pluck('id'))->where('thread_id', $thread_id)->delete();
+
+        foreach ($attachments as $attachment) {
+            if ($attachment->file_dir) {
+                self::deleteUnusedFile($attachment->file_dir, $attachment->file_name);
+            }
+        }
+    }
+
+    /**
      * Remove a file which has been written but is not used by any attachment.
      */
     protected static function deleteUnusedFile($file_dir, $file_name)
@@ -236,8 +256,12 @@ class Attachment extends Model
             if (self::where('file_dir', $file_dir)->where('file_name', $file_name)->exists()) {
                 return;
             }
-            self::getDisk()->delete(self::DIRECTORY.DIRECTORY_SEPARATOR.$file_dir.$file_name);
-        } catch (\Exception $e) {
+            $file_path = self::DIRECTORY.DIRECTORY_SEPARATOR.$file_dir.$file_name;
+            // delete() also returns false if there is no file.
+            if (!self::getDisk()->delete($file_path) && self::getDisk()->exists($file_path)) {
+                throw new \RuntimeException('Could not delete attachment file: '.$file_path);
+            }
+        } catch (\Throwable $e) {
             \Helper::logException($e, '[Attachment::deleteUnusedFile()]');
         }
     }
