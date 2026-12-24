@@ -1465,6 +1465,9 @@ class ConversationsController extends Controller
                         }
                         $thread->setMeta(Thread::META_SEPARATE_CONVERSATIONS, $separate_conversations);
                         $thread->save();
+
+                        // Count the conversations created above.
+                        $conversation->mailbox->updateFoldersCounters();
                     }
 
                     // Compose flash message.
@@ -3842,7 +3845,6 @@ class ConversationsController extends Controller
             $conversation->state = Thread::STATE_DRAFT;
 
             $conversation->updateFolder();
-            $conversation->mailbox->updateFoldersCounters();
             $folder_id = null;
         }
         $conversation->save();
@@ -3852,7 +3854,8 @@ class ConversationsController extends Controller
             $separate_conversation->deleteThreads();
             $separate_conversation->delete();
         }
-        if ($undo_conversations) {
+        // Must be done after saving the conversation.
+        if ($thread->first || $undo_conversations) {
             $conversation->mailbox->updateFoldersCounters();
         }
 
