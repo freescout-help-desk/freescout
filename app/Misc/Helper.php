@@ -3237,6 +3237,25 @@ class Helper
         return in_array(app()->getLocale(), config("app.locales_rtl") ?? []);
     }
 
+    /**
+     * Universal iconv(): converts a string from one charset to another.
+     * Returns the original string if it can not be converted.
+     */
+    public static function iconv($str, $from, $to = 'UTF-8')
+    {
+        $result = false;
+
+        if (function_exists('iconv')) {
+            try {
+                $result = iconv($from, $to.'//IGNORE', $str);
+            } catch (\Exception $e) {
+                $result = @iconv($from, $to, $str);
+            }
+        }
+
+        return $result === false ? $str : $result;
+    }
+
     public static function phoneToNumeric($phone)
     {
         $phone = preg_replace("/[^0-9]/", '', $phone);
