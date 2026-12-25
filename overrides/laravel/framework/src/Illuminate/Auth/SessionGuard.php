@@ -494,7 +494,19 @@ class SessionGuard implements StatefulGuard, SupportsBasicAuth
      */
     protected function createRecaller($value)
     {
-        return $this->getCookieJar()->forever($this->getRecallerName(), $value);
+        return $this->withSameSite($this->getCookieJar()->forever($this->getRecallerName(), $value));
+    }
+
+    /**
+     * Set the SameSite attribute from the session config on a cookie.
+     */
+    protected function withSameSite($cookie)
+    {
+        return new \Symfony\Component\HttpFoundation\Cookie(
+            $cookie->getName(), $cookie->getValue(), $cookie->getExpiresTime(), $cookie->getPath(),
+            $cookie->getDomain(), $cookie->isSecure(), $cookie->isHttpOnly(), $cookie->isRaw(),
+            config('session.same_site')
+        );
     }
 
     /**
@@ -537,8 +549,8 @@ class SessionGuard implements StatefulGuard, SupportsBasicAuth
         $this->session->remove($this->getName());
 
         if (! is_null($this->recaller())) {
-            $this->getCookieJar()->queue($this->getCookieJar()
-                    ->forget($this->getRecallerName()));
+            $this->getCookieJar()->queue($this->withSameSite($this->getCookieJar()
+                    ->forget($this->getRecallerName())));
         }
     }
 

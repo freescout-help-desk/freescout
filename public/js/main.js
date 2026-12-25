@@ -6635,7 +6635,7 @@ function inApp(topic, token)
 			inAppPostMessage(fs_in_app_data);
 		}
 		if (!getCookie('in_app')) {
-			setCookie('in_app', '1');
+			setCookie('in_app', '1', {samesite: 'Lax'});
 		}
 		$('#navbar-back').click(function(e) {
 			goBack();
@@ -6710,7 +6710,7 @@ function getCookie(name)
 
 function deleteCookie(name)
 {
-    document.cookie = name+'=;path=/;expires=Thu, 01 Jan 1970 00:00:01 GMT;';
+    document.cookie = name+'=;path=/;expires=Thu, 01 Jan 1970 00:00:01 GMT;SameSite=Lax';
 }
 
 function fsAddAction(action, callback, priority)
