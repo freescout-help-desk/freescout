@@ -391,6 +391,81 @@ class ReplyEmbedsTest extends TestCase
         $this->assertSame('Hello<img src="'.e($embed->url()).'">', $thread->body);
     }
 
+    // Copying fails after the given number of copies have been made.
+    private function failCopying($after)
+    {
+        Attachment::creating(function () use (&$after) {
+            if ($after-- == 0) {
+                throw new \RuntimeException('Disk is full');
+            }
+        });
+    }
+
+    private function assertNothingSent(array $files)
+    {
+        $this->assertCount(0, $this->forwardsExcept([]));
+        $this->assertSame(0, $this->conversation->threads()->count());
+        \Queue::assertNothingPushed();
+        $paths = [];
+        foreach ($files as $file) {
+            $paths[] = $file->getStorageFilePath();
+        }
+        $this->assertEquals($paths, Attachment::getDisk()->allFiles(Attachment::DIRECTORY));
+        $this->assertSame(count($files), Attachment::where('user_id', $this->user->id)->count());
+    }
+
+    public function testForwardIsNotSentWhenAnAttachmentCanNotBeCopied()
+    {
+        $file = $this->upload(false);
+        // The copy for the second recipient succeeds, the one for the third fails.
+        $this->failCopying(1);
+        $response = $this->submit('send_reply', 'Hello', [$file], [
+            'subtype' => Thread::SUBTYPE_FORWARD,
+            'to_email' => ['one@example.org', 'two@example.org', 'three@example.org'],
+        ], 'error');
+
+        $this->assertStringContainsString('Could not copy attachments', $response['msg']);
+        $this->assertNothingSent([$file]);
+    }
+
+    public function testSeparateConversationsAreNotSentWhenAnAttachmentCanNotBeCopied()
+    {
+        $file = $this->upload(false);
+        $this->failCopying(1);
+        $this->submit('send_reply', 'Hello', [$file], [
+            'conversation_id' => null,
+            'is_create' => 1,
+            'multiple_conversations' => 1,
+            'subject' => 'Test',
+            'status' => Conversation::STATUS_ACTIVE,
+            'priority' => Conversation::getPriorityDefault(),
+            'to' => ['first@example.org', 'second@example.org', 'third@example.org'],
+        ], 'error');
+
+        $this->assertNothingSent([$file]);
+    }
+
+    public function testConversationForwardNeedsEveryAttachment()
+    {
+        $this->submit('send_reply', 'Hello', [$this->upload(false)]);
+        $file = $this->conversation->threads()->firstOrFail()->attachments()->firstOrFail();
+        $data = ['created_by_user_id' => $this->user->id];
+        \Queue::fake();
+        $this->failCopying(0);
+
+        $this->assertFalse($this->conversation->forward($this->user, 'Hello', 'one@example.org', $data, true));
+        $this->assertCount(0, $this->forwardsExcept([]));
+        $this->assertSame(1, $this->conversation->threads()->count());
+        \Queue::assertNothingPushed();
+        $this->assertTrue($file->fileExists());
+
+        Attachment::flushEventListeners();
+        $this->conversation->forward($this->user, 'Hello', 'one@example.org', $data, true);
+        $thread = $this->forwardsExcept([])->first()->threads()->firstOrFail();
+        $this->assertTrue((bool)$thread->has_attachments);
+        $this->assertEquals(1, $thread->attachments()->count());
+    }
+
     public function testForwards()
     {
         $image = $this->upload();

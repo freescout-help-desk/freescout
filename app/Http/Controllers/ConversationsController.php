@@ -1032,6 +1032,35 @@ class ConversationsController extends Controller
                         $conversation->customer_email = $customer_email;
                     }
 
+                    // Copy the attachments for the other recipients before anything is saved
+                    // or queued, so that nobody gets the message without them.
+                    $attachment_sets = [];
+                    if ($forward_attachments_ids && $attachments_info['attachments']) {
+                        $attachments = Attachment::whereIn('id', $forward_attachments_ids)->get();
+                        if ($is_forward) {
+                            // Same order as the forwarded conversations below.
+                            foreach (array_values($to_array) as $i => $recipient_email) {
+                                // The first recipient gets the originals.
+                                if ($i != 0) {
+                                    $attachment_sets['recipient'.$i] = $attachments;
+                                }
+                                // A note must outlive its forward, but should not list its regular files.
+                                $attachment_sets['note'.$i] = $attachments->where('embedded', true);
+                            }
+                        } elseif ($is_create && $is_multiple) {
+                            foreach ($to_array as $i => $recipient_email) {
+                                if ($i != 0) {
+                                    $attachment_sets['recipient'.$i] = $attachments;
+                                }
+                            }
+                        }
+                    }
+                    $attachment_copies = Attachment::duplicateSets($attachment_sets);
+                    if ($attachment_copies === null) {
+                        $response['msg'] = __('Could not copy attachments. The message has not been sent.');
+                        break;
+                    }
+
                     $prev_status = $conversation->status;
 
                     $conversation->status = $request_status ?: $conversation->status;
@@ -1334,16 +1363,13 @@ class ConversationsController extends Controller
                     // Set thread_id for uploaded attachments
                     if ($attachments_info['attachments']) {
                         if ($is_forward) {
-                            $attachments = Attachment::whereIn('id', $forward_attachments_ids)->get();
-                            $embeds = $attachments->where('embedded', true);
                             foreach ($forwarded_threads as $i => $forwarded_thread) {
                                 if ($i == 0) {
                                     Attachment::whereIn('id', $forward_attachments_ids)->update(['thread_id' => $forwarded_thread->id]);
                                 } else {
-                                    $this->copyReplyAttachments($attachments, $forwarded_thread);
+                                    $this->bindReplyCopies($attachment_copies['recipient'.$i] ?? [], $forwarded_thread);
                                 }
-                                // A note must outlive its forward, but should not list its regular files.
-                                $this->copyReplyAttachments($embeds, $forward_notes[$i]);
+                                $this->bindReplyCopies($attachment_copies['note'.$i] ?? [], $forward_notes[$i]);
                             }
                         } else {
                             // Bind only fresh uploads of the current user,
@@ -1448,11 +1474,9 @@ class ConversationsController extends Controller
                             $thread_copy->push();
                             $separate_conversations[$customer_email] = $conversation_copy->id;
 
-                            // Copy attachments.
-                            if (!empty($forward_attachments_ids)) {
-                                $attachments = Attachment::whereIn('id', $forward_attachments_ids)->get();
-                                $this->copyReplyAttachments($attachments, $thread_copy);
-                            }
+                            // Attach the copies.
+                            $this->bindReplyCopies($attachment_copies['recipient'.$i] ?? [], $thread_copy);
+                            unset($attachment_copies['recipient'.$i]);
 
                             // Events.
                             event(new UserCreatedConversation($conversation_copy, $thread_copy));
@@ -1462,6 +1486,11 @@ class ConversationsController extends Controller
                         }
                         $thread->setMeta(Thread::META_SEPARATE_CONVERSATIONS, $separate_conversations);
                         $thread->save();
+
+                        // Remove the copies made for skipped recipients.
+                        foreach ($attachment_copies as $copies) {
+                            Attachment::deleteByIds(collect($copies)->pluck('1.id')->all());
+                        }
 
                         // Count the conversations created above.
                         $conversation->mailbox->updateFoldersCounters();
@@ -3622,12 +3651,13 @@ class ConversationsController extends Controller
     /**
      * Each recipient's inline images must still work if the original thread is deleted.
      */
-    protected function copyReplyAttachments($attachments, $thread)
+    protected function bindReplyCopies($copies, $thread)
     {
         $urls = [];
-        foreach ($attachments as $attachment) {
-            $copy = $attachment->duplicate($thread->id);
-            if ($copy && $attachment->embedded) {
+        foreach ($copies as list($attachment, $copy)) {
+            $copy->thread_id = $thread->id;
+            $copy->save();
+            if ($attachment->embedded) {
                 $original_url = $attachment->url();
                 $copy_url = $copy->url();
                 $urls[$original_url] = $copy_url;

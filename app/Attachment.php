@@ -618,6 +618,34 @@ class Attachment extends Model
         }
     }
 
+    /**
+     * Copy several sets of attachments before anything is sent. The copies are
+     * not bound to a thread yet. Returns null and removes the copies already
+     * made if any attachment can not be copied.
+     *
+     * @return array|null Under the same keys: lists of [original, copy].
+     */
+    public static function duplicateSets($sets)
+    {
+        $copies = [];
+        $copy_ids = [];
+        foreach ($sets as $key => $attachments) {
+            $copies[$key] = [];
+            foreach ($attachments as $attachment) {
+                $copy = $attachment->duplicate();
+                if (!$copy) {
+                    self::deleteByIds($copy_ids);
+
+                    return null;
+                }
+                $copy_ids[] = $copy->id;
+                $copies[$key][] = [$attachment, $copy];
+            }
+        }
+
+        return $copies;
+    }
+
     public function getFileContents()
     {
         try {

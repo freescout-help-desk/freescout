@@ -2634,6 +2634,20 @@ class Conversation extends Model
 
     public function forward($user, $body, $to = '', $data = [], $include_attachments = false)
     {
+        // Copy the attachments before anything is saved or sent. Conversations
+        // can be deleted along with attachments, so files are not shared.
+        $attachment_copies = [];
+        if ($include_attachments) {
+            $attachment_sets = [];
+            foreach ($this->getReplies() as $reply_thread) {
+                $attachment_sets[] = $reply_thread->attachments;
+            }
+            $attachment_copies = Attachment::duplicateSets($attachment_sets);
+            if ($attachment_copies === null) {
+                return false;
+            }
+        }
+
         // Create thread
         $thread = Thread::create($this, $data['type'] ?? Thread::TYPE_NOTE, $body, $data, false);
         $thread->source_via = Thread::PERSON_USER;
@@ -2692,35 +2706,19 @@ class Conversation extends Model
         $forwarded_thread->save();
 
         // Add attachments if needed.
-        if ($include_attachments) {
-
-            $replies = $this->getReplies();
-
-            $has_attachments = false;
-            foreach ($replies as $reply_thread) {
-                
-                $thread_has_attachments = false;
-                foreach ($reply_thread->attachments as $attachment) {
-                    // We need to copy attachment file, because conversations
-                    // can be deleted along with attachments.
-                    try {
-                        if ($attachment->duplicate($forwarded_thread->id)) {
-                            $has_attachments = true;
-                            $thread_has_attachments = true;
-                        }
-                    } catch (\Exception $e) {
-                        \Helper::logException($e);
-                    }
-                }
-                if ($thread_has_attachments) {
-                    $forwarded_thread->has_attachments = true;
-                    $forwarded_thread->save();
-                }
+        $has_attachments = false;
+        foreach ($attachment_copies as $copies) {
+            foreach ($copies as list($attachment, $copy)) {
+                $copy->thread_id = $forwarded_thread->id;
+                $copy->save();
+                $has_attachments = true;
             }
-            if ($has_attachments) {
-                $forwarded_conversation->has_attachments = true;
-                $forwarded_conversation->save();
-            }
+        }
+        if ($has_attachments) {
+            $forwarded_thread->has_attachments = true;
+            $forwarded_thread->save();
+            $forwarded_conversation->has_attachments = true;
+            $forwarded_conversation->save();
         }
 
         // Update folders counters
