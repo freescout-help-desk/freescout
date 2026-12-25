@@ -598,7 +598,7 @@ class Attachment extends Model
             $new_attachment->save();
 
             return $new_attachment;
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             \Helper::logException($e, '[Attachment::duplicate()]');
 
             // If the file could not be copied - delete the copy, but not the original file.
@@ -632,9 +632,21 @@ class Attachment extends Model
         foreach ($sets as $key => $attachments) {
             $copies[$key] = [];
             foreach ($attachments as $attachment) {
-                $copy = $attachment->duplicate();
+                try {
+                    $copy = $attachment->duplicate();
+                } catch (\Throwable $e) {
+                    \Helper::logException($e, '[Attachment::duplicateSets()]');
+                    $copy = null;
+                }
                 if (!$copy) {
-                    self::deleteByIds($copy_ids);
+                    // One by one, so that a failure does not leave the other copies behind.
+                    foreach ($copy_ids as $copy_id) {
+                        try {
+                            self::deleteByIds([$copy_id]);
+                        } catch (\Throwable $e) {
+                            \Helper::logException($e, '[Attachment::duplicateSets()]');
+                        }
+                    }
 
                     return null;
                 }

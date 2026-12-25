@@ -2710,7 +2710,9 @@ class Conversation extends Model
         foreach ($attachment_copies as $copies) {
             foreach ($copies as list($attachment, $copy)) {
                 $copy->thread_id = $forwarded_thread->id;
-                $copy->save();
+                if (!$copy->save()) {
+                    throw new \Exception('Could not attach file: '.$copy->file_name);
+                }
                 $has_attachments = true;
             }
         }

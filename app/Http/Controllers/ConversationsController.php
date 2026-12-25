@@ -1032,6 +1032,20 @@ class ConversationsController extends Controller
                         $conversation->customer_email = $customer_email;
                     }
 
+                    // Indexes of the emails which get a separate conversation, by customer.
+                    $separate_recipients = [];
+                    if ($is_create && count($to_array) > 1 && $is_multiple) {
+                        foreach ($to_array as $i => $recipient_email) {
+                            // Skip first email, as it gets the original conversation.
+                            if ($i == 0) {
+                                continue;
+                            }
+                            $recipient_customer = Customer::getByEmail($recipient_email);
+                            // Skip same customers.
+                            $separate_recipients += [$recipient_customer->id ?? $recipient_email => $i];
+                        }
+                    }
+
                     // Copy the attachments for the other recipients before anything is saved
                     // or queued, so that nobody gets the message without them.
                     $attachment_sets = [];
@@ -1047,11 +1061,9 @@ class ConversationsController extends Controller
                                 // A note must outlive its forward, but should not list its regular files.
                                 $attachment_sets['note'.$i] = $attachments->where('embedded', true);
                             }
-                        } elseif ($is_create && $is_multiple) {
-                            foreach ($to_array as $i => $recipient_email) {
-                                if ($i != 0) {
-                                    $attachment_sets['recipient'.$i] = $attachments;
-                                }
+                        } else {
+                            foreach ($separate_recipients as $i) {
+                                $attachment_sets['recipient'.$i] = $attachments;
                             }
                         }
                     }
@@ -1392,41 +1404,10 @@ class ConversationsController extends Controller
                         $can_undo = false;
                     }
 
-                    // When user creates a new conversation it may be saved as draft first.
-                    if ($is_create) {
-                        // New conversation.
-                        event(new UserCreatedConversation($conversation, $thread));
-                        \Eventy::action('conversation.created_by_user_can_undo', $conversation, $thread);
-                        // After Conversation::UNDO_TIMOUT period trigger final event.
-                        \Helper::backgroundAction('conversation.created_by_user', [$conversation, $thread], now()->addSeconds($this->getUndoTimeout($can_undo)));
-                    } elseif ($is_forward) {
-                        // Forward.
-                        // Notifications to users not sent.
-                        event(new UserAddedNote($conversation, $thread));
-                        foreach ($forwarded_conversations as $i => $forwarded_conversation) {
-                            $forwarded_thread = $forwarded_threads[$i];
-
-                            // To send email with forwarded conversation.
-                            event(new UserReplied($forwarded_conversation, $forwarded_thread));
-                            \Eventy::action('conversation.user_forwarded_can_undo', $conversation, $thread, $forwarded_conversation, $forwarded_thread);
-                            // After Conversation::UNDO_TIMOUT period trigger final event.
-                            \Helper::backgroundAction('conversation.user_forwarded', [$conversation, $thread, $forwarded_conversation, $forwarded_thread], now()->addSeconds(Conversation::UNDO_TIMOUT));
-                        }
-                    } elseif ($is_note) {
-                        // Note.
-                        event(new UserAddedNote($conversation, $thread));
-                        \Eventy::action('conversation.note_added', $conversation, $thread);
-                    } else {
-                        // Reply.
-                        event(new UserReplied($conversation, $thread));
-                        \Eventy::action('conversation.user_replied_can_undo', $conversation, $thread);
-                        // After Conversation::UNDO_TIMOUT period trigger final event.
-                        \Helper::backgroundAction('conversation.user_replied', [$conversation, $thread], now()->addSeconds($this->getUndoTimeout($can_undo)));
-                    }
-
                     // Send new conversation separately to each customer.
-                    if ($is_create && count($to_array) > 1 && $is_multiple) {
-                        $prev_customers_ids = [];
+                    // Nothing is queued until all of them have their attachments.
+                    $created_conversations = [[$conversation, $thread]];
+                    if ($separate_recipients) {
                         // IDs of conversations by email, needed to undo all emails.
                         $separate_conversations = [];
                         foreach ($to_array as $i => $customer_email) {
@@ -1435,18 +1416,16 @@ class ConversationsController extends Controller
                                 continue;
                             }
                             $separate_conversations[$customer_email] = null;
-                            // Get customer by email.
-                            $customer_tmp = Customer::getByEmail($customer_email);
                             // Skip same customers.
-                            if ($customer_tmp && in_array($customer_tmp->id, $prev_customers_ids)) {
+                            if (!in_array($i, $separate_recipients)) {
                                 continue;
                             }
 
+                            // Get customer by email.
+                            $customer_tmp = Customer::getByEmail($customer_email);
                             if (!$customer_tmp) {
                                 $customer_tmp = Customer::create($customer_email);
                             }
-
-                            $prev_customers_ids[]  = $customer_tmp->id;
 
                             // Copy conversation and thread.
                             $conversation_copy = $conversation->replicate();
@@ -1476,24 +1455,48 @@ class ConversationsController extends Controller
 
                             // Attach the copies.
                             $this->bindReplyCopies($attachment_copies['recipient'.$i] ?? [], $thread_copy);
-                            unset($attachment_copies['recipient'.$i]);
 
-                            // Events.
-                            event(new UserCreatedConversation($conversation_copy, $thread_copy));
-                            \Eventy::action('conversation.created_by_user_can_undo', $conversation_copy, $thread_copy);
-                            // After Conversation::UNDO_TIMOUT period trigger final event.
-                            \Helper::backgroundAction('conversation.created_by_user', [$conversation_copy, $thread_copy], now()->addSeconds($this->getUndoTimeout($can_undo)));
+                            $created_conversations[] = [$conversation_copy, $thread_copy];
                         }
                         $thread->setMeta(Thread::META_SEPARATE_CONVERSATIONS, $separate_conversations);
                         $thread->save();
 
-                        // Remove the copies made for skipped recipients.
-                        foreach ($attachment_copies as $copies) {
-                            Attachment::deleteByIds(collect($copies)->pluck('1.id')->all());
-                        }
-
                         // Count the conversations created above.
                         $conversation->mailbox->updateFoldersCounters();
+                    }
+
+                    // When user creates a new conversation it may be saved as draft first.
+                    if ($is_create) {
+                        // New conversation.
+                        foreach ($created_conversations as list($created_conversation, $created_thread)) {
+                            event(new UserCreatedConversation($created_conversation, $created_thread));
+                            \Eventy::action('conversation.created_by_user_can_undo', $created_conversation, $created_thread);
+                            // After Conversation::UNDO_TIMOUT period trigger final event.
+                            \Helper::backgroundAction('conversation.created_by_user', [$created_conversation, $created_thread], now()->addSeconds($this->getUndoTimeout($can_undo)));
+                        }
+                    } elseif ($is_forward) {
+                        // Forward.
+                        // Notifications to users not sent.
+                        event(new UserAddedNote($conversation, $thread));
+                        foreach ($forwarded_conversations as $i => $forwarded_conversation) {
+                            $forwarded_thread = $forwarded_threads[$i];
+
+                            // To send email with forwarded conversation.
+                            event(new UserReplied($forwarded_conversation, $forwarded_thread));
+                            \Eventy::action('conversation.user_forwarded_can_undo', $conversation, $thread, $forwarded_conversation, $forwarded_thread);
+                            // After Conversation::UNDO_TIMOUT period trigger final event.
+                            \Helper::backgroundAction('conversation.user_forwarded', [$conversation, $thread, $forwarded_conversation, $forwarded_thread], now()->addSeconds(Conversation::UNDO_TIMOUT));
+                        }
+                    } elseif ($is_note) {
+                        // Note.
+                        event(new UserAddedNote($conversation, $thread));
+                        \Eventy::action('conversation.note_added', $conversation, $thread);
+                    } else {
+                        // Reply.
+                        event(new UserReplied($conversation, $thread));
+                        \Eventy::action('conversation.user_replied_can_undo', $conversation, $thread);
+                        // After Conversation::UNDO_TIMOUT period trigger final event.
+                        \Helper::backgroundAction('conversation.user_replied', [$conversation, $thread], now()->addSeconds($this->getUndoTimeout($can_undo)));
                     }
 
                     // Compose flash message.
@@ -3656,7 +3659,9 @@ class ConversationsController extends Controller
         $urls = [];
         foreach ($copies as list($attachment, $copy)) {
             $copy->thread_id = $thread->id;
-            $copy->save();
+            if (!$copy->save()) {
+                throw new \Exception('Could not attach file: '.$copy->file_name);
+            }
             if ($attachment->embedded) {
                 $original_url = $attachment->url();
                 $copy_url = $copy->url();

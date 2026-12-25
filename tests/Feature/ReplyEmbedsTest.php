@@ -466,6 +466,149 @@ class ReplyEmbedsTest extends TestCase
         $this->assertEquals(1, $thread->attachments()->count());
     }
 
+    // Attaching fails after the given number of copies have been attached.
+    private function failAttaching($after)
+    {
+        Attachment::updating(function ($attachment) use (&$after) {
+            if ($attachment->isDirty('thread_id') && $after-- == 0) {
+                return false;
+            }
+        });
+    }
+
+    private function assertNotQueued($send)
+    {
+        \Queue::fake();
+        $this->withoutExceptionHandling();
+        try {
+            $send();
+            $this->fail('Expected sending to fail');
+        } catch (\Exception $e) {
+            $this->assertStringContainsString('Could not attach file', $e->getMessage());
+        }
+        \Queue::assertNothingPushed();
+    }
+
+    public function testNothingIsQueuedWhenAForwardedCopyCanNotBeAttached()
+    {
+        $file = $this->upload(false);
+        $this->failAttaching(1);
+        $this->assertNotQueued(function () use ($file) {
+            $this->submit('send_reply', 'Hello', [$file], [
+                'subtype' => Thread::SUBTYPE_FORWARD,
+                'to_email' => ['one@example.org', 'two@example.org', 'three@example.org'],
+            ]);
+        });
+    }
+
+    public function testNothingIsQueuedWhenASeparateCopyCanNotBeAttached()
+    {
+        $file = $this->upload(false);
+        $this->failAttaching(1);
+        $this->assertNotQueued(function () use ($file) {
+            $this->submit('send_reply', 'Hello', [$file], [
+                'conversation_id' => null,
+                'is_create' => 1,
+                'multiple_conversations' => 1,
+                'subject' => 'Test',
+                'status' => Conversation::STATUS_ACTIVE,
+                'priority' => Conversation::getPriorityDefault(),
+                'to' => ['first@example.org', 'second@example.org', 'third@example.org'],
+            ]);
+        });
+    }
+
+    public function testNothingIsQueuedWhenConversationForwardCanNotAttachACopy()
+    {
+        $this->submit('send_reply', 'Hello', [$this->upload(false)]);
+        $this->failAttaching(0);
+        $this->assertNotQueued(function () {
+            $this->conversation->forward($this->user, 'Hello', 'one@example.org', ['created_by_user_id' => $this->user->id], true);
+        });
+    }
+
+    public function testCopyIsRemovedWhenCopyingThrowsAnError()
+    {
+        // The path must not match a record left by another test.
+        $file = $this->upload(false, uniqid().'.png');
+        $this->actingAs($this->user);
+        // The record and the file of the copy exist at this point.
+        Attachment::updating(function () {
+            throw new \Error('Broken');
+        });
+
+        $this->assertNull($file->duplicate());
+        $this->assertNothingSent([$file]);
+    }
+
+    public function testCopiesAreRemovedIndependentlyWhenCopyingThrows()
+    {
+        $file = $this->upload(false);
+        $broken = new class extends Attachment {
+            public function duplicate($thread_id = null)
+            {
+                // Removing the first copy fails too.
+                $fail = true;
+                Attachment::retrieved(function () use (&$fail) {
+                    if ($fail) {
+                        $fail = false;
+                        throw new \RuntimeException('Can not remove');
+                    }
+                });
+                throw new \Error('Can not copy');
+            }
+        };
+        $created = [];
+        Attachment::created(function ($attachment) use (&$created) {
+            $created[] = $attachment;
+        });
+        $log = '';
+        \Log::listen(function ($message) use (&$log) {
+            $log .= $message->message;
+        });
+        $this->actingAs($this->user);
+
+        $this->assertNull(Attachment::duplicateSets([[$file, $file], [$broken]]));
+        $this->assertCount(2, $created);
+        $this->assertNotNull(Attachment::find($created[0]->id));
+        $this->assertRemoved($created[1]);
+        $this->assertTrue($file->fileExists());
+        $this->assertStringContainsString('Can not copy', $log);
+        $this->assertStringContainsString('Can not remove', $log);
+    }
+
+    public function testSkippedRecipientsDoNotGetCopies()
+    {
+        $customer = factory(Customer::class)->create();
+        $customer->syncEmails(['second@example.org', 'same@example.org']);
+        $file = $this->upload(false);
+        $copies = 0;
+        Attachment::created(function () use (&$copies) {
+            $copies++;
+        });
+        $this->submit('send_reply', 'Hello', [$file], [
+            'conversation_id' => null,
+            'is_create' => 1,
+            'multiple_conversations' => 1,
+            'subject' => 'Test',
+            'status' => Conversation::STATUS_ACTIVE,
+            'priority' => Conversation::getPriorityDefault(),
+            'to' => ['first@example.org', 'second@example.org', 'same@example.org', 'new@example.org', 'new@example.org'],
+        ]);
+
+        $this->assertSame(2, $copies);
+        $sent = ['first@example.org', 'second@example.org', 'new@example.org'];
+        $conversations = $this->forwardsExcept([])->sortBy('id');
+        $this->assertSame($sent, $conversations->pluck('customer_email')->all());
+        foreach ($conversations as $conversation) {
+            $this->assertSame(1, $conversation->threads()->firstOrFail()->attachments()->count());
+        }
+        $queued = \Queue::pushed(\App\Jobs\SendReplyToCustomer::class)->map(function ($job) {
+            return $job->conversation->customer_email;
+        });
+        $this->assertSame($sent, $queued->values()->all());
+    }
+
     public function testForwards()
     {
         $image = $this->upload();
