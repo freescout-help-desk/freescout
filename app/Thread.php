@@ -1757,7 +1757,8 @@ class Thread extends Model
         }
 
         $body = preg_replace_callback(
-            "#(<img[^<>]+src=[\"'])data:image/([^;]+);base64,([^\"']+)([\"'])#",
+            // The media type may carry parameters (";name=a.png", ";charset=utf-8") and any case.
+            "#(<img[^<>]+src=[\"'])data:image/([^;,\"']+)(?:;(?!base64,)[^;,\"']*+)*+;base64,([^\"']+)([\"'])#i",
             function ($match) use ($user_id, $thread_id, &$created_ids, &$created_files) {
                 $attachment = null;
                 $data = base64_decode($match[3]);
