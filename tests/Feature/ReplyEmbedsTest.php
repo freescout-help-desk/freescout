@@ -97,6 +97,23 @@ class ReplyEmbedsTest extends TestCase
         $this->assertTrue($kept->fileExists());
     }
 
+    public function testReplyKeepsCopyOfAttachmentOfAnotherUser()
+    {
+        $owner = factory(User::class)->create();
+        $original = $this->upload(false);
+        $original->user_id = $owner->id;
+        $original->save();
+
+        $this->actingAs($this->user);
+        $copy = $original->duplicate();
+        $this->submit('send_reply', 'Hello', [$copy]);
+
+        $thread = $this->conversation->threads()->firstOrFail();
+        $this->assertTrue((bool)$thread->has_attachments);
+        $this->assertEquals([$copy->id], $thread->attachments()->pluck('id')->all());
+        $this->assertEquals($owner->id, $original->fresh()->user_id);
+    }
+
     public function testReopenedDraftWithoutAttachmentInputs()
     {
         $image = $this->upload();
