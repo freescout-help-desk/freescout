@@ -283,6 +283,29 @@ class ReplyEmbedsTest extends TestCase
         $this->assertSame('Original', Thread::where('message_id', $message_id)->firstOrFail()->body);
     }
 
+    public function testFetchedMessageIsKeptWhenAnInlineImageCanNotBeSaved()
+    {
+        $mailbox = $this->conversation->mailbox;
+        $body = '<img src="data:image/png;base64,Zmlyc3Q="><img src="data:image/png;base64,c2Vjb25k">';
+        $count = 0;
+        // The first image is saved, saving the second one fails.
+        Attachment::creating(function () use (&$count) {
+            if (++$count == 2) {
+                throw new \RuntimeException('Disk is full');
+            }
+        });
+
+        $thread = (new FetchEmails())->saveCustomerThread(
+            $mailbox, uniqid().'@example.org', null, $this->conversation->customer_email,
+            [$mailbox->email], [], [], 'Test', $body, [], '', now()
+        );
+
+        $this->assertSame($body, $thread->fresh()->body);
+        $this->assertEquals(1, $thread->conversation->fresh()->threads_count);
+        $this->assertSame(0, $thread->embeds()->count());
+        $this->assertSame([], Attachment::getDisk()->allFiles(Attachment::DIRECTORY));
+    }
+
     public function testReopenedDraftReplacesAnImageWithoutTouchingOtherUploads()
     {
         $old = $this->upload();

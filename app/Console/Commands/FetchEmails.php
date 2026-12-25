@@ -2136,6 +2136,7 @@ class FetchEmails extends Command
 
         // Convert inline images before the first INSERT, then link them to the new thread.
         $files = [];
+        $body = $thread->body;
         try {
             \DB::transaction(function () use ($thread, $user_id, &$files) {
                 $image_ids = [];
@@ -2147,10 +2148,26 @@ class FetchEmails extends Command
             });
         } catch (\Throwable $e) {
             // After rollback the attachment rows are gone but the files remain.
-            if ($files) {
-                Attachment::getDisk()->delete($files);
+            try {
+                if ($files) {
+                    Attachment::getDisk()->delete($files);
+                }
+            } catch (\Throwable $e_files) {
+                \Helper::logException($e_files, '[FetchEmails::saveThreadWithInlineImages()]');
             }
-            throw $e;
+            \Helper::logException($e, '[FetchEmails::saveThreadWithInlineImages()]');
+
+            // The message must not be lost: save it with the images left inline.
+            // If the thread itself can not be saved, this throws again.
+            $thread->body = $body;
+
+            // Set thread to fetch unsaved state before trying to save.
+            $thread->exists = false;
+            unset($thread->id);
+            // The loaded conversation may hold counters which have been rolled back.
+            $thread->setRelations([]);
+
+            $thread->save();
         }
     }
 
