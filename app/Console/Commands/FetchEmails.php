@@ -118,16 +118,6 @@ class FetchEmails extends Command
     public $extra_import = [];
 
     /**
-     * UIDVALIDITY of the fetched IMAP folders of the current mailbox: path => value.
-     */
-    protected $uidvalidities = [];
-
-    /**
-     * Lock file, see lock().
-     */
-    protected $lock;
-
-    /**
      * Page size when requesting emails from mail server.
      */
     const PAGE_SIZE = 300;
@@ -160,54 +150,6 @@ class FetchEmails extends Command
      * @return mixed
      */
     public function handle()
-    {
-        if (!$this->lock(LOCK_SH)) {
-            $this->line('['.date('Y-m-d H:i:s').'] freescout:retry-email command is running at the moment. Skipping fetching.');
-            return;
-        }
-
-        try {
-            $this->fetchMailboxes();
-        } finally {
-            $this->unlock();
-        }
-    }
-
-    /**
-     * Several fetchings may work at the same time (see --mailboxes), so they take a shared lock.
-     * freescout:retry-email takes an exclusive one.
-     *
-     * Cache locks are not available for the default "file" cache driver. The file lock
-     * is also released by the OS if the process is killed.
-     */
-    protected function lock($type)
-    {
-        $path = storage_path('framework/fetch-emails.lock');
-        // The file may belong to another system user, reading is enough to lock it.
-        $this->lock = @fopen($path, 'ce') ?: @fopen($path, 're');
-        if (!$this->lock) {
-            // Fetching must work even if the lock is not available.
-            \Log::error('[FetchEmails::lock()] Could not open the file: '.$path);
-            return true;
-        }
-
-        if (!flock($this->lock, $type | LOCK_NB, $busy) && $busy) {
-            $this->unlock();
-            return false;
-        }
-        return true;
-    }
-
-    protected function unlock()
-    {
-        if ($this->lock) {
-            flock($this->lock, LOCK_UN);
-            fclose($this->lock);
-            $this->lock = null;
-        }
-    }
-
-    protected function fetchMailboxes()
     {
         $now = time();
         $successfully = true;
@@ -354,7 +296,6 @@ class FetchEmails extends Command
     public function fetch($mailbox)
     {
         $no_charset = false;
-        $this->uidvalidities = [];
 
         $client = \MailHelper::getMailboxClient($mailbox);
 
@@ -453,10 +394,6 @@ class FetchEmails extends Command
             // the unseen set between pages and shifting forPage() — a separate,
             // pre-existing drift (#4047), not addressed here.
             try {
-                if ($mailbox->in_protocol == Mailbox::IN_PROTOCOL_IMAP) {
-                    // The folder has to be selected before searching anyway, so this is not an extra request.
-                    $this->setUidvalidity($folder, $client->openFolder($folder->path, true));
-                }
                 $count_query = $folder->query()->since(now()->subDays($this->option('days')))->leaveUnread();
                 if ($unseen) {
                     $count_query->unseen();
@@ -1524,7 +1461,7 @@ class FetchEmails extends Command
                 $this->logError('Could not mark message as seen: '.$e_seen->getMessage());
             }
             if ($e instanceof EmailImportException) {
-                $this->logImportError($e, $message, $mailbox);
+                $this->logImportError($e, $message);
                 if (!$message_from_customer && $user && $e->getMessage() != EmailImportException::UNKNOWN) {
                     $this->sendImportErrorToUser($from_header_value, $user, $message_id, $mailbox);
                 }
@@ -1686,12 +1623,18 @@ class FetchEmails extends Command
     }
 
     /**
-     * Log an email which could not be imported along with the data needed to import it again.
+     * Log an email which could not be imported.
      * https://github.com/freescout-help-desk/freescout/issues/5982
      */
-    public function logImportError($e, $message, $mailbox)
+    protected function logImportError($e, $message)
     {
-        $properties = $this->getRetryProperties($message, $mailbox, $e->getMessage() != EmailImportException::UNKNOWN);
+        // Allows to find the email on the mail server.
+        $properties = ['message_id' => (string)$message->getMessageId()];
+        try {
+            $properties['folder'] = \Helper::mbConvertEncoding($message->getFolderPath(), 'UTF-8', 'UTF7-IMAP');
+        } catch (\TypeError $e_folder) {
+            // The path is empty if the connection to the mail server has been lost.
+        }
 
         // The message is always the same, the reason is in the App Logs.
         $this->logError($e->getMessage(), $properties);
@@ -1706,10 +1649,7 @@ class FetchEmails extends Command
                 return;
             }
 
-            $text = 'An email has not been imported because its attachments could not be stored. Please check the attachments storage and <a href="'.route('logs', ['name' => 'fetch_errors']).'">fetching logs</a>: they contain a command to import each such email again.';
-            if (!empty($properties['retry_command'])) {
-                $text .= '<br/><br/>Command for this email:<br/>'.htmlspecialchars($properties['retry_command']);
-            }
+            $text = 'An email has not been imported because its attachments could not be stored. Please check the attachments storage and <a href="'.route('logs', ['name' => 'fetch_errors']).'">fetching logs</a>. When the storage works again, mark such emails as unread on the mail server and they will be fetched again (only emails for the last 3 days are fetched).';
             \MailHelper::sendAlertMail($text, 'Attachment Storage Problems');
 
             // Only after the alert has been queued, otherwise nobody would be alerted.
@@ -1731,64 +1671,11 @@ class FetchEmails extends Command
             if (\Cache::has($cache_key)) {
                 return;
             }
-            SendEmailReplyError::dispatch($email, $user, $mailbox, __("Your reply could not be saved and has not been sent. Your administrator can import it again."))->onQueue('emails');
+            SendEmailReplyError::dispatch($email, $user, $mailbox, __("Your reply could not be saved and has not been sent. Please contact your administrator before sending it again."))->onQueue('emails');
             \Cache::put($cache_key, true, now()->addDays(30));
         } catch (\Throwable $e) {
             \Helper::logException($e, '[FetchEmails::sendImportErrorToUser()]');
         }
-    }
-
-    /**
-     * Remember UIDVALIDITY returned by the mail server when the folder was selected.
-     */
-    protected function setUidvalidity($folder, $status)
-    {
-        if (is_array($status) && !empty($status['uidvalidity'])) {
-            $this->uidvalidities[$folder->path] = (int)$status['uidvalidity'];
-        }
-    }
-
-    /**
-     * Data allowing to find the email on the mail server and to import it again.
-     * The command is added only if everything it needs is known.
-     */
-    public function getRetryProperties($message, $mailbox, $add_command = true)
-    {
-        $properties = [
-            'source_mailbox_id'      => $this->mailbox->id ?? $mailbox->id,
-            'destination_mailbox_id' => $mailbox->id,
-        ];
-
-        // Emails fetched via POP3 have no permanent IDs.
-        // They are imported by the next fetching, as they are not marked as seen on the server.
-        if (($this->mailbox ?: $mailbox)->in_protocol != Mailbox::IN_PROTOCOL_IMAP) {
-            return $properties;
-        }
-
-        $properties['imap_uid'] = (int)$message->getUid();
-        try {
-            $folder_path = $message->getFolderPath();
-        } catch (\TypeError $e) {
-            // The path is empty if the connection to the mail server has been lost.
-            return $properties;
-        }
-        $properties['imap_folder'] = \Helper::mbConvertEncoding($folder_path, 'UTF-8', 'UTF7-IMAP');
-        // The server is not asked again, as the connection may be the reason of the error.
-        if (!empty($this->uidvalidities[$folder_path])) {
-            $properties['imap_uidvalidity'] = $this->uidvalidities[$folder_path];
-        }
-
-        if ($add_command && $properties['imap_uid'] && !empty($properties['imap_uidvalidity'])) {
-            // escapeshellarg() removes non-ASCII characters if the locale is not UTF-8.
-            $properties['retry_command'] = 'php artisan freescout:retry-email'
-                .' --mailbox='.$properties['source_mailbox_id']
-                ." --folder='".str_replace("'", "'\\''", $properties['imap_folder'])."'"
-                .' --uidvalidity='.$properties['imap_uidvalidity']
-                .' --uid='.$properties['imap_uid']
-                .' --destination='.$properties['destination_mailbox_id'];
-        }
-
-        return $properties;
     }
 
     /**

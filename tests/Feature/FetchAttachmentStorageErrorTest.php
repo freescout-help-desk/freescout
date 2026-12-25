@@ -53,7 +53,7 @@ class FetchAttachmentStorageErrorTest extends TestCase
     }
 
     /**
-     * The storage refuses files named broken.pdf.
+     * The storage refuses broken.pdf files.
      */
     private function breakStorage()
     {
@@ -61,7 +61,7 @@ class FetchAttachmentStorageErrorTest extends TestCase
         \Storage::set(Attachment::DISK, new class($driver) extends FilesystemAdapter {
             public function put($path, $contents, $options = [])
             {
-                return basename($path) == 'broken.pdf' ? false : parent::put($path, $contents, $options);
+                return ends_with($path, 'broken.pdf') ? false : parent::put($path, $contents, $options);
             }
         });
     }
@@ -69,8 +69,9 @@ class FetchAttachmentStorageErrorTest extends TestCase
     private function files(array $names)
     {
         return collect($names)->map(function ($name) {
+            // Records left in the DB by the previous tests must not use the same files.
             return Message::fromString(
-                "Content-Type: application/pdf\r\nContent-Disposition: attachment; filename=".$name."\r\n\r\n".$name
+                "Content-Type: application/pdf\r\nContent-Disposition: attachment; filename=".uniqid().$name."\r\n\r\n".$name
             )->getAttachments()->first();
         });
     }
@@ -323,21 +324,20 @@ class FetchAttachmentStorageErrorTest extends TestCase
     /**
      * Process an email with broken.pdf and return the record from the Fetch Errors log.
      */
-    private function processMessage($message_id, $from, $headers = '', $uidvalidity = 777)
+    private function processMessage($message_id, $from, $headers = '')
     {
         $fetch = new class extends FetchEmails {
             public function setSeen($message, $mailbox)
             {
             }
 
-            public function prepare($mailbox, $uidvalidities)
+            public function prepare($mailbox)
             {
                 $this->mailbox = $mailbox;
-                $this->uidvalidities = $uidvalidities;
                 $this->output = new OutputStyle(new ArrayInput([]), new NullOutput());
             }
         };
-        $fetch->prepare($this->mailbox, $uidvalidity ? ["Sara's &BCQ-" => $uidvalidity] : []);
+        $fetch->prepare($this->mailbox);
 
         $message = Message::fromString(
             "Message-ID: <".$message_id.">\r\nFrom: ".$from."\r\nTo: ".$this->mailbox->email."\r\n".$headers
@@ -345,8 +345,7 @@ class FetchAttachmentStorageErrorTest extends TestCase
             ."--B\r\nContent-Type: text/plain\r\n\r\nHello\r\n"
             ."--B\r\nContent-Type: application/pdf\r\nContent-Disposition: attachment; filename=broken.pdf\r\n\r\nPDF\r\n--B--\r\n"
         );
-        $message->setFolderPath("Sara's &BCQ-");
-        $message->setUid(5);
+        $message->setFolderPath('INBOX/&BCQ-');
         $fetch->processMessage($message, $message_id, $this->mailbox, [$this->mailbox]);
 
         $this->assertSame(0, Thread::where('message_id', $message_id)->count());
@@ -354,44 +353,25 @@ class FetchAttachmentStorageErrorTest extends TestCase
         return ActivityLog::where('log_name', ActivityLog::NAME_EMAILS_FETCHING)->orderBy('id', 'desc')->first()->properties;
     }
 
-    public function testRecoveryDataIsLogged()
+    public function testErrorIsLogged()
     {
-        $this->mailbox->in_protocol = Mailbox::IN_PROTOCOL_IMAP;
-        $this->mailbox->save();
-        $id = $this->mailbox->id;
         $from = $this->customer->getMainEmail();
-        $command = 'php artisan freescout:retry-email --mailbox='.$id." --folder='Sara'\\''s Ф' --uidvalidity=777 --uid=5 --destination=".$id;
+        $message_id = uniqid().'@example.org';
 
         $this->breakStorage();
-        $log = $this->processMessage(uniqid().'@example.org', $from);
+        $log = $this->processMessage($message_id, $from);
         $this->assertSame(EmailImportException::ATTACHMENTS, $log['error']);
-        $this->assertSame($command, $log['retry_command']);
+        $this->assertSame($this->mailbox->name, $log['mailbox']);
+        $this->assertSame($message_id, $log['message_id']);
+        $this->assertSame('INBOX/Ф', $log['folder']);
 
-        // No command if UIDVALIDITY is not known.
-        $log = $this->processMessage(uniqid().'@example.org', $from, '', null);
-        $this->assertSame([$id, $id, "Sara's Ф", 5], [$log['source_mailbox_id'], $log['destination_mailbox_id'], $log['imap_folder'], $log['imap_uid']]);
-        $this->assertArrayNotHasKey('retry_command', $log);
-
-        // Emails fetched via POP3 have no IDs.
-        $this->mailbox->in_protocol = Mailbox::IN_PROTOCOL_POP3;
-        $log = $this->processMessage(uniqid().'@example.org', $from);
-        $this->assertSame($id, $log['source_mailbox_id']);
-        $this->assertArrayNotHasKey('imap_uid', $log);
-        $this->mailbox->in_protocol = Mailbox::IN_PROTOCOL_IMAP;
-
-        // Database errors.
         \Storage::fake(Attachment::DISK);
         $this->breakCommit(false, true);
-        $log = $this->processMessage(uniqid().'@example.org', $from);
-        $this->assertSame(EmailImportException::DATABASE, $log['error']);
-        $this->assertSame($command, $log['retry_command']);
+        $this->assertSame(EmailImportException::DATABASE, $this->processMessage($message_id, $from)['error']);
 
         \DB::reconnect();
         $this->breakCommit(false, false);
-        $log = $this->processMessage(uniqid().'@example.org', $from);
-        $this->assertSame(EmailImportException::UNKNOWN, $log['error']);
-        $this->assertSame(5, $log['imap_uid']);
-        $this->assertArrayNotHasKey('retry_command', $log);
+        $this->assertSame(EmailImportException::UNKNOWN, $this->processMessage($message_id, $from)['error']);
     }
 
     public function testAlertIsSentOnce()
@@ -442,46 +422,5 @@ class FetchAttachmentStorageErrorTest extends TestCase
 
         $this->processMessage(uniqid().'@example.org', $this->customer->getMainEmail());
         \Queue::assertPushed(SendEmailReplyError::class, 1);
-    }
-
-    public function testRetryAndFetchDoNotRunTogether()
-    {
-        $retry = ['--mailbox' => $this->mailbox->id, '--uid' => 1, '--uidvalidity' => 1];
-        $this->mailbox->in_protocol = Mailbox::IN_PROTOCOL_IMAP;
-        $this->mailbox->save();
-        $lock = fopen(storage_path('framework/fetch-emails.lock'), 'c');
-
-        // Fetching is running.
-        flock($lock, LOCK_SH);
-        $this->assertSame(1, \Artisan::call('freescout:retry-email', $retry));
-        $this->assertStringContainsString('being fetched', \Artisan::output());
-        \Artisan::call('freescout:fetch-emails', ['--mailboxes' => PHP_INT_MAX]);
-        $this->assertStringContainsString('Fetching finished', \Artisan::output());
-
-        // Retrying is running.
-        flock($lock, LOCK_EX);
-        \Artisan::call('freescout:fetch-emails');
-        $this->assertStringContainsString('Skipping fetching', \Artisan::output());
-
-        // The lock is released by each command.
-        flock($lock, LOCK_UN);
-        \Artisan::call('freescout:fetch-emails', ['--mailboxes' => PHP_INT_MAX]);
-        $this->assertTrue(flock($lock, LOCK_EX | LOCK_NB));
-        fclose($lock);
-    }
-
-    public function testRetryCommandChecksOptions()
-    {
-        $this->assertSame(1, \Artisan::call('freescout:retry-email', ['--mailbox' => $this->mailbox->id]));
-        $this->assertStringContainsString('--uid', \Artisan::output());
-
-        $params = ['--uid' => 1, '--uidvalidity' => 1];
-        $this->assertSame(1, \Artisan::call('freescout:retry-email', $params + ['--mailbox' => 0]));
-        $this->assertStringContainsString('Mailbox not found', \Artisan::output());
-
-        $this->mailbox->in_protocol = Mailbox::IN_PROTOCOL_POP3;
-        $this->mailbox->save();
-        $this->assertSame(1, \Artisan::call('freescout:retry-email', $params + ['--mailbox' => $this->mailbox->id]));
-        $this->assertStringContainsString('IMAP', \Artisan::output());
     }
 }
