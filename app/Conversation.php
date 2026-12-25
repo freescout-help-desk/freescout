@@ -2502,6 +2502,8 @@ class Conversation extends Model
     {
         \Eventy::action('conversations.before_delete_forever', $conversation_ids);
 
+        Conversation::deleteWebsiteNotifications($conversation_ids);
+
         $folder_ids = [];
 
         //$conversation_ids = $conversations->pluck('id')->toArray();
@@ -2555,6 +2557,35 @@ class Conversation extends Model
                 }
                 $folder->updateCounters();
             }
+        }
+    }
+
+    /**
+     * Delete website notifications for conversations.
+     */
+    public static function deleteWebsiteNotifications($conversation_ids)
+    {
+        if (empty($conversation_ids)) {
+            return;
+        }
+
+        $user_ids = [];
+
+        foreach (array_chunk(array_values(array_unique($conversation_ids)), \Helper::IN_LIMIT) as $ids) {
+            $notifications = \Illuminate\Notifications\DatabaseNotification::whereIn('conversation_id', $ids)
+                ->get(['notifiable_id', 'notifiable_type']);
+
+            foreach ($notifications as $notification) {
+                if ($notification->notifiable_type == User::class) {
+                    $user_ids[$notification->notifiable_id] = $notification->notifiable_id;
+                }
+            }
+
+            \Illuminate\Notifications\DatabaseNotification::whereIn('conversation_id', $ids)->delete();
+        }
+
+        if ($user_ids) {
+            User::clearWebsiteNotificationsCacheForUsers($user_ids);
         }
     }
 
