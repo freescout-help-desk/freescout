@@ -3717,6 +3717,14 @@ class Helper
         return hash_hmac('sha512', $data, $key);
     }
 
+    public static function hmacHash256($data, $key = null)
+    {
+        if ($key === null) {
+            $key = config('app.key');
+        }
+        return hash_hmac('sha256', $data, $key);
+    }
+
     /**
      * Sanitize email address.
      */
