@@ -1749,6 +1749,10 @@ class Thread extends Model
 
     public static function replaceBase64ImagesWithAttachments($body, $user_id = null, $thread_id = null, &$created_ids = [], &$created_files = null)
     {
+        if (!$body) {
+            return $body;
+        }
+
         \Helper::setPcreBacktrackLimit();
 
         // An explicit null means a customer message, even if an agent is signed in.
@@ -1786,6 +1790,10 @@ class Thread extends Model
                 }
             }, $body
         );
+
+        if ($body === null) {
+            throw new \RuntimeException('Base64 image conversion failed. PCRE error: '.preg_last_error());
+        }
 
         return $body;
     }

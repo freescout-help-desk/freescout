@@ -2147,7 +2147,8 @@ class FetchEmails extends Command
                 }
             });
         } catch (\Throwable $e) {
-            // After rollback the attachment rows are gone but the files remain.
+            // Replacing base64 images failed.
+            // Delete files which have been created.
             try {
                 if ($files) {
                     Attachment::getDisk()->delete($files);
@@ -2161,7 +2162,7 @@ class FetchEmails extends Command
             // If the thread itself can not be saved, this throws again.
             $thread->body = $body;
 
-            // Set thread to fetch unsaved state before trying to save.
+            // Set thread to unsaved state before trying to save.
             $thread->exists = false;
             unset($thread->id);
             // The loaded conversation may hold counters which have been rolled back.
