@@ -927,6 +927,21 @@ class ConversationsController extends Controller
                             $user->id,
                             $thread->id ?? null
                         );
+
+                        // Do not send without the files listed in the form, for example when
+                        // they already belong to a previous attempt which has failed.
+                        // Images removed in the editor stay listed, but are not needed.
+                        $references = Attachment::inlineImageAttachmentIds($body);
+                        $unused_embeds = [];
+                        if ($references !== null) {
+                            $unused_embeds = array_diff($this->decodeAttachmentsIds($request->embeds ?? []), array_keys($references));
+                        }
+                        // Invalid IDs are decoded as empty strings.
+                        $requested_ids = array_filter($this->decodeAttachmentsIds($request->attachments ?? []));
+                        if (array_diff($requested_ids, $forward_attachments_ids, $attachments_info['removed_embeds'], $unused_embeds)) {
+                            $response['msg'] = __('Some attachments are no longer available. If the message has not been sent yet, remove them and upload them again.');
+                            break;
+                        }
                     }
 
                     // Determine redirect.
@@ -3672,7 +3687,9 @@ class ConversationsController extends Controller
 
         if ($urls) {
             $thread->body = strtr($thread->body, $urls);
-            $thread->save();
+            if (!$thread->save()) {
+                throw new \Exception('Could not update inline images of the thread: '.$thread->id);
+            }
         }
     }
 

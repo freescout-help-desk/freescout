@@ -476,7 +476,7 @@ class ReplyEmbedsTest extends TestCase
         });
     }
 
-    private function assertNotQueued($send)
+    private function assertNotQueued($send, $error = 'Could not attach file')
     {
         \Queue::fake();
         $this->withoutExceptionHandling();
@@ -484,7 +484,7 @@ class ReplyEmbedsTest extends TestCase
             $send();
             $this->fail('Expected sending to fail');
         } catch (\Exception $e) {
-            $this->assertStringContainsString('Could not attach file', $e->getMessage());
+            $this->assertStringContainsString($error, $e->getMessage());
         }
         \Queue::assertNothingPushed();
     }
@@ -525,6 +525,112 @@ class ReplyEmbedsTest extends TestCase
         $this->assertNotQueued(function () {
             $this->conversation->forward($this->user, 'Hello', 'one@example.org', ['created_by_user_id' => $this->user->id], true);
         });
+    }
+
+    public function testNothingIsQueuedWhenInlineImagesOfACopyCanNotBeUpdated()
+    {
+        $image = $this->upload();
+        Thread::updating(function ($thread) {
+            if ($thread->isDirty('body')) {
+                return false;
+            }
+        });
+        $this->assertNotQueued(function () use ($image) {
+            $this->submit('send_reply', 'Hello<img src="'.$image->url().'">', [$image], [
+                'subtype' => Thread::SUBTYPE_FORWARD,
+                'to_email' => ['one@example.org', 'two@example.org'],
+            ]);
+        }, 'Could not update inline images');
+    }
+
+    private function assertRetryIsRejected($body, $file, $extra)
+    {
+        $this->failAttaching(1);
+        $this->assertNotQueued(function () use ($body, $file, $extra) {
+            $this->submit('send_reply', $body, [$file], $extra);
+        });
+        $count = Conversation::count();
+
+        // Attaching works again, but the file belongs to the failed attempt.
+        $response = $this->submit('send_reply', $body, [$file], $extra, 'error');
+
+        $this->assertStringContainsString('Some attachments are no longer available', $response['msg']);
+        $this->assertSame($count, Conversation::count());
+        \Queue::assertNothingPushed();
+        $this->assertTrue($file->fileExists());
+    }
+
+    public function testRetriedForwardIsNotSentWithoutItsAttachments()
+    {
+        $extra = [
+            'subtype' => Thread::SUBTYPE_FORWARD,
+            'to_email' => ['one@example.org', 'two@example.org', 'three@example.org'],
+        ];
+        $this->assertRetryIsRejected('Hello', $this->upload(false), $extra);
+        $image = $this->upload();
+        $this->assertRetryIsRejected('Hello<img src="'.$image->url().'">', $image, $extra);
+    }
+
+    public function testRetriedSeparateConversationsAreNotSentWithoutTheirAttachments()
+    {
+        $this->assertRetryIsRejected('Hello', $this->upload(false), [
+            'conversation_id' => null,
+            'is_create' => 1,
+            'multiple_conversations' => 1,
+            'subject' => 'Test',
+            'status' => Conversation::STATUS_ACTIVE,
+            'priority' => Conversation::getPriorityDefault(),
+            'to' => ['first@example.org', 'second@example.org', 'third@example.org'],
+        ]);
+    }
+
+    public function testRetryIsSentWhenOnlyARemovedImageIsMissing()
+    {
+        $removed = $this->upload();
+        $body = 'Hello<img src="data:image/png;base64,cGFzdGVk">';
+        $extra = [
+            'subtype' => Thread::SUBTYPE_FORWARD,
+            'to_email' => ['one@example.org', 'two@example.org'],
+        ];
+        $this->failAttaching(1);
+        $this->assertNotQueued(function () use ($body, $removed, $extra) {
+            $this->submit('send_reply', $body, [$removed], $extra);
+        });
+        // The failed attempt has deleted the image, its inputs are still in the form.
+        $this->assertRemoved($removed);
+        $failed_ids = $this->forwardsExcept([])->pluck('id')->all();
+
+        $this->submit('send_reply', $body, [$removed], $extra);
+
+        $forwards = $this->forwardsExcept($failed_ids);
+        $this->assertCount(2, $forwards);
+        foreach ($forwards as $forward) {
+            $this->assertAccessibleImage($forward->threads()->firstOrFail());
+        }
+    }
+
+    public function testForwardIgnoresInvalidAndRepeatedAttachmentIds()
+    {
+        $file = $this->upload(false);
+        $removed = $this->upload();
+        $ids = [encrypt($file->id), encrypt($file->id), encrypt($removed->id), 'invalid'];
+        $extra = [
+            'subtype' => Thread::SUBTYPE_FORWARD,
+            'to_email' => ['one@example.org', 'two@example.org'],
+        ];
+        $this->submit('send_reply', 'Hello', [], $extra + [
+            'attachments_all' => $ids,
+            'attachments' => $ids,
+        ]);
+        $forwards = $this->forwardsExcept([]);
+        $this->assertCount(2, $forwards);
+        foreach ($forwards as $forward) {
+            $this->assertSame(1, $forward->threads()->firstOrFail()->all_attachments()->count());
+        }
+
+        // Without attachments.
+        $this->submit('send_reply', 'Hello', [], $extra);
+        $this->assertCount(4, $this->forwardsExcept([]));
     }
 
     public function testCopyIsRemovedWhenCopyingThrowsAnError()
