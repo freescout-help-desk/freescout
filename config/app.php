@@ -312,6 +312,15 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Max size in bytes of a single file uploaded by a customer (10 MB by default).
+    | Set CUSTOMER_MAX_UPLOAD_FILE_SIZE=0 to disable the limit. PHP
+    | upload_max_filesize and post_max_size still apply.
+    |-------------------------------------------------------------------------
+    */
+    'customer_max_upload_file_size'    => env('CUSTOMER_MAX_UPLOAD_FILE_SIZE', 10 * 1024 * 1024),
+
+    /*
+    |--------------------------------------------------------------------------
     | Case insensitive regular expression, containing a list of
     | mail server error responses, returned when a mail server can not deliver an email
     | to one or more recipients. If FreeScout receives one of the listed
