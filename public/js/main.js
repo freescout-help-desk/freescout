@@ -4599,7 +4599,7 @@ function initConvListPolling()
 
 	    var channel = poly.subscribe('conv_list.'+folder_id);
 
-	    channel.on('App\\Events\\RealtimeConvList', function(data, event) {
+	    channel.on('App\\Events\\RealtimeConvList', function refreshConvList(data, event) {
 	        if (!data) {
 				return;
 		    }
@@ -4611,6 +4611,14 @@ function initConvListPolling()
 		    // Show conversations
 		    if (typeof(data.list_html) != "undefined" && data.list_html) {
 		    	
+				// Wait for the first page to identify the current conversation.
+				if (!conv_list.parent().hasClass('loaded')) {
+					conv_list.off('fs-conv-list-loaded.polling').one('fs-conv-list-loaded.polling', function() {
+						refreshConvList(data);
+					});
+					return;
+				}
+
 		    	var active_item = conv_list.children('li.active:first');
 		    	var active_id = active_item.attr('data-conv_id');
 		    	var active_visible = active_item.length && convListItemVisible(active_item);
@@ -4787,7 +4795,7 @@ function convListLoad()
 {
 	var col = $('#conv-list-col');
 	var conv_list = $('#conv-list-col-items');
-	var button = $('.chats-load-more:first');
+	var button = conv_list.find('.chats-load-more:first');
 
 	if (button.length) {
 		button.button('loading');
@@ -4805,6 +4813,11 @@ function convListLoad()
 		laroute.route('conversations.ajax'),
 		function(response) {
 			if (isAjaxSuccess(response)) {
+				// A live update or another response may have replaced this page.
+				if (button.length && !$.contains(conv_list[0], button[0])) {
+					return;
+				}
+
 				var first_load = !conv_list.children('.chat-item').length;
 
 				conv_list.append(response.html);
@@ -4820,6 +4833,7 @@ function convListLoad()
 				});
 
 				if (first_load) {
+					conv_list.trigger('fs-conv-list-loaded');
 					convListScrollToActive();
 				}
 
