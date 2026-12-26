@@ -256,6 +256,13 @@ class OpenController extends Controller
             return \Helper::denyAccess();
         }
 
+        // A file which was not uploaded by a user is served only once it belongs
+        // to a thread: otherwise public upload forms can be used to host files.
+        // Users' own uploads have to be shown in the editor before they get a thread.
+        if (!$attachment->thread_id && !$attachment->user_id) {
+            abort(404);
+        }
+
         $view_attachment = false;
         $file_ext = strtolower(pathinfo($attachment->file_name, PATHINFO_EXTENSION));
 
