@@ -2279,8 +2279,19 @@ class FetchEmails extends Command
             $content = (string)$attachment->getContent();
             $hash = null;
             $duplicate = false;
-            // Only files of the same size are read and compared.
+            // Only files of the same size are compared.
             foreach ($existing->where('size', strlen($content)) as $existing_attachment) {
+                // true - same file, false - different file, any other value - compare as usual.
+                // Allows storage modules to compare files without reading them.
+                $is_same = \Eventy::filter('fetch_emails.attachment_is_same', null, $existing_attachment, $content);
+                if (is_bool($is_same)) {
+                    if ($is_same) {
+                        $duplicate = true;
+                        break;
+                    }
+                    continue;
+                }
+
                 if (!isset($existing_hashes[$existing_attachment->id])) {
                     $existing_hashes[$existing_attachment->id] = $existing_attachment->fileExists()
                         ? md5((string)$existing_attachment->getFileContents())
