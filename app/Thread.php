@@ -168,6 +168,8 @@ class Thread extends Model
     const META_FORWARD_PARENT_THREAD_ID = 'fw_pti';
     const META_FORWARD_CHILD_CONVERSATION_NUMBER = 'fw_ccn';
     const META_FORWARD_CHILD_CONVERSATION_ID = 'fw_cci';
+    // New conversation sent separately to multiple recipients: IDs of other conversations by email.
+    const META_SEPARATE_CONVERSATIONS = 'sep_ci';
 
     // At some stage metas have been renamed.
     public static $meta_fw_backward_compat = [
@@ -1607,11 +1609,71 @@ class Thread extends Model
 
     public function getFromHeader()
     {
-        if (empty($this->headers)) {
+        return $this->getHeaderEmail('from');
+    }
+
+    // Email address from an address header (the first one), sanitized.
+    // The header is parsed by MailHelper::getHeader(), so "from:" inside other
+    // headers (for example in the "h=" list of DKIM-Signature) is not taken into account.
+    // For address headers it returns an array of objects with "mailbox" and "host".
+    protected function getHeaderEmail($header_name)
+    {
+        $values = $this->getHeader($header_name);
+        if (!is_array($values)) {
+            $values = [$values];
+        }
+
+        foreach ($values as $value) {
+            $email = '';
+            if (is_object($value)) {
+                if (!empty($value->mailbox) && !empty($value->host)) {
+                    $email = $value->mailbox.'@'.$value->host;
+                }
+            } elseif (is_string($value) && $value !== '') {
+                // Remove comments and quoted display names.
+                $value = preg_replace('/\((?:[^()\\\\]|\\\\.)*\)/', '', $value);
+                $value = preg_replace('/"(?:[^"\\\\]|\\\\.)*"/', '', $value);
+                if (preg_match('/<\s*([^<>\s]+)\s*>/', $value, $m)
+                    || preg_match('/[^\s<>,;:]+@[^\s<>,;]+/', $value, $m)
+                ) {
+                    $email = $m[1] ?? $m[0];
+                }
+            }
+            $email = \Helper::sanitizeEmail($email);
+            if ($email) {
+                return $email;
+            }
+        }
+
+        return '';
+    }
+
+    // Reply-To header address.
+    public function getReplyToHeader()
+    {
+        // With the IMAP extension the parser returns From as "reply_to"
+        // when the email has no Reply-To header, so check that the header really exists.
+        if (!preg_match('/^Reply-To:/mi', $this->headers ?? '')) {
             return '';
         }
-        preg_match("#From:\s*(?:.*?<\s*)?([^\s<>]+)(?:\s*>)?\s*\n#i", $this->headers ?? '', $m);
-        return \Helper::sanitizeEmail($m[1] ?? '');
+
+        return $this->getHeaderEmail('reply-to');
+    }
+
+    // Whether Reply-To is set and differs from From.
+    public function isReplyToDifferentFromFrom()
+    {
+        $reply_to = $this->getReplyToHeader();
+        $from = $this->getFromHeader();
+
+        return $reply_to && $from && $reply_to != $from;
+    }
+
+    // The sender was matched with the conversation only by the Reply-To header
+    // ("rtu" - Reply-To Unverified, see FetchEmails::SENDER_REPLY_TO).
+    public function isReplyToUnverified()
+    {
+        return (bool)$this->getMeta('rtu');
     }
 
     // Used to highlight sender when From is different from Reply-To.
@@ -1620,9 +1682,7 @@ class Thread extends Model
         if (empty($this->headers) || !$this->isCustomerMessage() || !$customer) {
             return '';
         }
-        preg_match("#Reply\-To:\s*(?:.*?<\s*)?([^\s<>]+)(?:\s*>)?\s*\n#i", $this->headers ?? '', $m);
-
-        $reply_to = \Helper::sanitizeEmail($m[1] ?? '');
+        $reply_to = $this->getReplyToHeader();
 
         if (!$reply_to) {
             return '';
@@ -1687,13 +1747,23 @@ class Thread extends Model
         return $this->type == self::TYPE_MESSAGE;
     }
 
-    public static function replaceBase64ImagesWithAttachments($body, $user_id = null)
+    public static function replaceBase64ImagesWithAttachments($body, $user_id = null, $thread_id = null, &$created_ids = [], &$created_files = null)
     {
+        if (!$body) {
+            return $body;
+        }
+
         \Helper::setPcreBacktrackLimit();
 
+        // An explicit null means a customer message, even if an agent is signed in.
+        if (func_num_args() === 1) {
+            $user_id = \Auth::id();
+        }
+
         $body = preg_replace_callback(
-            "#(<img[^<>]+src=[\"'])data:image/([^;]+);base64,([^\"']+)([\"'])#",
-            function ($match) {
+            // The media type may carry parameters (";name=a.png", ";charset=utf-8") and any case.
+            "#(<img[^<>]+src=[\"'])data:image/([^;,\"']+)(?:;(?!base64,)[^;,\"']*+)*+;base64,([^\"']+)([\"'])#i",
+            function ($match) use ($user_id, $thread_id, &$created_ids, &$created_files) {
                 $attachment = null;
                 $data = base64_decode($match[3]);
 
@@ -1705,17 +1775,25 @@ class Thread extends Model
                         $data,
                         $uploaded_file = null,
                         $embedded = true,
-                        $thread_id = null,
-                        $user_id = \Auth::id()
+                        $thread_id,
+                        $user_id
                     );
                 }
                 if ($attachment) {
+                    $created_ids[] = $attachment->id;
+                    if (is_array($created_files)) {
+                        $created_files[] = $attachment->getStorageFilePath();
+                    }
                     return $match[1].$attachment->url().$match[4];
                 } else {
                     return $match[0];
                 }
             }, $body
         );
+
+        if ($body === null) {
+            throw new \RuntimeException('Base64 image conversion failed. PCRE error: '.preg_last_error());
+        }
 
         return $body;
     }

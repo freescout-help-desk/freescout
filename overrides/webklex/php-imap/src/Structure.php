@@ -104,11 +104,19 @@ class Structure {
      * @throws InvalidMessageDateException
      */
     private function parsePart(string $context, int $part_number = 0): array {
-        $body = $context;
-        while (($pos = strpos($body, "\r\n")) > 0) {
-            $body = substr($body, $pos + 2);
+        // Find the beginning of the empty line separating headers from the body.
+        // A loop taking header lines off one by one copied the rest of the part
+        // on every turn (quadratic time for a part with many header lines).
+        if (strncmp($context, "\r\n", 2) === 0) {
+            $start = 0;
+        } elseif (($pos = strpos($context, "\r\n\r\n")) !== false) {
+            $start = $pos + 2;
+        } else {
+            $pos = strrpos($context, "\r\n");
+            $start = ($pos !== false) ? $pos + 2 : 0;
         }
-        $headers = substr($context, 0, strlen($body) * -1);
+        $body = substr($context, $start);
+        $headers = ($body === '') ? '' : substr($context, 0, $start);
         $body = substr($body, 0, -2);
 
         $headers = new Header($headers);

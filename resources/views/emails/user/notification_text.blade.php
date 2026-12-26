@@ -13,6 +13,10 @@
 ## {!! __(':person added a note', ['person' => $thread->getCreatedBy()->getFullName(true)]) !!}, {!! __('on :date', ['date' => App\User::dateFormat($thread->created_at, 'M j @ H:i', $user).' ('.$user->timezone.')' ]) !!}@else
 ## @if ($thread->isForwarded()){!! __(':person forwarded a conversation :forward_parent_conversation_number', ['person' => $thread->getCreatedBy()->getFullName(true), 'forward_parent_conversation_number' => '#'.$thread->getMetaFw(App\Thread::META_FORWARD_PARENT_CONVERSATION_NUMBER)]) !!}@elseif ($loop->last){!! __(':person started the conversation', ['person' => $thread->getCreatedBy()->getFullName(true)]) !!}@else{!! __(':person replied', ['person' => $thread->getCreatedBy()->getFullName(true)]) !!}@endif, {!! __('on :date', ['date' => App\User::dateFormat($thread->created_at, 'M j @ H:i', $user).' ('.$user->timezone.')' ]) !!}@endif:
 @if ($thread->isForward()){!! __(':person forwarded this conversation. Forwarded conversation: :forward_child_conversation_number', ['person' => ucfirst($thread->getForwardByFullName()),'forward_child_conversation_number' => '#'.$thread->getMetaFw(App\Thread::META_FORWARD_CHILD_CONVERSATION_NUMBER)]) !!}
+@endif
+@if ($thread->isCustomerMessage() && $thread->isReplyToUnverified())
+[!] {!! __('Sender is not verified: the email was sent from :from but Reply-To address was set to :reply_to.', ['from' => $thread->getFromHeader(), 'reply_to' => $thread->getReplyToHeader()]) !!}
+
 @endif{!! (new Html2Text\Html2Text((string)$thread->body))->getText() !!}
 @endif
 @if ($thread->has_attachments)

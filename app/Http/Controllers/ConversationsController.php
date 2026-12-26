@@ -447,11 +447,8 @@ class ConversationsController extends Controller
                     foreach ($orig_attachments as $attachment) {
                         $attachment_copy = $attachment->duplicate();
                         if ($attachment_copy) {
-                            // The copy is a fresh upload of the current user.
-                            $attachment_copy->user_id = auth()->id();
-                            $attachment_copy->save();
+                            $attachments[] = $attachment_copy;
                         }
-                        $attachments[] = $attachment_copy;
                     }
                 }
             }
@@ -861,15 +858,13 @@ class ConversationsController extends Controller
 
                 $body = (string)$request->body;
 
-                // Replace base64 images with attachment URLs in case text
-                // was copy and pasted into the editor.
-                // https://github.com/freescout-helpdesk/freescout/issues/3057
-                $body = Thread::replaceBase64ImagesWithAttachments($body);
-
                 // List of emails.
                 $to_array = [];
                 if ($is_forward) {
                     $to_array = Conversation::sanitizeEmails($request->to_email);
+                    if (!$response['msg'] && !$to_array) {
+                        $response['msg'] = __('Please specify a recipient.');
+                    }
                 } else {
                     $to_array = Conversation::sanitizeEmails($request->to);
                 }
@@ -878,6 +873,13 @@ class ConversationsController extends Controller
                     if (!$to_array) {
                         $response['msg'] .= __('Incorrect recipients');
                     }
+                }
+
+                // Pasted images are converted on the server, so the editor
+                // cannot include their attachment IDs in the request.
+                $pasted_ids = [];
+                if (!$response['msg']) {
+                    $body = Thread::replaceBase64ImagesWithAttachments($body, $user->id, null, $pasted_ids);
                 }
 
                 // Check max. message size.
@@ -890,7 +892,7 @@ class ConversationsController extends Controller
 
                         // Calculate attachments size.
                         $attachments_ids = array_merge($request->attachments ?? [], $request->embeds ?? []);
-                        $attachments_ids = $this->decodeAttachmentsIds($attachments_ids);
+                        $attachments_ids = array_merge($this->decodeAttachmentsIds($attachments_ids), $pasted_ids);
 
                         if (count($attachments_ids)) {
                             $attachments_query = Attachment::select('size')->whereIn('id', $attachments_ids);
@@ -913,6 +915,7 @@ class ConversationsController extends Controller
 
                     // Get attachments info
                     $attachments_info = $this->processReplyAttachments($request, $thread && $thread->isDraft() ? $thread->id : null, $body);
+                    $attachments_info['attachments'] = array_merge($attachments_info['attachments'], $pasted_ids);
 
                     // Forwarding and multi-recipient branches copy or re-bind attachments
                     // by client-supplied ids, so accept only the attachments uploaded
@@ -1015,7 +1018,10 @@ class ConversationsController extends Controller
                             // set 'customer_email' for the conversation.
                             $customer_email = $conversation->customer->getMainEmail();
                         }
-                        if (!$conversation->customer_id) {
+                        // Recipient may have been changed in the draft, for example after Undo.
+                        if (!$conversation->customer_id
+                            || ($is_create && $customer_email && $conversation->isDraft())
+                        ) {
                             $customer = Customer::create($customer_email);
                             $conversation->customer_id = $customer->id;
                         } else {
@@ -1062,11 +1068,7 @@ class ConversationsController extends Controller
                     // List of emails.
                     $to_list = [];
                     if ($is_forward) {
-                        if (empty($request->to_email[0])) {
-                            $response['msg'] = __('Please specify a recipient.');
-                            break;
-                        }
-                        $to = $request->to_email[0];
+                        $to = reset($to_array);
                     } else {
                         if (!empty($request->to)) {
                             // When creating a new conversation, to is a list of emails.
@@ -1270,11 +1272,15 @@ class ConversationsController extends Controller
                         }
                     }
 
+                    // May be left from the previous sending which has been undone.
+                    $thread->unsetMeta(Thread::META_SEPARATE_CONVERSATIONS);
+
                     \Eventy::action('thread.before_save_from_request', $thread, $request);
                     $thread->save();
 
                     if ($is_forward) {
                         // Save forwarded threads.
+                        $forward_notes = [$thread];
                         foreach ($forwarded_conversations as $i => $forwarded_conversation) {
                             $forwarded_thread = $forwarded_threads[$i];
 
@@ -1299,6 +1305,7 @@ class ConversationsController extends Controller
                                 $forward_note->setMeta(Thread::META_FORWARD_CHILD_CONVERSATION_NUMBER, $forwarded_conversation->number);
                                 $forward_note->setMeta(Thread::META_FORWARD_CHILD_CONVERSATION_ID, $forwarded_conversation->id);
                                 $forward_note->save();
+                                $forward_notes[] = $forward_note;
                             }
                         }
                     }
@@ -1327,16 +1334,16 @@ class ConversationsController extends Controller
                     // Set thread_id for uploaded attachments
                     if ($attachments_info['attachments']) {
                         if ($is_forward) {
-                            // Copy attachments for each thread.
-                            if (count($forwarded_threads) > 1) {
-                                $attachments = Attachment::whereIn('id', $forward_attachments_ids)->get();
-                            }
+                            $attachments = Attachment::whereIn('id', $forward_attachments_ids)->get();
+                            $embeds = $attachments->where('embedded', true);
                             foreach ($forwarded_threads as $i => $forwarded_thread) {
                                 if ($i == 0) {
                                     Attachment::whereIn('id', $forward_attachments_ids)->update(['thread_id' => $forwarded_thread->id]);
                                 } else {
                                     $this->copyReplyAttachments($attachments, $forwarded_thread);
                                 }
+                                // A note must outlive its forward, but should not list its regular files.
+                                $this->copyReplyAttachments($embeds, $forward_notes[$i]);
                             }
                         } else {
                             // Bind only fresh uploads of the current user,
@@ -1394,11 +1401,14 @@ class ConversationsController extends Controller
                     // Send new conversation separately to each customer.
                     if ($is_create && count($to_array) > 1 && $is_multiple) {
                         $prev_customers_ids = [];
+                        // IDs of conversations by email, needed to undo all emails.
+                        $separate_conversations = [];
                         foreach ($to_array as $i => $customer_email) {
                             // Skip first email, as conversation has already been created for it.
                             if ($i == 0) {
                                 continue;
                             }
+                            $separate_conversations[$customer_email] = null;
                             // Get customer by email.
                             $customer_tmp = Customer::getByEmail($customer_email);
                             // Skip same customers.
@@ -1436,6 +1446,7 @@ class ConversationsController extends Controller
                             \Eventy::action('thread.before_save_from_request', $thread_copy, $request);
 
                             $thread_copy->push();
+                            $separate_conversations[$customer_email] = $conversation_copy->id;
 
                             // Copy attachments.
                             if (!empty($forward_attachments_ids)) {
@@ -1444,12 +1455,16 @@ class ConversationsController extends Controller
                             }
 
                             // Events.
-                            // todo: allow to undo all emails
                             event(new UserCreatedConversation($conversation_copy, $thread_copy));
                             \Eventy::action('conversation.created_by_user_can_undo', $conversation_copy, $thread_copy);
                             // After Conversation::UNDO_TIMOUT period trigger final event.
                             \Helper::backgroundAction('conversation.created_by_user', [$conversation_copy, $thread_copy], now()->addSeconds($this->getUndoTimeout($can_undo)));
                         }
+                        $thread->setMeta(Thread::META_SEPARATE_CONVERSATIONS, $separate_conversations);
+                        $thread->save();
+
+                        // Count the conversations created above.
+                        $conversation->mailbox->updateFoldersCounters();
                     }
 
                     // Compose flash message.
@@ -1740,6 +1755,10 @@ class ConversationsController extends Controller
                         $thread->edited_by_user_id = $user->id;
                         $thread->edited_at = $now;
                     }
+                    if (empty($request->multiple_conversations)) {
+                        $thread->unsetMeta(Thread::META_SEPARATE_CONVERSATIONS);
+                    }
+                    \Eventy::action('thread.before_save_draft', $thread, $request);
                     $thread->save();
 
                     $conversation->addToFolder(Folder::TYPE_DRAFTS);
@@ -1903,7 +1922,7 @@ class ConversationsController extends Controller
                     $response['data'] = [
                         'thread_id'   => $thread->id,
                         'from_alias'  => $thread->from,
-                        'to'          => $thread->getToFirst(),
+                        'to'          => $thread->isForward() ? $thread->getToArray() : $thread->getToFirst(),
                         'cc'          => $thread->getCcArray(),
                         'bcc'         => $thread->getBccArray(),
                         'body'        => $thread->getCleanBody(),
@@ -1936,11 +1955,6 @@ class ConversationsController extends Controller
                                 foreach ($thread->attachments as $attachment) {
                                     if ($request->is_forwarding == 'true') {
                                         $attachment_copy = $attachment->duplicate();
-                                        if ($attachment_copy) {
-                                            // The copy is a fresh upload of the current user.
-                                            $attachment_copy->user_id = $user->id;
-                                            $attachment_copy->save();
-                                        }
                                     } else {
                                         $attachment_copy = $attachment;
                                     }
@@ -2624,11 +2638,30 @@ class ConversationsController extends Controller
 
                 if (!$response['msg']) {
                     $conversations = Conversation::getConvList($user, $folder, (int)$request->offset);
+                    $list_size = Conversation::CONV_LIST_SIZE;
+                    $pinned_conversation_id = 0;
+
+                    // If the current conversation is not on the first page,
+                    // add it after the first page so that it is visible in the list.
+                    if (!(int)$request->offset
+                        && (int)$request->conversation_id
+                        && count($conversations) > $list_size
+                        && !$conversations->take($list_size)->contains('id', (int)$request->conversation_id)
+                    ) {
+                        $current_conversation = Conversation::getConvListItem($user, $folder, (int)$request->conversation_id);
+                        if ($current_conversation) {
+                            $conversations->splice($list_size, 0, [$current_conversation]);
+                            $list_size++;
+                            $pinned_conversation_id = $current_conversation->id;
+                        }
+                    }
 
                     $response['html'] = \View::make('conversations/partials/conv_list')->with([
                             //'folder'                  => $folder,
                             'conversations'           => $conversations,
                             'current_conversation_id' => (int)$request->conversation_id,
+                            'list_size'               => $list_size,
+                            'pinned_conversation_id'  => $pinned_conversation_id,
                         ])->render();
                     $response['status'] = 'success';
                 }
@@ -2707,6 +2740,11 @@ class ConversationsController extends Controller
             default:
                 $response['msg'] = 'Unknown action';
                 break;
+        }
+
+        // Only remove images created by this request that never reached a thread.
+        if ($response['status'] == 'error' && !empty($pasted_ids)) {
+            Attachment::deleteForever(Attachment::whereIn('id', $pasted_ids)->whereNull('thread_id')->get());
         }
 
         if ($response['status'] == 'error' && empty($response['msg'])) {
@@ -3697,25 +3735,61 @@ class ConversationsController extends Controller
             return redirect()->away($conversation->url($conversation->folder_id));
         }
 
+        // The reply will be counted again when the draft is sent.
+        if ($thread->state == Thread::STATE_PUBLISHED && !$thread->isNote() && $conversation->threads_count > 0) {
+            $conversation->threads_count--;
+        }
+
+        // When a new conversation is sent separately to multiple recipients
+        // there is a separate conversation for each recipient.
+        $undo_threads_ids = [$thread->id];
+        $undo_conversations = [];
+        $separate_conversations = $thread->getMeta(Thread::META_SEPARATE_CONVERSATIONS);
+        if ($separate_conversations && $thread->state == Thread::STATE_PUBLISHED) {
+            $to = $thread->getToArray();
+            foreach ($separate_conversations as $email => $separate_conversation_id) {
+                $separate_conversation = Conversation::find($separate_conversation_id);
+                if ($separate_conversation) {
+                    $separate_threads = $separate_conversation->threads()
+                        ->whereIn('type', [Thread::TYPE_CUSTOMER, Thread::TYPE_MESSAGE, Thread::TYPE_NOTE])
+                        ->get();
+                    // Keep the conversation if something has been added to it (for example by a merge)
+                    // or if its email has been already sent.
+                    if (count($separate_threads) != 1
+                        || $separate_threads[0]->created_by_user_id != \Auth::id()
+                        || $separate_threads[0]->state != Thread::STATE_PUBLISHED
+                        || $separate_threads[0]->send_status
+                        || !\Auth::user()->can('view', $separate_conversation)
+                    ) {
+                        continue;
+                    }
+                    $undo_threads_ids[] = $separate_threads[0]->id;
+                    $undo_conversations[] = $separate_conversation;
+                }
+                $to[] = $email;
+            }
+            $thread->setTo($to);
+        }
+
         // Convert reply into draft
         $thread->state = Thread::STATE_DRAFT;
         $thread->save();
 
         // https://github.com/freescout-helpdesk/freescout/issues/3300
-        // Cancel all SendReplyToCustomer jobs for this thread.
+        // Cancel all SendReplyToCustomer jobs for undone threads.
         $jobs_to_cancel = \App\Job::where('queue', 'emails')
             ->where('payload', 'like', '{"displayName":"App\\\\\\\\Jobs\\\\\\\\SendReplyToCustomer"%')
             ->get();
 
         foreach ($jobs_to_cancel as $job) {
             $job_thread = $job->getCommandLastThread();
-            if ($job_thread && $job_thread->id == $thread->id) {
+            if ($job_thread && in_array($job_thread->id, $undo_threads_ids)) {
                 $job->delete();
             }
         }
 
         // Cancel the delayed conversation.user_replied / conversation.created_by_user
-        // action of this thread (see Helper::backgroundAction()), otherwise listeners
+        // action of undone threads (see Helper::backgroundAction()), otherwise listeners
         // of the action will be triggered for the reply which has not been sent.
         $trigger_jobs_to_cancel = \App\Job::where('queue', 'default')
             ->whereNull('reserved_at')
@@ -3731,7 +3805,7 @@ class ConversationsController extends Controller
                 continue;
             }
             $job_thread = $job->getTriggerActionThread();
-            if ($job_thread && $job_thread->id == $thread->id) {
+            if ($job_thread && in_array($job_thread->id, $undo_threads_ids)) {
                 $job->delete();
             }
         }
@@ -3740,6 +3814,8 @@ class ConversationsController extends Controller
         $last_thread = $conversation->threads()
             ->where('id', '<>', $thread->id)
             ->whereIn('type', [Thread::TYPE_CUSTOMER, Thread::TYPE_MESSAGE])
+            // Skip drafts, for example saved by other users.
+            ->where('state', Thread::STATE_PUBLISHED)
             ->orderBy('created_at', 'desc')
             ->first();
 
@@ -3753,37 +3829,79 @@ class ConversationsController extends Controller
             $conversation->last_reply_from = $last_thread->source_via;
             $conversation->user_updated_at = date('Y-m-d H:i:s');
         }
+        // Add a record to the conversation_folder table.
+        $conversation->addToFolder(Folder::TYPE_DRAFTS);
+
         if ($thread->first) {
             // This was a new conversation, move it to drafts
             $conversation->state = Thread::STATE_DRAFT;
 
-            // Add a record to the conversation_folder table.
-            $conversation->addToFolder(Folder::TYPE_DRAFTS);
-
             $conversation->updateFolder();
-            $conversation->mailbox->updateFoldersCounters();
             $folder_id = null;
         }
         $conversation->save();
 
+        // The draft contains all the recipients, so separate conversations are not needed.
+        foreach ($undo_conversations as $separate_conversation) {
+            $separate_conversation->deleteThreads();
+            $separate_conversation->delete();
+        }
+        // Must be done after saving the conversation.
+        if ($thread->first || $undo_conversations) {
+            $conversation->mailbox->updateFoldersCounters();
+        }
+
         // If forwarding has been undone, we need to remove newly created conversation.
         // No need to remove notifications, as they won't work if conversation does not exist.
         if ($thread->isForward()) {
-            $forwarded_conversation = $thread->getForwardChildConversation();
-            // Do not allow to undo (remove) forwarded conversation is someone
-            // merged into it some other conversation during the UNDO period.
-            if ($forwarded_conversation
-                && $forwarded_conversation->threads()
-                    ->whereIn('type', [Thread::TYPE_CUSTOMER, Thread::TYPE_MESSAGE, Thread::TYPE_NOTE])
-                    ->count() > 1
-            ) {
-                $forwarded_conversation = null;
-            }
-            if ($forwarded_conversation) {
-                $forwarded_conversation->threads()->delete();
+            // When forwarding to multiple recipients there is a separate note
+            // and a separate conversation for each recipient.
+            $forward_notes = $conversation->threads()
+                ->where('subtype', Thread::SUBTYPE_FORWARD)
+                ->where('id', '>', $thread->id)
+                ->orderBy('id')
+                ->get()
+                ->prepend($thread);
+            $to = $thread->getToArray();
+
+            foreach ($forward_notes as $forward_note) {
+                $forwarded_conversation = $forward_note->getForwardChildConversation();
+                if (!$forwarded_conversation) {
+                    continue;
+                }
+                $message = $forwarded_conversation->threads()->where('type', Thread::TYPE_MESSAGE)->first();
+                // Skip notes created by other forwards.
+                if ($forward_note->id != $thread->id
+                    && (!$message || $message->getMetaFw(Thread::META_FORWARD_PARENT_THREAD_ID) != $thread->id)
+                ) {
+                    continue;
+                }
+                // Do not allow to undo (remove) forwarded conversation is someone
+                // merged into it some other conversation during the UNDO period.
+                if ($forwarded_conversation->threads()
+                        ->whereIn('type', [Thread::TYPE_CUSTOMER, Thread::TYPE_MESSAGE, Thread::TYPE_NOTE])
+                        ->count() > 1
+                ) {
+                    continue;
+                }
+                if ($forward_note->id == $thread->id) {
+                    // The note already owns its inline images. Restore the regular files to the draft.
+                    if ($message && $message->attachments()->update(['thread_id' => $thread->id])) {
+                        $thread->has_attachments = true;
+                    }
+                } else {
+                    // The draft is restored from the first note.
+                    $to = array_merge($to, $forward_note->getToArray());
+                    $forward_note->deleteThread();
+                }
+                $forwarded_conversation->deleteThreads();
                 // todo: maybe perform soft delete of the conversation.
                 $forwarded_conversation->delete();
             }
+
+            $thread->setTo($to);
+            $thread->save();
+            $conversation->mailbox->updateFoldersCounters();
         }
 
         Conversation::updatePreview($conversation->id);

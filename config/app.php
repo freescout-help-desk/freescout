@@ -18,7 +18,7 @@ return [
     | or any other location as required by the application or its packages.
     */
 
-    'version' => '1.8.256',
+    'version' => '1.8.257',
 
     /*
     |--------------------------------------------------------------------------
@@ -383,6 +383,16 @@ return [
     |-------------------------------------------------------------------------
     */
     'use_mail_date_on_fetching'    => env('APP_USE_MAIL_DATE_ON_FETCHING', false),
+
+    /*
+    |--------------------------------------------------------------------------
+    | When From haeder differs from Reply-To in the incoming email,
+    | the neutral "Your message" subject is used in the Auto Reply.
+    | 
+    | This option allows to change this behaviour.
+    |--------------------------------------------------------------------------
+    */
+    'auto_reply_keep_subject'  => env('APP_AUTO_REPLY_KEEP_SUBJECT', false),
 
     /*
     |--------------------------------------------------------------------------

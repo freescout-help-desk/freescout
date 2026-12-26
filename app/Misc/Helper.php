@@ -2037,8 +2037,9 @@ class Helper
 
         // 2. ps: try the variants one after another, the first one giving output is used.
         // The first variant avoids memory statistics, which are unavailable with systemd ProcSubset=pid.
+        // -A selects all processes (-e does not do that on FreeBSD, it displays the environment).
         if ($lines === null) {
-            foreach (['ps -eww -o user,pid,args', 'ps auxww', 'ps aux'] as $ps_command) {
+            foreach (['ps -Aww -o user,pid,args', 'ps auxww', 'ps aux'] as $ps_command) {
                 $output = \Helper::shellExec($ps_command);
                 if ($output !== false && trim($output) !== '') {
                     $lines = preg_split("/[\r\n]+/", $output);
@@ -2155,18 +2156,45 @@ class Helper
                 $content = $storage->get($file_path);
             }
             if ($content) {
-                // Remove comments from SVG content.
-                // https://github.com/freescout-help-desk/freescout/security/advisories/GHSA-cvr8-cw5c-5pfw
-                $content = preg_replace('/<!--(.|\s)*?-->/', '', $content);
-
-                $svg_sanitizer = new \enshrined\svgSanitize\Sanitizer();
-                $clean_content = $svg_sanitizer->sanitize($content);
-                // If XML parsing fails, remove <script> tags. Other attributes will be protected by CSP.
-                if (!$clean_content)  {
-                    $clean_content = preg_replace('#<script(.*?)>(.*?)</script>#is', '', $content);
-                }
-                $storage->put($file_path, $clean_content);
+                $storage->put($file_path, self::sanitizeSvgContent($content));
             }
+        }
+    }
+
+    /**
+     * Clean SVG content. Never throws: content which can not be cleaned
+     * is replaced with an empty string.
+     */
+    public static function sanitizeSvgContent($content)
+    {
+        $libxml_previous = libxml_use_internal_errors(true);
+
+        try {
+            // Remove comments from SVG content.
+            // https://github.com/freescout-help-desk/freescout/security/advisories/GHSA-cvr8-cw5c-5pfw
+            // Do not use (.|\s)*? here: it exhausts PCRE JIT stack on long comments.
+            $content = preg_replace('/<!--.*?-->/s', '', $content);
+            if ($content === null) {
+                throw new \Exception('Could not remove comments, PCRE error: '.preg_last_error());
+            }
+
+            $svg_sanitizer = new \enshrined\svgSanitize\Sanitizer();
+            $clean_content = $svg_sanitizer->sanitize($content);
+            // If XML parsing fails, remove <script> tags. Other attributes will be protected by CSP.
+            if (!$clean_content)  {
+                $clean_content = preg_replace('#<script(.*?)>(.*?)</script>#is', '', $content);
+            }
+
+            return (string)$clean_content;
+        } catch (\Throwable $e) {
+            // The sanitizer throws if there is no <svg> tag or nothing to parse.
+            \Helper::logException($e, '[Helper::sanitizeSvgContent()] SVG can not be sanitized, its content has been removed.');
+
+            return '';
+        } finally {
+            // The sanitizer does not restore this setting if it throws.
+            libxml_clear_errors();
+            libxml_use_internal_errors($libxml_previous);
         }
     }
 
@@ -2697,6 +2725,42 @@ class Helper
         return preg_replace($pattern, '$1[$2]$3', $url);
     }
 
+    /**
+     * Make cURL connect to the IP addresses which have just been checked
+     * by checkUrlHost(). Otherwise cURL makes its own DNS lookup which may return
+     * another (restricted) address if the DNS server answers differently (DNS rebinding).
+     */
+    public static function pinCheckedIps($ch, $url)
+    {
+        $resolve = [];
+
+        $parts = parse_url(self::normalizeIPv6InUrl($url ?? ''));
+        $host = mb_strtolower(str_replace(['[', ']'], '', $parts['host'] ?? ''));
+        $ips = self::$last_request['ips'][$host] ?? [];
+
+        // IP addresses and IDN host names are not pinned.
+        // If the host could not be resolved checkUrlHost() stores the host name itself.
+        if ($host && !self::isValidIp($host) && !preg_match('/[^\x21-\x7e]/', $host)
+            && $ips && $ips !== [$host]
+        ) {
+            $addresses = [];
+            foreach ($ips as $ip) {
+                if (!self::isValidIp($ip)) {
+                    $addresses = [];
+                    break;
+                }
+                $addresses[] = strpos($ip, ':') === false ? $ip : '['.$ip.']';
+            }
+            if ($addresses) {
+                $port = $parts['port'] ?? (($parts['scheme'] ?? '') == 'https' ? 443 : 80);
+                $resolve[] = $host.':'.$port.':'.implode(',', $addresses);
+            }
+        }
+
+        // An empty list removes the entries of the previous redirect hop.
+        curl_setopt($ch, CURLOPT_RESOLVE, $resolve);
+    }
+
     // Get next redicred URL and response body.
     public static function curlGetNextRedirect($url, $throw_exception = false, $ch = null)
     {
@@ -2716,6 +2780,9 @@ class Helper
         curl_setopt($ch, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
         curl_setopt($ch, CURLOPT_HEADER, 1);
         curl_setopt($ch, CURLOPT_URL, $url);
+
+        // Connect to the addresses which have just been checked (DNS rebinding).
+        self::pinCheckedIps($ch, $url);
 
         //curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
         $response = curl_exec($ch);
@@ -2748,7 +2815,7 @@ class Helper
         preg_match('/Location: (.*)/i', $headers, $matches);
 
         if (isset($matches[1])) {
-            $redirected_url = trim($matches[1]);
+            $redirected_url = self::resolveRedirectUrl(trim($matches[1]), $ch);
         }
         //}
 
@@ -2762,6 +2829,21 @@ class Helper
         }
 
         return $redirected_url;
+    }
+
+    /**
+     * "Location" may be relative ("/en", "en", "//example.org/en"), in this case
+     * the absolute URL is taken from cURL, which resolves it against the requested URL.
+     * The result must be checked by checkUrlHost().
+     */
+    public static function resolveRedirectUrl($location, $ch)
+    {
+        if (parse_url($location, PHP_URL_SCHEME)) {
+            return $location;
+        }
+
+        // Empty if the response is not a 3xx redirect.
+        return (string)curl_getinfo($ch, CURLINFO_REDIRECT_URL);
     }
 
     // Returns mask or false.
@@ -2978,6 +3060,12 @@ class Helper
         // Remove unprintable characters and invalid unicode characters.
         $file_name = self::stripUnprintableAndUnsafeChars($file_name);
 
+        // Some web servers execute a file having such extension in the middle
+        // of its name (file.php.txt), so inner extensions are renamed too.
+        // Only unambiguous ones are checked here: "pl", "sh" or "config"
+        // are common parts of legitimate file names.
+        $file_name = preg_replace('/\.(ph(p[0-9]*|t|tm|tml|ar|ps)|shtml|cgi)(?=\.)/i', '.$1_', $file_name);
+
         // Check extension.
         $ext = strtolower(pathinfo($file_name, PATHINFO_EXTENSION));
 
@@ -3162,6 +3250,25 @@ class Helper
     public static function isLocaleRtl(): bool
     {
         return in_array(app()->getLocale(), config("app.locales_rtl") ?? []);
+    }
+
+    /**
+     * Universal iconv(): converts a string from one charset to another.
+     * Returns the original string if it can not be converted.
+     */
+    public static function iconv($str, $from, $to = 'UTF-8')
+    {
+        $result = false;
+
+        if (function_exists('iconv')) {
+            try {
+                $result = iconv($from, $to.'//IGNORE', $str);
+            } catch (\Exception $e) {
+                $result = @iconv($from, $to, $str);
+            }
+        }
+
+        return $result === false ? $str : $result;
     }
 
     public static function phoneToNumeric($phone)
@@ -3608,6 +3715,14 @@ class Helper
             $key = config('app.key');
         }
         return hash_hmac('sha512', $data, $key);
+    }
+
+    public static function hmacHash256($data, $key = null)
+    {
+        if ($key === null) {
+            $key = config('app.key');
+        }
+        return hash_hmac('sha256', $data, $key);
     }
 
     /**

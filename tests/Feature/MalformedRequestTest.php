@@ -11,20 +11,15 @@ class MalformedRequestTest extends TestCase
 {
     /**
      * Invalid HTTP method override (sent by vulnerability scanners)
-     * must return "400 Bad Request" instead of "500 Server Error".
+     * must return "400 Bad Request" instead of "500 Server Error",
+     * and malformed requests must not be written to the log.
      */
-    public function testInvalidMethodOverrideReturnsBadRequest()
+    public function testMalformedRequests()
     {
         $response = $this->call('POST', '/login', ['_method' => '__construct']);
 
         $response->assertStatus(400);
-    }
 
-    /**
-     * Malformed requests must not be written to the log.
-     */
-    public function testMalformedRequestIsNotReported()
-    {
         $handler = $this->app->make(Handler::class);
 
         $this->assertFalse($handler->shouldReport(new SuspiciousOperationException('Invalid Host "bad host".')));

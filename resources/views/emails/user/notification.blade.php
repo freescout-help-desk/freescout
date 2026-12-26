@@ -226,6 +226,11 @@
 							                                        ]) !!}
 							                                    </div>
 							                                @endif
+							                                @if ($thread->isCustomerMessage() && $thread->isReplyToUnverified())
+							                                    <div style="color: #b37100; background-color: #fff1cf; padding: 15px; margin-bottom: 20px; border: 1px solid #ffe19d; @if ($is_rtl) text-align: right; direction: rtl; unicode-bidi: plaintext; @endif">
+							                                        {{ __('Sender is not verified: the email was sent from :from but Reply-To address was set to :reply_to.', ['from' => $thread->getFromHeader(), 'reply_to' => $thread->getReplyToHeader()]) }}
+							                                    </div>
+							                                @endif
 							                                @action('email_notification.before_body', $thread, $user, $conversation)
 									                        <div style="font-family:Arial, 'Helvetica Neue', Helvetica, Tahoma, sans-serif; color:#444; font-size:14px; line-height:20px; margin:0; @if ($is_rtl) text-align: right; direction: rtl; unicode-bidi: plaintext; @endif">
 																{!! safe_raw_html(\MailHelper::fitImages($thread->getCleanBody() ?? '', 580)) !!}

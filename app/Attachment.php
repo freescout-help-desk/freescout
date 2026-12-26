@@ -28,8 +28,13 @@ class Attachment extends Model
     //const TOKEN_TYPE_LEGACY = 1;
     // For backward compatibility.
     const TOKEN_TYPE_MD5    = 2;
-    // Current way.
+    // Legacy HMAC: the signed string is id.size.file_name without separators,
+    // so different triples may produce the same token.
+    // Kept only for attachments which already exist (links in sent emails
+    // and in thread bodies must keep working).
     const TOKEN_TYPE_SHA256 = 3;
+    // Current way: HMAC of an unambiguous, delimited string.
+    const TOKEN_TYPE_HMAC_V2 = 4;
 
     // https://github.com/Webklex/laravel-imap/blob/master/src/IMAP/Attachment.php
     public static $types = [
@@ -131,14 +136,26 @@ class Attachment extends Model
         $attachment->mime_type = $mime_type;
         $attachment->type = $type;
         $attachment->embedded = $embedded;
-        $attachment->token_type = self::TOKEN_TYPE_SHA256;
+        $attachment->token_type = self::TOKEN_TYPE_HMAC_V2;
         $attachment->save();
 
-        $file_info = self::saveFileToDisk($attachment, $file_name, $content, $uploaded_file);
+        try {
+            $file_info = self::saveFileToDisk($attachment, $file_name, $content, $uploaded_file);
+            if (!$file_info['saved']) {
+                throw new \RuntimeException('Could not save attachment file: '.$file_info['file_path']);
+            }
 
-        $attachment->file_dir = $file_info['file_dir'];
-        $attachment->size = self::getDisk()->size($file_info['file_path']);
-        $attachment->save();
+            $attachment->file_dir = $file_info['file_dir'];
+            $attachment->size = self::getDisk()->size($file_info['file_path']);
+            $attachment->save();
+        } catch (\Throwable $e) {
+            // Remove the placeholder row before checking if the file is still in use.
+            self::where('id', $attachment->id)->delete();
+            if (isset($file_info)) {
+                self::deleteUnusedFile($file_info['file_dir'], $file_name);
+            }
+            throw $e;
+        }
 
         return $attachment;
     }
@@ -146,8 +163,10 @@ class Attachment extends Model
     /**
      * Save file to the disk and return file_dir.
      * $content may be a resource pointing to the file in remote storage.
+     * 'saved' is false in the returned array if the file could not be written.
+     * $keep_path is never used for the new file, even if the storage wrongly reports that it is free.
      */
-    public static function saveFileToDisk($attachment, $file_name, $content, $uploaded_file)
+    public static function saveFileToDisk($attachment, $file_name, $content, $uploaded_file, $keep_path = null)
     {
         // Save file from content or copy file.
         // We have to keep file name as is, so if file exists we create extra folder.
@@ -172,15 +191,16 @@ class Attachment extends Model
                 }
             }
             $file_path = self::DIRECTORY.DIRECTORY_SEPARATOR.$file_dir.$i.DIRECTORY_SEPARATOR.$file_name;
-        } while (self::getDisk()->exists($file_path));
+        } while ($file_path === $keep_path || self::getDisk()->exists($file_path));
 
         $file_dir .= $i.DIRECTORY_SEPARATOR;
 
+        $saved = false;
         try {
             if ($uploaded_file) {
-                $uploaded_file->storeAs(self::DIRECTORY.DIRECTORY_SEPARATOR.$file_dir, $file_name, self::getDiskName());
+                $saved = $uploaded_file->storeAs(self::DIRECTORY.DIRECTORY_SEPARATOR.$file_dir, $file_name, self::getDiskName());
             } else {
-                self::getDisk()->put($file_path, $content);
+                $saved = self::getDisk()->put($file_path, $content);
             }
         } catch (\Exception $e) {
             \Helper::logException($e, '[Attachment::saveFileToDisk()]');
@@ -189,12 +209,37 @@ class Attachment extends Model
         // $content may be a stream resource rather than a string; the SVG sanitizer needs
         // actual string content, so let it re-read the just-written file in that case instead
         // of treating the resource as file content.
-        \Helper::sanitizeUploadedFileData($file_path, is_resource($content) ? null : $content, self::getDiskName());
+        try {
+            if ($saved) {
+                \Helper::sanitizeUploadedFileData($file_path, is_resource($content) ? null : $content, self::getDiskName());
+            }
+        } catch (\Throwable $e) {
+            // The caller does not know the path yet, so it can not remove the file.
+            self::deleteUnusedFile($file_dir, $file_name);
+            throw $e;
+        }
 
         return [
             'file_dir'  => $file_dir,
             'file_path' => $file_path,
+            'saved'     => (bool)$saved,
         ];
+    }
+
+    /**
+     * Remove a file which has been written but is not used by any attachment.
+     */
+    protected static function deleteUnusedFile($file_dir, $file_name)
+    {
+        try {
+            // The storage may have wrongly reported that the path of another attachment is free.
+            if (self::where('file_dir', $file_dir)->where('file_name', $file_name)->exists()) {
+                return;
+            }
+            self::getDisk()->delete(self::DIRECTORY.DIRECTORY_SEPARATOR.$file_dir.$file_name);
+        } catch (\Exception $e) {
+            \Helper::logException($e, '[Attachment::deleteUnusedFile()]');
+        }
     }
 
     /**
@@ -343,7 +388,19 @@ class Attachment extends Model
             return md5(config('app.key').$this->id.$this->size);
         } else {*/
 
-        return hash_hmac('sha256', $this->id.$this->size.$this->file_name, config('app.key'));
+        if ((int)$this->token_type === self::TOKEN_TYPE_SHA256) {
+            // Backward compatibility for attachments created before TOKEN_TYPE_HMAC_V2.
+            return hash_hmac('sha256', $this->id.$this->size.$this->file_name, config('app.key'));
+        }
+
+        // id and size are integers, so '|' unambiguously separates the fields
+        // (file_name goes last and may contain any symbols).
+        // The prefix separates this HMAC from any other HMAC made with the app key.
+        return hash_hmac(
+            'sha256',
+            'attachment-v2|'.(int)$this->id.'|'.(int)$this->size.'|'.$this->file_name,
+            config('app.key')
+        );
     }
 
     /**
@@ -492,6 +549,8 @@ class Attachment extends Model
 
     /**
      * Create a copy of the attachment and it's file.
+     * The copy belongs to the current user, as users can send only their own uploads.
+     * Returns null if the file could not be copied.
      */
     public function duplicate($thread_id = null)
     {
@@ -499,16 +558,12 @@ class Attachment extends Model
             return null;
         }
 
-        $new_attachment = $this->replicate();
-        
-        $new_attachment->thread_id = $thread_id;
-
-        $new_attachment->save();
+        $new_attachment = null;
+        $new_file_dir = null;
+        $content_stream = '';
+        $attachment_file = null;
 
         try {
-            $content_stream = '';
-            $attachment_file = null;
-
             if (\Helper::isLocalStorage()) {
                 $attachment_file = new \Illuminate\Http\UploadedFile(
                     $this->getLocalFilePath(), $this->file_name,
@@ -517,23 +572,50 @@ class Attachment extends Model
             } else {
                 // File in remote storage.
                 $content_stream = $this->getFileStream();
+                if (!is_resource($content_stream)) {
+                    throw new \Exception('Could not read attachment file: '.$this->getStorageFilePath());
+                }
             }
 
-            $file_info = Attachment::saveFileToDisk($new_attachment, $new_attachment->file_name, $content_stream, $attachment_file);
-
-            if (!empty($file_info['file_dir'])) {
-                $new_attachment->file_dir = $file_info['file_dir'];
-                $new_attachment->save();
-            } else {
-                // If the file could not be copied - delete attachment.
-                Attachment::where('id', $new_attachment->id)->delete();
-                return null;
+            $new_attachment = $this->replicate();
+            $new_attachment->thread_id = $thread_id;
+            if (auth()->id()) {
+                $new_attachment->user_id = auth()->id();
             }
+            // Never let the copy point to the original file,
+            // otherwise deleting the copy deletes the original file.
+            $new_attachment->file_dir = null;
+            $new_attachment->save();
+
+            $file_info = Attachment::saveFileToDisk($new_attachment, $new_attachment->file_name, $content_stream, $attachment_file, $this->getStorageFilePath());
+            $new_file_dir = $file_info['file_dir'];
+
+            if (!$file_info['saved']) {
+                throw new \Exception('Could not save attachment file: '.$file_info['file_path']);
+            }
+
+            $new_attachment->file_dir = $new_file_dir;
+            $new_attachment->save();
+
+            return $new_attachment;
         } catch (\Exception $e) {
-            \Helper::logException($e);
-        }
+            \Helper::logException($e, '[Attachment::duplicate()]');
 
-        return $new_attachment;
+            // If the file could not be copied - delete the copy, but not the original file.
+            // The record goes first, as only files without a record are removed.
+            if ($new_attachment && $new_attachment->id) {
+                Attachment::where('id', $new_attachment->id)->delete();
+            }
+            if ($new_file_dir) {
+                self::deleteUnusedFile($new_file_dir, $new_attachment->file_name);
+            }
+
+            return null;
+        } finally {
+            if (is_resource($content_stream)) {
+                fclose($content_stream);
+            }
+        }
     }
 
     public function getFileContents()

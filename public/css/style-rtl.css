@@ -538,3 +538,12 @@ table.dataTable thead .sorting {
     left: 0;
     right: auto;
 }
+select.form-control {
+    padding-right: 8px;
+    padding-left: 26px;
+    background-position: left 8px center;
+}
+select.form-control[multiple],
+select.form-control[size] {
+    padding-left: 6px;
+}

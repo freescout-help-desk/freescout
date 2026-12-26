@@ -53,18 +53,18 @@
     --fs-success-soft:    #e8f6ed;
 
     /* Alerts: soft tinted background, thin border, dark readable text */
-    --fs-alert-success-bg:     #f0fdf4;
-    --fs-alert-success-border: #bbf7d0;
-    --fs-alert-success-text:   #15803d;
-    --fs-alert-success-link:   #166534;
+    --fs-alert-success-bg:     #e3f9ea;
+    --fs-alert-success-border: #97dcae;
+    --fs-alert-success-text:   #166534;
+    --fs-alert-success-link:   #14532d;
     --fs-alert-info-bg:        #f0f7ff;
     --fs-alert-info-border:    #bde0fd;
     --fs-alert-info-text:      #1155a8;
     --fs-alert-info-link:      #134a88;
-    --fs-alert-warning-bg:     #fffbeb;
-    --fs-alert-warning-border: #fde68a;
-    --fs-alert-warning-text:   #b45309;
-    --fs-alert-warning-link:   #92400e;
+    --fs-alert-warning-bg:     #fef7d6;
+    --fs-alert-warning-border: #fada72;
+    --fs-alert-warning-text:   #a3490b;
+    --fs-alert-warning-link:   #853a0e;
     --fs-alert-danger-bg:      #fef2f2;
     --fs-alert-danger-border:  #fecaca;
     --fs-alert-danger-text:    #991b1b;

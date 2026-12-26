@@ -124,8 +124,8 @@ class RealtimeConvNewThread implements ShouldBroadcastNow
         $payload->conversation_status_class = Conversation::$status_classes[$conversation->status];
         $payload->conversation_status_icon = Conversation::$status_icons[$conversation->status];
 
-        // Audio notification for chats.
-        if ($conversation->isChat()) {
+        // Audio notification for chats: customer messages only.
+        if ($conversation->isChat() && $thread->type == Thread::TYPE_CUSTOMER) {
             $payload->audio = [
                 'thread_id' => $thread->id,
             ];

@@ -618,7 +618,8 @@ function fsFitConvToolbar()
 	if (!$copies.length) {
 		return;
 	}
-	var $menu = $wrap.closest('.conv-actions').find('.dropdown-menu:first');
+	// Module buttons before the copies can have their own dropdowns.
+	var $menu = $wrap.next('.dropdown').children('.dropdown-menu');
 
 	// Units: one dropdown item and its toolbar button(s) (Follow has two).
 	var units = [];
@@ -696,7 +697,11 @@ function fsInitConvToolbar()
 	// The width of the container changes when the window is resized, the list of conversations
 	// is toggled, the width of .conv-info is changed (assignee name, status, etc.).
 	if (typeof(window.ResizeObserver) != 'undefined') {
-		new ResizeObserver(fit).observe($wrap.get(0));
+		// Once copies are hidden, the wrapper may stay narrow even when more space is available.
+		var observer = new ResizeObserver(fit);
+		$wrap.add('#conv-toolbar, #conv-toolbar > .conv-info, #conv-list-open').each(function() {
+			observer.observe(this);
+		});
 	} else {
 		$(window).on('resize', fit);
 	}
@@ -2562,6 +2567,11 @@ function initNewConversation(is_phone)
 		$('#phone-conv-switch').click(function() {
 			switchToNewPhoneConversation();
 		});
+		// Update the browser tab title as the subject is entered.
+		$('#subject').on('input change keyup', function() {
+			var subject = $.trim($(this).val());
+			document.title = (subject || $(this).attr('data-no-subject')) + $(this).attr('data-title-suffix');
+		});
 		// Delete attachments
 		$('li.attachment-loaded .glyphicon-remove').click(function(e) {
 			removeAttachment($(this).attr('data-attachment-id'));
@@ -2790,6 +2800,12 @@ function initReplyForm(load_attachments, init_customer_selector, is_new_conv)
 				if (focused_element && typeof focused_element.focus === 'function') {
 				    focused_element.focus();
 				}
+			}
+
+			// In chat mode ENTER is processed by the editor before the message is sent,
+			// so empty lines appear at the end of the body.
+			if (isChatMode() && !isNote()) {
+				editor.val(fsTrimTrailingEmptyLines(editor.val()));
 			}
 
 			data = form.serialize();
@@ -4532,7 +4548,7 @@ function polycastInit()
 		    }
 
 			// Play audio notification for chat conversations.
-	        playAudioNotification(data.audio.thread_id);
+	        playAudioNotification(data);
 
 	        if (typeof(data.mailbox_id) == "undefined" || data.mailbox_id != mailbox_id) {
 	        	return;
@@ -4540,12 +4556,12 @@ function polycastInit()
 
 		    // Show chats
 		    if (typeof(data.chats_html) != "undefined" && data.chats_html) {
-		    	var chat_id = chats.children('li.active:first').attr('data-chat_id');
+		    	var conv_id = chats.children('li.active:first').attr('data-conv_id');
 		    	var header_html = chats.children('li:first').prop('outerHTML');
 
 		    	chats.html(header_html+data.chats_html);
 		    	
-		    	var active_chat = chats.children('li[data-chat_id="'+chat_id+'"]');
+		    	var active_chat = chats.children('li[data-conv_id="'+conv_id+'"]');
 		    	active_chat.addClass('active');
 
 		    	initChatsLoadMore();
@@ -4595,12 +4611,32 @@ function initConvListPolling()
 		    // Show conversations
 		    if (typeof(data.list_html) != "undefined" && data.list_html) {
 		    	
-		    	var active_id = conv_list.children('li.active:first').attr('data-chat_id');
+		    	var active_item = conv_list.children('li.active:first');
+		    	var active_id = active_item.attr('data-conv_id');
+		    	var active_visible = active_item.length && convListItemVisible(active_item);
 
 		    	conv_list.html(data.list_html);
+		    	conv_list.find('[data-toggle="tooltip"]').tooltip();
 
-		    	var active_item = conv_list.children('li[data-chat_id="'+active_id+'"]');
-		    	active_item.addClass('active');
+		    	if (active_id) {
+		    		var new_active_item = conv_list.children('li[data-conv_id="'+active_id+'"]');
+		    		if (new_active_item.length) {
+		    			new_active_item.addClass('active');
+		    		} else {
+		    			// Keep the current conversation in the list after the first page.
+		    			active_item.addClass('conv-list-pinned');
+		    			var last_item = conv_list.children('li.chat-item:last');
+		    			if (last_item.length) {
+		    				last_item.after(active_item);
+		    			} else {
+		    				conv_list.prepend(active_item);
+		    			}
+		    			active_item.find('[data-toggle="tooltip"]').tooltip();
+		    		}
+		    		if (active_visible) {
+		    			convListScrollToActive();
+		    		}
+		    	}
 
 		    	initConvListLoadMore();
 		    }
@@ -4727,6 +4763,8 @@ function initConvCol()
 		if (!$(this).hasClass('loaded')) {
 			$(this).addClass('loaded');
 			convListLoad();
+		} else {
+			convListScrollToActive();
 		}
 		initConvListPolling();
 	});
@@ -4761,15 +4799,29 @@ function convListLoad()
 			mailbox_id: col.attr('data-mailbox_id'),
 			folder_id: col.attr('data-folder_id'),
 			conversation_id: col.attr('data-conversation_id'),
-			offset: $('#conv-list-col-items .chat-item').length
+			// The current conversation added after the first page is not counted.
+			offset: $('#conv-list-col-items .chat-item:not(.conv-list-pinned)').length
 		},
 		laroute.route('conversations.ajax'),
 		function(response) {
 			if (isAjaxSuccess(response)) {
+				var first_load = !conv_list.children('.chat-item').length;
+
 				conv_list.append(response.html);
 				conv_list.find('[data-toggle="tooltip"]').tooltip();
 				button.parent().remove();
 				conv_list.parent().addClass('loaded');
+
+				// The current conversation is now loaded at its own place.
+				conv_list.children('.conv-list-pinned').each(function() {
+					if (conv_list.children('li[data-conv_id="'+$(this).attr('data-conv_id')+'"]:not(.conv-list-pinned)').length) {
+						$(this).remove();
+					}
+				});
+
+				if (first_load) {
+					convListScrollToActive();
+				}
 
 				initConvListLoadMore();
 			} else {
@@ -4777,6 +4829,28 @@ function convListLoad()
 			}
 		}, true
 	);
+}
+
+function convListItemVisible(item)
+{
+	var conv_list = $('#conv-list-col-items');
+	var item_top = item.offset().top - conv_list.offset().top;
+
+	return item_top >= 0 && item_top + item.outerHeight() <= conv_list.innerHeight();
+}
+
+function convListScrollToActive()
+{
+	var conv_list = $('#conv-list-col-items');
+	var item = conv_list.children('li.active:first');
+
+	// The column is hidden on narrow screens: nothing to scroll.
+	if (!item.length || !conv_list.is(':visible') || convListItemVisible(item)) {
+		return;
+	}
+
+	var item_top = item.offset().top - conv_list.offset().top;
+	conv_list.scrollTop(conv_list.scrollTop() + item_top - (conv_list.innerHeight() - item.outerHeight()) / 2);
 }
 
 function initConvListLoadMore()
@@ -5383,9 +5457,12 @@ function showForwardForm(data, reply_block)
 	$(".conv-actions .conv-reply:first").addClass('inactive');
 
 	if (data && typeof(data.to) != "undefined") {
-		addSelect2Option($("#to_email"), {
-			id: data.to, text: data.to
-		});
+		// Forward may have multiple recipients.
+		for (var i in data.to) {
+			addSelect2Option($("#to_email"), {
+				id: data.to[i], text: data.to[i]
+			});
+		}
 	} else {
 		$("#to_email").children('option:first').removeAttr('selected');
 	}
@@ -6563,7 +6640,7 @@ function inApp(topic, token)
 			inAppPostMessage(fs_in_app_data);
 		}
 		if (!getCookie('in_app')) {
-			setCookie('in_app', '1');
+			setCookie('in_app', '1', {samesite: 'Lax'});
 		}
 		$('#navbar-back').click(function(e) {
 			goBack();
@@ -6638,7 +6715,7 @@ function getCookie(name)
 
 function deleteCookie(name)
 {
-    document.cookie = name+'=;path=/;expires=Thu, 01 Jan 1970 00:00:01 GMT;';
+    document.cookie = name+'=;path=/;expires=Thu, 01 Jan 1970 00:00:01 GMT;SameSite=Lax';
 }
 
 function fsAddAction(action, callback, priority)
@@ -6991,6 +7068,40 @@ function initLogsTable()
         return confirm('Are you sure?');
       });
     });
+}
+
+// Remove empty lines from the end of the editor HTML.
+function fsTrimTrailingEmptyLines(html)
+{
+	// Inert document: parsing does not load images or run handlers.
+	var body = document.implementation.createHTMLDocument('').body;
+	body.innerHTML = html;
+
+	var trim = function(parent) {
+		var node;
+		while ((node = parent.lastChild)) {
+			// Text node.
+			if (node.nodeType == 3) {
+				// Non-breaking spaces count as empty here too.
+				if (node.nodeValue.trim()) {
+					return;
+				}
+			} else if (node.nodeType == 1 && node.nodeName != 'BR') {
+				// Keep images and other contentless but visible elements.
+				if (!/^(DIV|P|SPAN|B|STRONG|I|EM|U|FONT)$/.test(node.nodeName)) {
+					return;
+				}
+				trim(node);
+				if (node.firstChild) {
+					return;
+				}
+			}
+			parent.removeChild(node);
+		}
+	};
+	trim(body);
+
+	return body.innerHTML;
 }
 
 function isChatMode()

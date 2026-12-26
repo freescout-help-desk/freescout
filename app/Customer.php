@@ -1562,17 +1562,6 @@ class Customer extends Model
             }
         }*/
 
-        // Quick check for response code 200.
-        try {
-            $headers = get_headers($url);
-        } catch (\Exception $e) {
-            \Helper::logException($e, 'Customer::setPhotoFromRemoteFile()');
-            return false;
-        }
-        if (!preg_match("/200/", $headers[0])) {
-            return false;
-        }
-
         // URL sanitizing takes place in getRemoteFileContents().
         $image_data = \Helper::getRemoteFileContents($url, $follow_redirects = false);
 

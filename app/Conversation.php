@@ -186,6 +186,7 @@ class Conversation extends Model
         'body',
         'number',
         'following',
+        'waiting_for_reply',
         'id',
         'after',
         'before',
@@ -2501,6 +2502,8 @@ class Conversation extends Model
     {
         \Eventy::action('conversations.before_delete_forever', $conversation_ids);
 
+        Conversation::deleteWebsiteNotifications($conversation_ids);
+
         $folder_ids = [];
 
         //$conversation_ids = $conversations->pluck('id')->toArray();
@@ -2554,6 +2557,35 @@ class Conversation extends Model
                 }
                 $folder->updateCounters();
             }
+        }
+    }
+
+    /**
+     * Delete website notifications for conversations.
+     */
+    public static function deleteWebsiteNotifications($conversation_ids)
+    {
+        if (empty($conversation_ids)) {
+            return;
+        }
+
+        $user_ids = [];
+
+        foreach (array_chunk(array_values(array_unique($conversation_ids)), \Helper::IN_LIMIT) as $ids) {
+            $notifications = \Illuminate\Notifications\DatabaseNotification::whereIn('conversation_id', $ids)
+                ->get(['notifiable_id', 'notifiable_type']);
+
+            foreach ($notifications as $notification) {
+                if ($notification->notifiable_type == User::class) {
+                    $user_ids[$notification->notifiable_id] = $notification->notifiable_id;
+                }
+            }
+
+            \Illuminate\Notifications\DatabaseNotification::whereIn('conversation_id', $ids)->delete();
+        }
+
+        if ($user_ids) {
+            User::clearWebsiteNotificationsCacheForUsers($user_ids);
         }
     }
 
@@ -2669,32 +2701,10 @@ class Conversation extends Model
                 
                 $thread_has_attachments = false;
                 foreach ($reply_thread->attachments as $attachment) {
-                    $new_attachment = $attachment->replicate();
-                    $new_attachment->thread_id = $forwarded_thread->id;
                     // We need to copy attachment file, because conversations
                     // can be deleted along with attachments.
-                    $new_attachment->save();
-
                     try {
-                        $content_stream = '';
-                        $attachment_file = null;
-
-                        if (\Helper::isLocalStorage()) {
-                            $attachment_file = new \Illuminate\Http\UploadedFile(
-                                $attachment->getLocalFilePath(), $attachment->file_name,
-                                null, null, true
-                            );
-                        } else {
-                            // File in remote storage.
-                            $content_stream = $attachment->getFileStream();
-                        }
-
-                        $file_info = Attachment::saveFileToDisk($new_attachment, $new_attachment->file_name, $content_stream, $attachment_file);
-
-                        if (!empty($file_info['file_dir'])) {
-                            $new_attachment->file_dir = $file_info['file_dir'];
-                            $new_attachment->save();
-
+                        if ($attachment->duplicate($forwarded_thread->id)) {
                             $has_attachments = true;
                             $thread_has_attachments = true;
                         }
@@ -2871,9 +2881,9 @@ class Conversation extends Model
     public static function refreshConversations($conversation, $thread)
     {
         \App\Events\RealtimeConvNewThread::dispatchSelf($thread);
-        \App\Events\RealtimeMailboxNewThread::dispatchSelf($conversation->mailbox_id, $thread->id, (int)$conversation->isChat(), $thread->state);
+        \App\Events\RealtimeMailboxNewThread::dispatchSelf($conversation->mailbox_id, $thread->id, (int)$conversation->isChat(), $thread->state, $thread->type);
         // Alerts about new conversations in a mailbox.
-        \App\Events\RealtimeChat::dispatchSelf($conversation->mailbox_id, $thread->id, (int)$conversation->isChat());
+        \App\Events\RealtimeChat::dispatchSelf($conversation->mailbox_id, $thread->id, (int)$conversation->isChat(), $thread->type);
         // Alerts about new conversations in a folder.
         \App\Events\RealtimeConvList::dispatchSelf($conversation->folder_id, $thread->id);
     }
@@ -3028,6 +3038,13 @@ class Conversation extends Model
                 $query_conversations->whereIn('conversations.state', $filters['state']);
             }
         }
+        $waiting_for_reply = ($filters['waiting_for_reply'] ?? '') === 'yes';
+        if ($waiting_for_reply) {
+            $query_conversations->where('conversations.state', self::STATE_PUBLISHED)
+                ->where('conversations.status', self::STATUS_ACTIVE)
+                ->where('conversations.last_reply_from', self::PERSON_CUSTOMER)
+                ->whereNotNull('conversations.last_reply_at');
+        }
         if (!empty($filters['priority']) && is_array($filters['priority'])) {
             self::addPriorityCondition($query_conversations, $filters['priority']);
         }
@@ -3089,9 +3106,12 @@ class Conversation extends Model
 
         $sorting = Conversation::getConvTableSorting();
         if ($sorting['sort_by'] == 'date') {
-            $sorting['sort_by'] = 'last_reply_at';
+            $sorting['sort_by'] = 'conversations.last_reply_at';
         }
         $query_conversations->orderBy($sorting['sort_by'], $sorting['order']);
+        if ($waiting_for_reply) {
+            $query_conversations->orderBy('conversations.id');
+        }
 
         return $query_conversations;
     }
@@ -3198,13 +3218,9 @@ class Conversation extends Model
     // Get conversation list for Conversations column.
     public static function getConvList($user, $folder, $offset = 0)
     {
-        $query_conversations = Conversation::getQueryByFolder($folder, $user->id);
+        $query_conversations = Conversation::getConvListQuery($user, $folder);
         $folder->queryAddOrderBy($query_conversations);
 
-        // Check access.
-        if ($user->canSeeOnlyAssignedConversations()) {
-            $query_conversations->where('conversations.user_id', $user->id);
-        }
         // Not using standard pagination allow to avoid extra count() SQL query.
         $conversations = $query_conversations
             ->offset($offset)
@@ -3216,6 +3232,33 @@ class Conversation extends Model
         }
 
         return $conversations;
+    }
+
+    // Get one conversation of the folder for the Conversations column,
+    // if the user can see it there.
+    public static function getConvListItem($user, $folder, $conversation_id)
+    {
+        $conversation = Conversation::getConvListQuery($user, $folder)
+            ->where('conversations.id', $conversation_id)
+            ->first();
+
+        if ($conversation) {
+            Conversation::loadCustomers(collect([$conversation]));
+        }
+
+        return $conversation;
+    }
+
+    public static function getConvListQuery($user, $folder)
+    {
+        $query_conversations = Conversation::getQueryByFolder($folder, $user->id);
+
+        // Check access.
+        if ($user->canSeeOnlyAssignedConversations()) {
+            $query_conversations->where('conversations.user_id', $user->id);
+        }
+
+        return $query_conversations;
     }
 
     public static function queryContainsStr($query_str, $substr)

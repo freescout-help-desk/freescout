@@ -1023,6 +1023,9 @@ class MailboxesController extends Controller
         $state_data = [];
         if (!empty($request->state)) {
             $state_data = json_decode($request->state, true);
+            if (!is_array($state_data)) {
+                $state_data = [];
+            }
             if (!empty($state_data['mailbox_id'])) {
                 $mailbox_id = $state_data['mailbox_id'];
             }
@@ -1074,7 +1077,8 @@ class MailboxesController extends Controller
                 'provider' => $provider,
                 'mailbox_id' => $mailbox_id,
                 'in_out' => $in_out,
-                'state' => crc32($username.$password),
+                // Random per-flow nonce bound to the admin's session.
+                'state' => \Str::random(40),
             ];
             $url = \MailHelper::oauthGetAuthorizationUrl($provider, [
                 'state' => json_encode($state),
@@ -1093,13 +1097,23 @@ class MailboxesController extends Controller
             }
 
         // Check given state against previously stored one to mitigate CSRF attack
-        } elseif (empty($request->state) || ($state_data['state'] ?? '') !== ($session_data['state'] ?? '')) {
+        // The flow must have been started in this session and the state must be non-empty.
+        } elseif (empty($request->state)
+            || empty($session_data['state'])
+            || !is_string($session_data['state'])
+            || empty($state_data['state'])
+            || !is_string($state_data['state'])
+            || !hash_equals($session_data['state'], $state_data['state'])
+        ) {
             
             \Session::forget('mailbox_oauth_'.$provider.'_'.$mailbox_id);
             return 'Invalid oAuth state';
 
         } else {
             // state is set.
+            // The state is single-use.
+            \Session::forget('mailbox_oauth_'.$provider.'_'.$mailbox_id);
+
             // Try to get an access token (using the authorization code grant)
             $token_data = \MailHelper::oauthGetAccessToken($provider, [
                 'client_id' => $username,

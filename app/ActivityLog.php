@@ -100,8 +100,13 @@ class ActivityLog extends Activity
         }
     }
 
-    public static function formatColTitle($col)
+    public static function formatColTitle($col, $log_name = '')
     {
+        // In the system log the "error" property is the message of the record.
+        if ($col == 'error' && $log_name == self::NAME_SYSTEM) {
+            return __('Message');
+        }
+
         $col = str_replace('_', ' ', $col);
         $col = ucfirst($col);
 

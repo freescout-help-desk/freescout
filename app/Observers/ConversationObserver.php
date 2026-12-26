@@ -51,6 +51,7 @@ class ConversationObserver
     {
         $conversation->threads()->delete();
         $conversation->followers()->delete();
+        Conversation::deleteWebsiteNotifications([$conversation->id]);
 
         \Eventy::action('conversation.deleting', $conversation);
     }

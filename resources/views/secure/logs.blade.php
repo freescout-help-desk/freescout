@@ -31,7 +31,7 @@
             <thead>
                 <tr>
                     @foreach ($cols as $col)
-                        <th>{{ App\ActivityLog::formatColTitle($col) }}</th>
+                        <th>{{ App\ActivityLog::formatColTitle($col, $current_name) }}</th>
                     @endforeach
                 </tr>
             </thead>

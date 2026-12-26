@@ -256,7 +256,7 @@
     "Error occurred activating \":name\" module": "\" :name \" 모듈을 활성화하는 동안 오류가 발생했습니다.",
     "Error occurred connecting to the server": "서버에 연결하는 동안 오류가 발생했습니다.",
     "Error occurred deactivating :name module": ":name 모듈을 비활성하는 동안 오류가 발생했습니다.",
-    "Error occurred downloading the module. Please :%a_being%download:%a_end% module manually and extract into :folder": "모듈을 다운로드하는 중에 오류가 발생했습니다. :수동으로 모듈을 %a_being%다운로드:%a_end%하여 :folder에 압축을 풉니다.",
+    "Error occurred downloading the module. Please :%a_being%download:%a_end% module manually and extract into :folder": "모듈을 다운로드하는 중에 오류가 발생했습니다. 수동으로 모듈을 :%a_being%다운로드:%a_end%하여 :folder에 압축을 풉니다.",
     "Error occurred processing the image. Make sure that PHP GD extension is enabled.": "이미지를 처리하는 동안 오류가 발생했습니다. PHP GD 확장이 사용 가능한 지 확인하십시오.",
     "Error occurred sending email to :email. Please check logs for more details.": ":email로 메일을 보내는 동안 오류가 발생했습니다. 자세한 내용은 로그를 확인하십시오.",
     "Error occurred sending email. Please check your mail server logs for more details.": "메일을 보내는 동안 오류가 발생했습니다. 자세한 세부사항은 메일 서버 로그를 확인하십시오.",

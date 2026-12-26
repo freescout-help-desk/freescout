@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Attachment;
+use App\Console\Commands\FetchEmails;
 use App\Conversation;
 use App\Customer;
 use App\Mailbox;
@@ -35,12 +36,12 @@ class ReplyEmbedsTest extends TestCase
         ]);
     }
 
-    private function upload($embedded = true)
+    private function upload($embedded = true, $file_name = 'screen.png')
     {
-        return Attachment::create('screen.png', 'image/png', Attachment::TYPE_IMAGE, 'data', null, $embedded, null, $this->user->id);
+        return Attachment::create($file_name, 'image/png', Attachment::TYPE_IMAGE, 'data', null, $embedded, null, $this->user->id);
     }
 
-    private function submit($action, $body, $files = [], $extra = [])
+    private function submit($action, $body, $files = [], $extra = [], $expected_status = 'success')
     {
         $data = [
             'action' => $action,
@@ -62,9 +63,15 @@ class ReplyEmbedsTest extends TestCase
             'X-Requested-With' => 'XMLHttpRequest',
         ]);
         $response->assertStatus(200);
-        $this->assertSame('success', $response->json()['status'], $response->getContent());
+        $this->assertSame($expected_status, $response->json()['status'], $response->getContent());
 
         return $response->json();
+    }
+
+    private function forwardsExcept(array $known_ids)
+    {
+        return Conversation::where('mailbox_id', $this->conversation->mailbox_id)
+            ->whereNotIn('id', array_merge([$this->conversation->id], $known_ids))->get();
     }
 
     private function assertRemoved($file)
@@ -90,12 +97,213 @@ class ReplyEmbedsTest extends TestCase
         $this->assertTrue($kept->fileExists());
     }
 
+    public function testReplyKeepsCopyOfAttachmentOfAnotherUser()
+    {
+        $owner = factory(User::class)->create();
+        $original = $this->upload(false);
+        $original->user_id = $owner->id;
+        $original->save();
+
+        $this->actingAs($this->user);
+        $copy = $original->duplicate();
+        $this->submit('send_reply', 'Hello', [$copy]);
+
+        $thread = $this->conversation->threads()->firstOrFail();
+        $this->assertTrue((bool)$thread->has_attachments);
+        $this->assertEquals([$copy->id], $thread->attachments()->pluck('id')->all());
+        $this->assertEquals($owner->id, $original->fresh()->user_id);
+    }
+
     public function testReopenedDraftWithoutAttachmentInputs()
     {
         $image = $this->upload();
         $draft = $this->submit('save_draft', 'Hello<img src="'.$image->url().'">', [$image]);
         $this->submit('send_reply', 'Hello', [], ['thread_id' => $draft['thread_id']]);
         $this->assertRemoved($image);
+    }
+
+    public function testPastedImageIsDeletedWithItsReply()
+    {
+        $this->submit('send_reply', 'Hello<img src="data:image/png;base64,cGFzdGVk">');
+
+        $thread = $this->conversation->threads()->firstOrFail();
+        $image = $thread->embeds()->firstOrFail();
+        $this->assertSame('Hello<img src="'.$image->url().'">', $thread->body);
+        $this->assertFalse((bool)$thread->has_attachments);
+        $thread->deleteThread();
+        $this->assertRemoved($image);
+    }
+
+    public function testRejectedReplyDoesNotLeavePastedImagesBehind()
+    {
+        config(['app.max_message_size' => 1]);
+        $count_embeds = function () {
+            return true;
+        };
+        \Eventy::addFilter('attachments.embedded.check_size', $count_embeds);
+        $upload = $this->upload();
+        try {
+            $body = '<img src="data:image/png;base64,'.base64_encode(str_repeat('a', 1024*1024)).'">';
+            $response = $this->submit('send_reply', $body, [], [], 'error');
+        } finally {
+            \Eventy::removeFilter('attachments.embedded.check_size', $count_embeds);
+        }
+
+        $this->assertStringContainsString('Message is too large', $response['msg']);
+        $this->assertEquals([$upload->id], Attachment::where('user_id', $this->user->id)->pluck('id')->all());
+        $this->assertSame([$upload->getStorageFilePath()], Attachment::getDisk()->allFiles(Attachment::DIRECTORY));
+    }
+
+    private function assertAccessibleImage($thread)
+    {
+        $image = $thread->embeds()->firstOrFail();
+        $this->assertSame('Hello<img src="'.$image->url().'">', $thread->body);
+        $this->assertTrue($image->fileExists());
+        $this->get($image->url())->assertStatus(200);
+
+        return $image;
+    }
+
+    public function testForwardCopiesPastedImagesAlongsideUploadedFiles()
+    {
+        $file = $this->upload(false);
+        $this->submit('send_reply', 'Hello<img src="data:image/png;base64,cGFzdGVk">', [$file], [
+            'subtype' => Thread::SUBTYPE_FORWARD,
+            'to_email' => ['one@example.org', 'two@example.org'],
+        ]);
+
+        $notes = $this->conversation->threads()->where('type', Thread::TYPE_NOTE)->orderBy('id')->get();
+        $this->assertCount(2, $notes);
+        $first = $notes[0]->getForwardChildConversation();
+        $deleted = $this->assertAccessibleImage($first->threads()->firstOrFail());
+        $this->submit('delete_conversation_forever', '', [], ['conversation_id' => $first->id]);
+        $this->assertRemoved($deleted);
+        $this->assertRemoved($file);
+
+        foreach ($notes as $note) {
+            $this->assertAccessibleImage($note->fresh());
+            $this->assertFalse($note->attachments()->exists());
+        }
+        $remaining = $notes[1]->getForwardChildConversation()->threads()->firstOrFail();
+        $this->assertAccessibleImage($remaining);
+        $this->assertEquals(1, $remaining->attachments()->count());
+    }
+
+    public function testUndoForwardRestoresAttachmentsUntilDraftIsDiscarded()
+    {
+        $file = $this->upload(false);
+        $this->submit('send_reply', 'Hello<img src="data:image/png;base64,cGFzdGVk">', [$file], [
+            'subtype' => Thread::SUBTYPE_FORWARD,
+            'to_email' => ['one@example.org', 'two@example.org'],
+        ]);
+        $notes = $this->conversation->threads()->where('type', Thread::TYPE_NOTE)->orderBy('id')->get();
+        $first = $notes[0]->getForwardChildConversation();
+        $abandoned = $first->threads()->firstOrFail()->embeds()->firstOrFail();
+        $second = $notes[1]->getForwardChildConversation();
+        $second_thread = $second->threads()->firstOrFail();
+        $abandoned_copies = [
+            $second_thread->embeds()->firstOrFail(),
+            $second_thread->attachments()->firstOrFail(),
+            $notes[1]->embeds()->firstOrFail(),
+        ];
+        $this->get(route('conversations.undo', ['thread_id' => $notes[0]->id, 'token' => csrf_token()]))
+            ->assertStatus(302);
+
+        $draft = $notes[0]->fresh();
+        $this->assertTrue($draft->isDraft());
+        $this->assertNull($first->fresh());
+        $this->assertRemoved($abandoned);
+        // Undo cancels the forward for all recipients.
+        $this->assertNull($second->fresh());
+        $this->assertNull($notes[1]->fresh());
+        foreach ($abandoned_copies as $copy) {
+            $this->assertRemoved($copy);
+        }
+        $this->assertEquals(['one@example.org', 'two@example.org'], $draft->getToArray());
+        $image = $this->assertAccessibleImage($draft);
+        $this->assertTrue((bool)$draft->has_attachments);
+        $this->assertEquals($draft->id, $file->fresh()->thread_id);
+        $this->assertTrue($file->fileExists());
+
+        $this->submit('discard_draft', '', [], ['thread_id' => $draft->id]);
+        $this->assertRemoved($image);
+        $this->assertRemoved($file);
+    }
+
+    public function testFetchedMessagesOwnTheirBase64Images()
+    {
+        $this->actingAs($this->user);
+        $mailbox = $this->conversation->mailbox;
+        $body = 'Hello<img src="data:image/png;base64,cGFzdGVk">';
+        $inserted = [];
+        Thread::created(function ($thread) use (&$inserted) {
+            $inserted[$thread->id] = $thread->fresh()->body;
+        });
+        $fetch = new FetchEmails();
+        $incoming = $fetch->saveCustomerThread(
+            $mailbox, uniqid().'@example.org', null, $this->conversation->customer_email,
+            [$mailbox->email], [], [], 'Test', $body, [], '', now()
+        );
+        $reply = $fetch->saveUserThread(
+            $mailbox, uniqid().'@example.org', $incoming, $this->user, $this->user->email,
+            [$mailbox->email], [], [], $body, [], '', now()
+        );
+
+        foreach ([$incoming, $reply] as $thread) {
+            $image = $thread->embeds()->firstOrFail();
+            $this->assertSame($thread->fresh()->body, $inserted[$thread->id]);
+            $this->assertSame('Hello<img src="'.$image->url().'">', $thread->fresh()->body);
+        }
+        $this->assertNull($incoming->embeds()->firstOrFail()->user_id);
+        $this->assertEquals($this->user->id, $reply->embeds()->firstOrFail()->user_id);
+    }
+
+    public function testFailedThreadInsertCleansUpFetchedImages()
+    {
+        $upload = $this->upload();
+        $mailbox = $this->conversation->mailbox;
+        $message_id = uniqid().'@example.org';
+        $fetch = new FetchEmails();
+        $fetch->saveCustomerThread(
+            $mailbox, $message_id, null, $this->conversation->customer_email,
+            [$mailbox->email], [], [], 'Test', 'Original', [], '', now()
+        );
+
+        try {
+            $fetch->saveCustomerThread(
+                $mailbox, $message_id, null, $this->conversation->customer_email,
+                [$mailbox->email], [], [], 'Test', '<img src="data:image/png;base64,cGFzdGVk">', [], '', now()
+            );
+            $this->fail('Expected duplicate message ID to be rejected');
+        } catch (\Illuminate\Database\QueryException $e) {
+            $this->assertStringContainsString('message_id', $e->getMessage());
+        }
+
+        $this->assertSame([$upload->getStorageFilePath()], Attachment::getDisk()->allFiles(Attachment::DIRECTORY));
+        $this->assertSame('Original', Thread::where('message_id', $message_id)->firstOrFail()->body);
+    }
+
+    public function testFetchedMessageIsKeptWhenAnInlineImageCanNotBeSaved()
+    {
+        $mailbox = $this->conversation->mailbox;
+        $body = '<img src="data:image/png;base64,Zmlyc3Q="><img src="data:image/png;base64,c2Vjb25k">';
+        $count = 0;
+        // The first image is saved, saving the second one fails.
+        Attachment::creating(function () use (&$count) {
+            if (++$count == 2) {
+                throw new \RuntimeException('Disk is full');
+            }
+        });
+
+        $thread = (new FetchEmails())->saveCustomerThread(
+            $mailbox, uniqid().'@example.org', null, $this->conversation->customer_email,
+            [$mailbox->email], [], [], 'Test', $body, [], '', now()
+        );
+
+        $this->assertSame($body, $thread->fresh()->body);
+        $this->assertEquals(1, $thread->conversation->fresh()->threads_count);
+        $this->assertSame(0, $thread->embeds()->count());
+        $this->assertSame([], Attachment::getDisk()->allFiles(Attachment::DIRECTORY));
     }
 
     public function testReopenedDraftReplacesAnImageWithoutTouchingOtherUploads()
@@ -142,7 +350,7 @@ class ReplyEmbedsTest extends TestCase
         $this->assertRemoved($image);
     }
 
-    public function testNewConversationDoesNotCopyRemovedImagesToOtherRecipients()
+    public function testNewConversationsDoNotShareImages()
     {
         $image = $this->upload();
         $this->submit('send_reply', 'Hello', [$image], [
@@ -161,10 +369,8 @@ class ReplyEmbedsTest extends TestCase
         foreach ($copies as $copy) {
             $this->assertFalse($copy->threads()->firstOrFail()->all_attachments()->exists());
         }
-    }
 
-    public function testSeparateConversationsUseTheirOwnInlineImages()
-    {
+        // Separate conversations use their own inline images.
         $image = $this->upload();
         $this->submit('send_reply', 'Hello<img src="'.e($image->url()).'">', [$image], [
             'conversation_id' => null,
@@ -173,40 +379,23 @@ class ReplyEmbedsTest extends TestCase
             'subject' => 'Inline image',
             'status' => Conversation::STATUS_ACTIVE,
             'priority' => Conversation::getPriorityDefault(),
-            'to' => ['first@example.org', 'second@example.org'],
+            'to' => ['third@example.org', 'fourth@example.org'],
         ]);
 
         Attachment::deleteByIds([$image->id]);
         $copy = Conversation::where('mailbox_id', $this->conversation->mailbox_id)
-            ->where('customer_email', 'second@example.org')->firstOrFail();
+            ->where('customer_email', 'fourth@example.org')->firstOrFail();
         $thread = $copy->threads()->firstOrFail();
         $embed = $thread->embeds()->firstOrFail();
         $this->assertTrue($embed->fileExists());
         $this->assertSame('Hello<img src="'.e($embed->url()).'">', $thread->body);
     }
 
-    public function testForwardedCopiesUseTheirOwnInlineImages()
+    public function testForwards()
     {
         $image = $this->upload();
-        $this->submit('send_reply', 'Hello<img src="'.$image->url().'">', [$image], [
-            'subtype' => Thread::SUBTYPE_FORWARD,
-            'to_email' => ['one@example.org', 'two@example.org'],
-        ]);
-
-        $forwards = Conversation::where('mailbox_id', $this->conversation->mailbox_id)
-            ->where('id', '!=', $this->conversation->id)->get();
-        $this->assertCount(2, $forwards);
-        foreach ($forwards as $forward) {
-            $thread = $forward->threads()->firstOrFail();
-            $embed = $thread->embeds()->firstOrFail();
-            $this->assertSame('Hello<img src="'.$embed->url().'">', $thread->body);
-        }
-    }
-
-    public function testForwardFromReopenedDraftKeepsOnlyTheRegularAttachment()
-    {
-        $image = $this->upload();
-        $regular = $this->upload(false);
+        // A forwarded copy can reuse the removed image's path if both files have the same name.
+        $regular = $this->upload(false, 'regular.png');
         $draft = $this->submit('save_draft', 'Hello<img src="'.$image->url().'">', [$image, $regular]);
         $this->submit('send_reply', 'Hello', [$regular], [
             'thread_id' => $draft['thread_id'],
@@ -215,29 +404,28 @@ class ReplyEmbedsTest extends TestCase
         ]);
 
         $this->assertRemoved($image);
-        $forwards = Conversation::where('mailbox_id', $this->conversation->mailbox_id)
-            ->where('id', '!=', $this->conversation->id)->get();
+        $forwards = $this->forwardsExcept([]);
         $this->assertCount(2, $forwards);
         foreach ($forwards as $forward) {
             $thread = $forward->threads()->firstOrFail();
             $this->assertFalse($thread->embeds()->exists());
             $this->assertEquals(1, $thread->attachments()->count());
         }
-    }
 
-    public function testUnrelatedUploadsAreLeftAlone()
-    {
-        $other = $this->upload();
-        $other->user_id = factory(User::class)->create()->id;
-        $other->save();
-        $existing = $this->upload();
-        $draft = $this->submit('save_draft', 'Draft<img src="'.$existing->url().'">', [$existing]);
-        $this->submit('send_reply', 'Hello', [$other, $existing]);
+        // Forwarded copies use their own inline images.
+        $image = $this->upload();
+        $this->submit('send_reply', 'Hello<img src="'.$image->url().'">', [$image], [
+            'subtype' => Thread::SUBTYPE_FORWARD,
+            'to_email' => ['three@example.org', 'four@example.org'],
+        ]);
 
-        $this->assertNull($other->fresh()->thread_id);
-        $this->assertEquals($draft['thread_id'], $existing->fresh()->thread_id);
-        $this->assertTrue($other->fileExists());
-        $this->assertTrue($existing->fileExists());
+        $new_forwards = $this->forwardsExcept($forwards->pluck('id')->all());
+        $this->assertCount(2, $new_forwards);
+        foreach ($new_forwards as $forward) {
+            $thread = $forward->threads()->firstOrFail();
+            $embed = $thread->embeds()->firstOrFail();
+            $this->assertSame('Hello<img src="'.$embed->url().'">', $thread->body);
+        }
     }
 
     public function testUndoBeforeSendingRestoresAnImageRemovedBeforeFirstAutosave()

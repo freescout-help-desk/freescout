@@ -63,15 +63,14 @@ class FetchOwnReplyTest extends TestCase
         $this->assertTrue($fetch->isFetchedBefore($header, $this->mailbox));
     }
 
-    public function testReplySentFromAnotherMailboxIsNotOwnReply()
+    public function testNotOwnReply()
     {
+        // Reply sent from another mailbox.
         $other_mailbox = factory(Mailbox::class)->create();
 
         $this->assertFalse((new FetchEmails())->isOwnReply($this->reply->getMessageId($this->mailbox), $other_mailbox));
-    }
 
-    public function testMessageIdWithInvalidHashIsNotOwnReply()
-    {
+        // Message-ID with an invalid hash.
         $message_id = 'FS_reply-'.$this->reply->id.'-0123456789abcdef@example.org';
 
         $this->assertFalse((new FetchEmails())->isOwnReply($message_id, $this->mailbox));

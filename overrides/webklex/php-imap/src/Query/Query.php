@@ -435,7 +435,9 @@ class Query {
                 // First create Message instance without parsing the body (to avoid "Allowed memory size" fatal error)
                 // and mark the message as "unread" if leaveUnread() is set.
                 $message = $this->make($uid, $msglist, $header, $content, $flag);
-            } catch (\Exception $e) {
+            // Throwable, not Exception: a PHP Error (TypeError etc.) raised while parsing
+            // a malformed email must skip that email only, not abort the whole fetch.
+            } catch (\Throwable $e) {
                 $last_exception = $e;
                 
                 \Helper::logException($e);
@@ -483,14 +485,14 @@ class Query {
             try {
                 $message->parseRawBody($message->tmp_raw_body);
                 $message->tmp_raw_body = null;
-            } catch (\Exception $e) {
+            } catch (\Throwable $e) {
                 $last_exception = $e;
                 \Helper::logException($e);
 
                 // Try to mark the message as read not to fetch it again.
                 try {
                     $message->markAsRead();
-                } catch (\Exception $e) {
+                } catch (\Throwable $e) {
                     // Do nothing.
                 }
                 
@@ -504,6 +506,10 @@ class Query {
         // fetch error as well as the unread flags so the failure stays visible.
         // https://github.com/freescout-help-desk/freescout/pull/5668
         if ($last_exception && $messages->isEmpty()) {
+            // Callers catch Exception only, so wrap PHP Errors.
+            if (!($last_exception instanceof Exception)) {
+                $last_exception = new GetMessagesFailedException($last_exception->getMessage(), 0, $last_exception);
+            }
             throw $last_exception;
         }
 

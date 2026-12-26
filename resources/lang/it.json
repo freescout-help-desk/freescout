@@ -278,7 +278,7 @@
     "Error occurred activating \":name\" module": "Si è verificato un errore attivando il modulo \":name\"",
     "Error occurred connecting to the server": "Si è verificato un errore durante la connessine al server",
     "Error occurred deactivating :name module": "Si è verificato un errore disattivando il modulo \":name\"",
-    "Error occurred downloading the module. Please :%a_being%download:%a_end% module manually and extract into :folder": "Si è verificato un errore nel download del modulo, per favore fai il %a_being%download:%a_end% del modulo manualmente ed estrailo in :folder",
+    "Error occurred downloading the module. Please :%a_being%download:%a_end% module manually and extract into :folder": "Si è verificato un errore nel download del modulo, per favore fai il :%a_being%download:%a_end% del modulo manualmente ed estrailo in :folder",
     "Error occurred processing the image. Make sure that PHP GD extension is enabled.": "Si è verificato un errore processando l'immagine. Assicurati che l'estensione GD di PHP sia attiva",
     "Error occurred sending email to :email. Please check logs for more details.": "Si è verificato un errore inviando l'email a :email. Controlla i log per maggiori dettagli",
     "Error occurred sending email. Please check your mail server logs for more details.": "Si è verificato un errore durante l'invio dell'email. Si prega di controllare i log del server di posta per maggiori dettagli",

@@ -104,7 +104,7 @@ class ThreadCleanBodyTest extends TestCase
 
         $this->assertStringContainsString('<td style="color:#333;">FIRST</td>', $clean);
         $this->assertStringContainsString('<td style="font-family:Arial, sans-serif;"><div>SECOND</div></td>', $clean);
-        $this->assertStringContainsString('<td style="font-size:0;">', $clean);
+        $this->assertStringContainsString('<td style="font-size:0;line-height:0;">', $clean);
         $this->assertStringContainsString('<td style="height:1px;font-size:0px;background-color:#cccccc;">', $clean);
         $this->assertStringContainsString('<p style="color:#FF0000;">THIRD</p>', $clean);
         $this->assertStringContainsString('<p style="font-size:0.8em;">FOURTH</p>', $clean);

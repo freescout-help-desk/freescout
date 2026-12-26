@@ -5,6 +5,9 @@
 	# On some hostings it does not work as "public/$1", but works as "/public/$1".
 	# But we can't write it as "/public/$1" because in this case it does not work
 	# when application is installed in subdirectory.
-	RewriteCond %{REQUEST_URI} !/\.well\-known/?.*
+	# Do not rewrite requests to the /.well-known folder in the application root.
+	# The pattern must be anchored: otherwise any file outside of public/
+	# can be requested by adding /.well-known to the URL.
+	RewriteRule ^\.well-known(/|$) - [L]
 	RewriteRule (.*) public/$1 [L]
 </IfModule>

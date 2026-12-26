@@ -110,6 +110,12 @@
                                 // The thread's actual author may differ from the customer the conversation is currently attributed to.
                                 $owner_mismatch = $thread->isCustomerMessage() && isset($conversation) && $thread->customer_id != $conversation->customer_id;
                             @endphp
+                            @if ($thread->isCustomerMessage() && $thread->isReplyToUnverified())
+                                <div class="alert alert-warning" style="padding:6px 10px;margin:5px 0">
+                                    <i class="glyphicon glyphicon-exclamation-sign"></i>
+                                    {{ __('Sender is not verified: the email was sent from :from but Reply-To address was set to :reply_to.', ['from' => $thread->getFromHeader(), 'reply_to' => $thread->getReplyToHeader()]) }}
+                                </div>
+                            @endif
                             @if (($thread->isUserMessage() && $thread->from && array_key_exists($thread->from, $mailbox->getAliases()))
                                 || ($thread->isCustomerMessage() && isset($customer) && count($customer->emails) > 1)
                                 || !empty($from_header)
