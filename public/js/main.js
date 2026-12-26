@@ -4515,16 +4515,13 @@ function polycastInit()
 		    	var active_folder = el_folders.children('li[data-folder_id="'+folder_id+'"]');
 		    	active_folder.addClass('active');
 
-		    	// Update number of active conversations in the page title
-		    	if (!getGlobalAttr('conversation_id')) {
-			    	var new_count = parseInt(active_folder.attr('data-active-count'));
-			    	if (!isNaN(new_count) && new_count > 0) {
-			    		new_count = '('+new_count+') ';
-			    	} else {
-			    		new_count = '';
-			    	}
-			    	document.title = new_count+document.title.replace(/^\(\d+\) /, "");
-			    }
+				// Keep the mobile folder heading and the page title in sync.
+				var new_count = parseInt(active_folder.attr('data-active-count'), 10);
+				var count_text = new_count > 0 ? '('+new_count+')' : '';
+				$('.sidebar-title-count').text(count_text ? ' '+count_text : '');
+				if (getGlobalAttr('folder_id')) {
+					document.title = (count_text ? count_text+' ' : '')+document.title.replace(/^\(\d+\) /, "");
+				}
 		    }
 
 		    // If there are no conversations selected refresh conversations table
