@@ -204,11 +204,14 @@ class Folder extends Model
     public function queryAddOrderBy($query)
     {
         $order_bys = $this->getOrderByArray();
+        $sort_order = 'desc';
         foreach ($order_bys as $order_by) {
             foreach ($order_by as $field => $sort_order) {
                 $query->orderBy($field, $sort_order);
             }
         }
+        // Same as in Conversation::getNearby().
+        $query->orderBy('conversations.id', $sort_order);
 
         return $query;
     }

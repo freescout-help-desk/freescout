@@ -1133,37 +1133,9 @@ class Conversation extends Model
 
         $order_bys = $folder->getOrderByArray();
 
-        // Next.
-        if ($mode != 'prev') {
-            // Try to get next conversation
-            $query_next = clone $query;
-            foreach ($order_bys as $order_by) {
-                foreach ($order_by as $field => $sort_order) {
-                    if (!$this->$field) {
-                        continue;
-                    }
-                    $field_value = $this->$field;
-                    if ($field == 'status' && $status !== null) {
-                        $field_value = $status;
-                    }
-                    if ($sort_order == 'asc') {
-                        $query_next->where($field, '>=', $field_value);
-                    } else {
-                        $query_next->where($field, '<=', $field_value);
-                    }
-                    $query_next->orderBy($field, $sort_order);
-                }
-            }
-            $conversation = $query_next->first();
-        }
-
-        // https://github.com/freescout-helpdesk/freescout/issues/3486
-        if ($conversation || ($mode == 'next' && !$prev_if_no_next)) {
-            return $conversation;
-        }
-
-        // Prev.
-        $query_prev = $query;
+        // Position of this conversation in the folder.
+        $position = [];
+        $sort_order = 'desc';
         foreach ($order_bys as $order_by) {
             foreach ($order_by as $field => $sort_order) {
                 if (!$this->$field) {
@@ -1173,16 +1145,55 @@ class Conversation extends Model
                 if ($field == 'status' && $status !== null) {
                     $field_value = $status;
                 }
-                if ($sort_order == 'asc') {
-                    $query_prev->where($field, '<=', $field_value);
-                } else {
-                    $query_prev->where($field, '>=', $field_value);
-                }
-                $query_prev->orderBy($field, $sort_order == 'asc' ? 'desc' : 'asc');
+                $position[] = [$field, $field_value, $sort_order];
             }
         }
+        // Conversations may have equal dates, for example when closed in bulk.
+        $position[] = ['conversations.id', $this->id, $sort_order];
 
-        return $query_prev->first();
+        // Next.
+        if ($mode != 'prev') {
+            // Try to get next conversation
+            $conversation = self::queryAfterPosition(clone $query, $position)->first();
+        }
+
+        // https://github.com/freescout-helpdesk/freescout/issues/3486
+        if ($conversation || ($mode == 'next' && !$prev_if_no_next)) {
+            return $conversation;
+        }
+
+        // Prev: same as next, but in the reverse order.
+        foreach ($position as $i => $item) {
+            $position[$i][2] = $item[2] == 'asc' ? 'desc' : 'asc';
+        }
+
+        return self::queryAfterPosition($query, $position)->first();
+    }
+
+    /**
+     * Get conversations going after the specified position, the closest one first.
+     * Next field is compared only if all the previous fields are equal, as in ORDER BY.
+     *
+     * @param array $position List of [field, value, sort order].
+     */
+    protected static function queryAfterPosition($query, $position)
+    {
+        $query->where(function ($query) use ($position) {
+            foreach ($position as $i => $item) {
+                $query->orWhere(function ($query) use ($position, $i, $item) {
+                    foreach (array_slice($position, 0, $i) as $prev_item) {
+                        $query->where($prev_item[0], $prev_item[1]);
+                    }
+                    $query->where($item[0], $item[2] == 'asc' ? '>' : '<', $item[1]);
+                });
+            }
+        });
+
+        foreach ($position as $item) {
+            $query->orderBy($item[0], $item[2]);
+        }
+
+        return $query;
     }
 
     /**
