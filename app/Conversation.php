@@ -1914,6 +1914,9 @@ class Conversation extends Model
             }
         }
 
+        // Draft replies have been moved along with other threads.
+        $this->maybeAddToDrafts();
+
         // Delete old conversation.
         $second_conversation->deleteToFolder($user);
 
@@ -2173,6 +2176,19 @@ class Conversation extends Model
         }
 
         return false;
+    }
+
+    /**
+     * Add conversation to drafts folder if there are draft threads in conversation.
+     */
+    public function maybeAddToDrafts()
+    {
+        $has_drafts = Thread::where('conversation_id', $this->id)
+                        ->where('state', Thread::STATE_DRAFT)
+                        ->exists();
+        if ($has_drafts) {
+            $this->addToFolder(Folder::TYPE_DRAFTS);
+        }
     }
 
     /**

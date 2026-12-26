@@ -2164,6 +2164,9 @@ class ConversationsController extends Controller
                     $thread->created_by_user_id = $user->id;
                     $thread->save();
 
+                    // Conversation has been removed from drafts folder on deleting.
+                    $conversation->maybeAddToDrafts();
+
                     // Recalculate only old and new folders
                     $conversation->mailbox->updateFoldersCounters();
 
