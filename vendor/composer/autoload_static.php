@@ -39,8 +39,6 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
         ),
         'W' =>
         array (
-            'Whoops\\Util\\' => 12,
-            'Whoops\\Handler\\' => 15,
             'Whoops\\' => 7,
             'Webklex\\PHPIMAP\\' => 16,
             'Watson\\Rememberable\\' => 20,
@@ -52,7 +50,6 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
         'T' =>
         array (
             'TorMorten\\Eventy\\' => 17,
-            'TijsVerkoyen\\CssToInlineStyles\\Css\\Property\\' => 44,
             'TijsVerkoyen\\CssToInlineStyles\\' => 31,
         ),
         'S' =>
@@ -65,35 +62,17 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
             'Symfony\\Component\\VarDumper\\Dumper\\' => 35,
             'Symfony\\Component\\VarDumper\\Cloner\\' => 35,
             'Symfony\\Component\\VarDumper\\' => 28,
-            'Symfony\\Component\\Translation\\Loader\\' => 37,
-            'Symfony\\Component\\Translation\\Formatter\\' => 40,
             'Symfony\\Component\\Translation\\' => 30,
-            'Symfony\\Component\\Routing\\Generator\\' => 36,
             'Symfony\\Component\\Routing\\' => 26,
             'Symfony\\Component\\Process\\' => 26,
-            'Symfony\\Component\\HttpKernel\\HttpCache\\' => 39,
-            'Symfony\\Component\\HttpKernel\\Exception\\' => 39,
-            'Symfony\\Component\\HttpKernel\\EventListener\\' => 43,
             'Symfony\\Component\\HttpKernel\\' => 29,
-            'Symfony\\Component\\HttpFoundation\\File\\MimeType\\' => 47,
             'Symfony\\Component\\HttpFoundation\\' => 33,
-            'Symfony\\Component\\Finder\\Iterator\\' => 34,
             'Symfony\\Component\\Finder\\' => 25,
             'Symfony\\Component\\EventDispatcher\\' => 34,
-            'Symfony\\Component\\Debug\\Exception\\' => 34,
             'Symfony\\Component\\Debug\\' => 24,
-            'Symfony\\Component\\CssSelector\\XPath\\Extension\\' => 46,
             'Symfony\\Component\\CssSelector\\XPath\\' => 36,
             'Symfony\\Component\\CssSelector\\Parser\\' => 37,
             'Symfony\\Component\\CssSelector\\' => 30,
-            'Symfony\\Component\\Console\\Question\\' => 35,
-            'Symfony\\Component\\Console\\Output\\' => 33,
-            'Symfony\\Component\\Console\\Input\\' => 32,
-            'Symfony\\Component\\Console\\Helper\\' => 33,
-            'Symfony\\Component\\Console\\Formatter\\' => 36,
-            'Symfony\\Component\\Console\\Exception\\' => 36,
-            'Symfony\\Component\\Console\\Descriptor\\' => 37,
-            'Symfony\\Component\\Console\\Command\\' => 34,
             'Symfony\\Component\\Console\\' => 26,
             'Spatie\\String\\' => 14,
             'Spatie\\Activitylog\\' => 19,
@@ -111,13 +90,6 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
         ),
         'P' =>
         array (
-            'Psy\\VarDumper\\' => 14,
-            'Psy\\TimeitCommand\\' => 18,
-            'Psy\\Output\\' => 11,
-            'Psy\\Input\\' => 10,
-            'Psy\\Exception\\' => 14,
-            'Psy\\Command\\ListCommand\\' => 24,
-            'Psy\\Command\\' => 12,
             'Psy\\' => 4,
             'Psr\\SimpleCache\\' => 16,
             'Psr\\Log\\' => 8,
@@ -129,7 +101,6 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
         ),
         'N' =>
         array (
-            'Nwidart\\Modules\\Generators\\' => 27,
             'Nwidart\\Modules\\' => 16,
         ),
         'M' =>
@@ -154,14 +125,9 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
         ),
         'I' =>
         array (
-            'Illuminate\\View\\Concerns\\' => 25,
-            'Illuminate\\View\\Compilers\\Concerns\\' => 35,
-            'Illuminate\\View\\Compilers\\' => 26,
             'Illuminate\\View\\' => 16,
-            'Illuminate\\Validation\\Concerns\\' => 31,
             'Illuminate\\Validation\\' => 22,
             'Illuminate\\Support\\' => 19,
-            'Illuminate\\Session\\Middleware\\' => 30,
             'Illuminate\\Session\\' => 19,
             'Illuminate\\Routing\\' => 19,
             'Illuminate\\Redis\\Connections\\' => 29,
@@ -171,34 +137,19 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
             'Illuminate\\Notifications\\' => 25,
             'Illuminate\\Mail\\' => 16,
             'Illuminate\\Log\\' => 15,
-            'Illuminate\\Http\\Exceptions\\' => 27,
             'Illuminate\\Http\\' => 16,
-            'Illuminate\\Foundation\\Testing\\' => 30,
-            'Illuminate\\Foundation\\Http\\Middleware\\' => 38,
-            'Illuminate\\Foundation\\Bootstrap\\' => 32,
             'Illuminate\\Foundation\\' => 22,
             'Illuminate\\Filesystem\\' => 22,
             'Illuminate\\Events\\' => 18,
-            'Illuminate\\Database\\Schema\\' => 27,
-            'Illuminate\\Database\\Query\\Grammars\\' => 35,
-            'Illuminate\\Database\\Query\\' => 26,
-            'Illuminate\\Database\\Eloquent\\Relations\\' => 39,
-            'Illuminate\\Database\\Eloquent\\Concerns\\' => 38,
-            'Illuminate\\Database\\Eloquent\\' => 29,
             'Illuminate\\Database\\' => 20,
-            'Illuminate\\Cookie\\Middleware\\' => 29,
             'Illuminate\\Cookie\\' => 18,
             'Illuminate\\Contracts\\Container\\' => 31,
             'Illuminate\\Container\\' => 21,
             'Illuminate\\Console\\' => 19,
             'Illuminate\\Config\\' => 18,
-            'Illuminate\\Cache\\Console\\' => 25,
             'Illuminate\\Cache\\' => 17,
             'Illuminate\\Bus\\' => 15,
-            'Illuminate\\Broadcasting\\Broadcasters\\' => 37,
             'Illuminate\\Broadcasting\\' => 24,
-            'Illuminate\\Auth\\Middleware\\' => 27,
-            'Illuminate\\Auth\\Access\\' => 23,
             'Illuminate\\Auth\\' => 16,
             'Illuminate\\' => 11,
         ),
@@ -234,8 +185,6 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
             'Doctrine\\Common\\' => 16,
             'Devfactory\\Minify\\Providers\\' => 28,
             'Devfactory\\Minify\\' => 18,
-            'DebugBar\\DataFormatter\\' => 23,
-            'DebugBar\\DataCollector\\PDO\\' => 27,
             'DebugBar\\' => 9,
         ),
         'C' =>
@@ -243,15 +192,12 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
             'Cron\\' => 5,
             'Codedge\\Updater\\SourceRepositoryTypes\\' => 38,
             'Codedge\\Updater\\' => 16,
-            'Chumper\\Zipper\\Repositories\\' => 28,
             'Chumper\\Zipper\\' => 15,
             'Carbon\\' => 7,
         ),
         'B' =>
         array (
             'Barryvdh\\TranslationManager\\' => 28,
-            'Barryvdh\\Debugbar\\DataFormatter\\' => 32,
-            'Barryvdh\\Debugbar\\DataCollector\\' => 32,
             'Barryvdh\\Debugbar\\' => 18,
         ),
         'A' =>
@@ -270,14 +216,6 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
         'XdgBaseDir\\' =>
         array (
             0 => __DIR__ . '/..' . '/dnoegel/php-xdg-base-dir/src',
-        ),
-        'Whoops\\Util\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/filp/whoops/src/Whoops/Util',
-        ),
-        'Whoops\\Handler\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/filp/whoops/src/Whoops/Handler',
         ),
         'Whoops\\' =>
         array (
@@ -301,10 +239,6 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
         array (
             0 => __DIR__ . '/../..' . '/overrides/tormjens/eventy/src',
             1 => __DIR__ . '/..' . '/tormjens/eventy/src',
-        ),
-        'TijsVerkoyen\\CssToInlineStyles\\Css\\Property\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/tijsverkoyen/css-to-inline-styles/src/Css/Property',
         ),
         'TijsVerkoyen\\CssToInlineStyles\\' =>
         array (
@@ -343,22 +277,10 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
         array (
             0 => __DIR__ . '/..' . '/symfony/var-dumper',
         ),
-        'Symfony\\Component\\Translation\\Loader\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/symfony/translation/Loader',
-        ),
-        'Symfony\\Component\\Translation\\Formatter\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/symfony/translation/Formatter',
-        ),
         'Symfony\\Component\\Translation\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/translation',
             1 => __DIR__ . '/..' . '/symfony/translation',
-        ),
-        'Symfony\\Component\\Routing\\Generator\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/symfony/routing/generator',
         ),
         'Symfony\\Component\\Routing\\' =>
         array (
@@ -370,35 +292,15 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
             0 => __DIR__ . '/../..' . '/overrides/symfony/process',
             1 => __DIR__ . '/..' . '/symfony/process',
         ),
-        'Symfony\\Component\\HttpKernel\\HttpCache\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/symfony/http-kernel/HttpCache',
-        ),
-        'Symfony\\Component\\HttpKernel\\Exception\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/symfony/http-kernel/Exception',
-        ),
-        'Symfony\\Component\\HttpKernel\\EventListener\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/symfony/http-kernel/EventListener',
-        ),
         'Symfony\\Component\\HttpKernel\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/http-kernel',
             1 => __DIR__ . '/..' . '/symfony/http-kernel',
         ),
-        'Symfony\\Component\\HttpFoundation\\File\\MimeType\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/symfony/http-foundation/File/MimeType',
-        ),
         'Symfony\\Component\\HttpFoundation\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/http-foundation',
             1 => __DIR__ . '/..' . '/symfony/http-foundation',
-        ),
-        'Symfony\\Component\\Finder\\Iterator\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/symfony/finder/Iterator',
         ),
         'Symfony\\Component\\Finder\\' =>
         array (
@@ -409,18 +311,10 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
         array (
             0 => __DIR__ . '/..' . '/symfony/event-dispatcher',
         ),
-        'Symfony\\Component\\Debug\\Exception\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/symfony/debug/Exception',
-        ),
         'Symfony\\Component\\Debug\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/symfony/debug',
             1 => __DIR__ . '/..' . '/symfony/debug',
-        ),
-        'Symfony\\Component\\CssSelector\\XPath\\Extension\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/symfony/css-selector/XPath/Extension',
         ),
         'Symfony\\Component\\CssSelector\\XPath\\' =>
         array (
@@ -433,38 +327,6 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
         'Symfony\\Component\\CssSelector\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/css-selector',
-        ),
-        'Symfony\\Component\\Console\\Question\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/symfony/console',
-        ),
-        'Symfony\\Component\\Console\\Output\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/symfony/console/Output',
-        ),
-        'Symfony\\Component\\Console\\Input\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/symfony/console/Input',
-        ),
-        'Symfony\\Component\\Console\\Helper\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/symfony/console/Helper',
-        ),
-        'Symfony\\Component\\Console\\Formatter\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/symfony/console/Formatter',
-        ),
-        'Symfony\\Component\\Console\\Exception\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/symfony/console/Exception',
-        ),
-        'Symfony\\Component\\Console\\Descriptor\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/symfony/console/Descriptor',
-        ),
-        'Symfony\\Component\\Console\\Command\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/symfony/console/Command',
         ),
         'Symfony\\Component\\Console\\' =>
         array (
@@ -513,34 +375,6 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
         array (
             0 => __DIR__ . '/..' . '/rachidlaasri/laravel-installer/src',
         ),
-        'Psy\\VarDumper\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/psy/psysh/src/VarDumper',
-        ),
-        'Psy\\TimeitCommand\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/psy/psysh/src/TimeitCommand',
-        ),
-        'Psy\\Output\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/psy/psysh/src/Output',
-        ),
-        'Psy\\Input\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/psy/psysh/src/Input',
-        ),
-        'Psy\\Exception\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/psy/psysh/src/ErrorException',
-        ),
-        'Psy\\Command\\ListCommand\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/psy/psysh/src/Command/ListCommand',
-        ),
-        'Psy\\Command\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/psy/psysh/src/Command',
-        ),
         'Psy\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/psy/psysh/src',
@@ -574,10 +408,6 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
         'Patchwork\\' =>
         array (
             0 => __DIR__ . '/..' . '/patchwork/utf8/src/Patchwork',
-        ),
-        'Nwidart\\Modules\\Generators\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/nwidart/laravel-modules/src/Generators',
         ),
         'Nwidart\\Modules\\' =>
         array (
@@ -630,25 +460,9 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
         array (
             0 => __DIR__ . '/..' . '/jakub-onderka/php-console-color/src',
         ),
-        'Illuminate\\View\\Concerns\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/View/Concerns',
-        ),
-        'Illuminate\\View\\Compilers\\Concerns\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/View/Compilers/Concerns',
-        ),
-        'Illuminate\\View\\Compilers\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/View/Compilers',
-        ),
         'Illuminate\\View\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/View',
-        ),
-        'Illuminate\\Validation\\Concerns\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Validation/Concerns',
         ),
         'Illuminate\\Validation\\' =>
         array (
@@ -657,10 +471,6 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
         'Illuminate\\Support\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Support',
-        ),
-        'Illuminate\\Session\\Middleware\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Session/Middleware',
         ),
         'Illuminate\\Session\\' =>
         array (
@@ -698,25 +508,9 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Log',
         ),
-        'Illuminate\\Http\\Exceptions\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Http/Exceptions',
-        ),
         'Illuminate\\Http\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Http',
-        ),
-        'Illuminate\\Foundation\\Testing\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Foundation/Testing',
-        ),
-        'Illuminate\\Foundation\\Http\\Middleware\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Foundation/Http/Middleware',
-        ),
-        'Illuminate\\Foundation\\Bootstrap\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Foundation/Bootstrap',
         ),
         'Illuminate\\Foundation\\' =>
         array (
@@ -730,37 +524,9 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Events',
         ),
-        'Illuminate\\Database\\Schema\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Database/Schema',
-        ),
-        'Illuminate\\Database\\Query\\Grammars\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Database/Query/Grammars',
-        ),
-        'Illuminate\\Database\\Query\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Database/Query',
-        ),
-        'Illuminate\\Database\\Eloquent\\Relations\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Database/Eloquent/Relations',
-        ),
-        'Illuminate\\Database\\Eloquent\\Concerns\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Database/Eloquent/Concerns',
-        ),
-        'Illuminate\\Database\\Eloquent\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Database/Eloquent',
-        ),
         'Illuminate\\Database\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Database',
-        ),
-        'Illuminate\\Cookie\\Middleware\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Cookie/Middleware',
         ),
         'Illuminate\\Cookie\\' =>
         array (
@@ -782,10 +548,6 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Config',
         ),
-        'Illuminate\\Cache\\Console\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Cache/Console',
-        ),
         'Illuminate\\Cache\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Cache',
@@ -794,21 +556,9 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Bus',
         ),
-        'Illuminate\\Broadcasting\\Broadcasters\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Broadcasting/Broadcasters',
-        ),
         'Illuminate\\Broadcasting\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Broadcasting',
-        ),
-        'Illuminate\\Auth\\Middleware\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Auth/Middleware',
-        ),
-        'Illuminate\\Auth\\Access\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Auth/Access',
         ),
         'Illuminate\\Auth\\' =>
         array (
@@ -893,14 +643,6 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
         array (
             0 => __DIR__ . '/..' . '/devfactory/minify/src',
         ),
-        'DebugBar\\DataFormatter\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/maximebf/debugbar/src/DataFormatter/DataFormatter',
-        ),
-        'DebugBar\\DataCollector\\PDO\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/maximebf/debugbar/src/DataFormatter/DataCollector/PDO',
-        ),
         'DebugBar\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/maximebf/debugbar/src/DebugBar',
@@ -918,10 +660,6 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
         array (
             0 => __DIR__ . '/..' . '/codedge/laravel-selfupdater/src',
         ),
-        'Chumper\\Zipper\\Repositories\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/chumper/zipper/src/Chumper/Zipper/Repositories',
-        ),
         'Chumper\\Zipper\\' =>
         array (
             0 => __DIR__ . '/../..' . '/overrides/chumper/zipper/src/Chumper/Zipper',
@@ -935,14 +673,6 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
         array (
             0 => __DIR__ . '/../..' . '/overrides/barryvdh/laravel-translation-manager/src',
             1 => __DIR__ . '/..' . '/barryvdh/laravel-translation-manager/src',
-        ),
-        'Barryvdh\\Debugbar\\DataFormatter\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/barryvdh/laravel-debugbar/src/DataFormatter',
-        ),
-        'Barryvdh\\Debugbar\\DataCollector\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/overrides/barryvdh/laravel-debugbar/src/DataCollector',
         ),
         'Barryvdh\\Debugbar\\' =>
         array (
@@ -2197,7 +1927,7 @@ class ComposerStaticInitbf8dc242a640d7c740f283f226d0bdb4
         'Illuminate\\Console\\OutputStyle' => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Console/OutputStyle.php',
         'Illuminate\\Console\\Parser' => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Console/Parser.php',
         'Illuminate\\Console\\Scheduling\\CacheMutex' => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Console/Scheduling/CacheMutex.php',
-        'Illuminate\\Console\\Scheduling\\CallbackEvent' => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Console/Scheduling/CallbackEvent.php',
+        'Illuminate\\Console\\Scheduling\\CallbackEvent' => __DIR__ . '/../..' . '/overrides/laravel/framework/src/Illuminate/Console/Scheduling/CallbackEvent.php',
         'Illuminate\\Console\\Scheduling\\CommandBuilder' => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Console/Scheduling/CommandBuilder.php',
         'Illuminate\\Console\\Scheduling\\Event' => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Console/Scheduling/Event.php',
         'Illuminate\\Console\\Scheduling\\ManagesFrequencies' => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Console/Scheduling/ManagesFrequencies.php',

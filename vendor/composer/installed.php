@@ -3,7 +3,7 @@
         'name' => 'freescout-helpdesk/freescout',
         'pretty_version' => 'dev-master',
         'version' => 'dev-master',
-        'reference' => 'af96c2df7cf30c830303b6df0c03c9152e62da0a',
+        'reference' => '290c58295227f58521b5bf19f7f8e54933905a3d',
         'type' => 'library',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -175,7 +175,7 @@
         'freescout-helpdesk/freescout' => array(
             'pretty_version' => 'dev-master',
             'version' => 'dev-master',
-            'reference' => 'af96c2df7cf30c830303b6df0c03c9152e62da0a',
+            'reference' => '290c58295227f58521b5bf19f7f8e54933905a3d',
             'type' => 'library',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),
