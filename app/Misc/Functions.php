@@ -1,5 +1,7 @@
 <?php
 
+use Illuminate\Support\Str;
+
 if (! function_exists('__j')) {
     /**
      * Translate the given message and prepare it for using in JS.
@@ -19,12 +21,22 @@ if (! function_exists('__j')) {
      */
     function __h($key, $replace = [], $locale = null, $escape_replacements = false)
     {
-        if ($escape_replacements) {
-            foreach ($replace as $key => $value) {
-                $replace[$key] = htmlspecialchars($value);
+        // Translation has to be found by the original text, so escape the translated text, not the key.
+        $text = htmlspecialchars(__($key, [], $locale));
+
+        // Replacements may contain HTML, so insert them after the text has been escaped.
+        // Placeholders are the same as in \Illuminate\Translation\Translator::makeReplacements().
+        $pairs = [];
+        foreach ($replace as $name => $value) {
+            if ($escape_replacements) {
+                $value = htmlspecialchars($value);
             }
+            $pairs[':'.Str::upper($name)] = Str::upper($value);
+            $pairs[':'.Str::ucfirst($name)] = Str::ucfirst($value);
+            $pairs[':'.$name] = $value;
         }
-        return __(htmlspecialchars($key), $replace, $locale);
+
+        return strtr($text, $pairs);
     }
 
     /**
