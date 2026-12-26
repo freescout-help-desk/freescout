@@ -4611,7 +4611,15 @@ function initConvListPolling()
 		    // Show conversations
 		    if (typeof(data.list_html) != "undefined" && data.list_html) {
 		    	
-				// Wait for the first page to identify the current conversation.
+				// A live update replaces the whole list with a fresh first page.
+				// If the initial AJAX request is still running, applying the update
+				// now would be wrong: its response would be appended below the live
+				// list (duplicated conversations), and there is no active item yet
+				// to preserve.
+				// So postpone the update until the initial request has finished,
+				// successfully or not (the "loaded" class is set in both cases).
+				// off() + one() keeps only the latest postponed update, which is
+				// enough because every update carries the complete list.
 				if (!conv_list.parent().hasClass('loaded')) {
 					conv_list.off('fs-conv-list-loaded.polling').one('fs-conv-list-loaded.polling', function() {
 						refreshConvList(data);
@@ -4621,6 +4629,12 @@ function initConvListPolling()
 
 		    	var active_item = conv_list.children('li.active:first');
 		    	var active_id = active_item.attr('data-conv_id');
+		    	// There is no active item if the initial request has failed: live
+		    	// updates do not know which conversation is open, so take its ID
+		    	// from the column.
+		    	if (!active_id) {
+		    		active_id = $('#conv-list-col').attr('data-conversation_id');
+		    	}
 		    	var active_visible = active_item.length && convListItemVisible(active_item);
 
 		    	conv_list.html(data.list_html);
@@ -4795,6 +4809,9 @@ function convListLoad()
 {
 	var col = $('#conv-list-col');
 	var conv_list = $('#conv-list-col-items');
+	// Search inside this list only. The button also identifies the page being
+	// requested: it is used below to detect an outdated response.
+	// There is no button during the initial load.
 	var button = conv_list.find('.chats-load-more:first');
 
 	if (button.length) {
@@ -4813,7 +4830,12 @@ function convListLoad()
 		laroute.route('conversations.ajax'),
 		function(response) {
 			if (isAjaxSuccess(response)) {
-				// A live update or another response may have replaced this page.
+				// While this "load more" request was running, the list may have
+				// been replaced by a live update, or the same page may have been
+				// appended by another request (double click). In both cases the
+				// button which started the request is no longer in the list.
+				// Appending the response would leave gaps or duplicates and an
+				// extra button in the middle of the list, so ignore it.
 				if (button.length && !$.contains(conv_list[0], button[0])) {
 					return;
 				}
@@ -4833,6 +4855,7 @@ function convListLoad()
 				});
 
 				if (first_load) {
+					// Apply the live update postponed during the initial load, if any.
 					conv_list.trigger('fs-conv-list-loaded');
 					convListScrollToActive();
 				}
@@ -4840,9 +4863,35 @@ function convListLoad()
 				initConvListLoadMore();
 			} else {
 				showAjaxResult(response);
+				convListReleaseUpdates();
 			}
-		}, true
+		}, true,
+		// The request itself has failed (network error, timeout, HTTP error,
+		// invalid JSON). A custom callback replaces the default one of fsAjax(),
+		// so repeat what the default one does.
+		function() {
+			showFloatingAlert('error', Lang.get("messages.ajax_error"));
+			ajaxFinish();
+			convListReleaseUpdates();
+		}
 	);
+}
+
+// Called when a conversation list request fails. If it was the initial one,
+// stop postponing live updates: otherwise they would be ignored until the page
+// is reloaded and the list would stay empty.
+function convListReleaseUpdates()
+{
+	var conv_list = $('#conv-list-col-items');
+
+	// Already loaded: a "load more" request failed, nothing is postponed.
+	if (conv_list.parent().hasClass('loaded')) {
+		return;
+	}
+
+	conv_list.parent().addClass('loaded');
+	// Apply the postponed live update, if any. It also fills the list.
+	conv_list.trigger('fs-conv-list-loaded');
 }
 
 function convListItemVisible(item)
