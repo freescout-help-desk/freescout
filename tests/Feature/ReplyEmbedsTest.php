@@ -466,6 +466,21 @@ class ReplyEmbedsTest extends TestCase
         $this->assertEquals(1, $thread->attachments()->count());
     }
 
+    public function testConversationForwardSkipsAttachmentsWithMissingFiles()
+    {
+        $lost = $this->upload(false, 'lost.png');
+        $kept = $this->upload(false, 'kept.png');
+        $this->submit('send_reply', 'Hello', [$lost, $kept]);
+        \Storage::disk(Attachment::DISK)->delete($lost->fresh()->getStorageFilePath());
+
+        $data = ['created_by_user_id' => $this->user->id];
+        $this->assertNotFalse($this->conversation->forward($this->user, 'Hello', 'one@example.org', $data, true));
+
+        $thread = $this->forwardsExcept([])->first()->threads()->firstOrFail();
+        $this->assertTrue((bool)$thread->has_attachments);
+        $this->assertEquals(['kept.png'], $thread->attachments()->pluck('file_name')->all());
+    }
+
     // Attaching fails after the given number of copies have been attached.
     private function failAttaching($after)
     {

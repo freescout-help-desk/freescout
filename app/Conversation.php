@@ -2698,7 +2698,20 @@ class Conversation extends Model
         if ($include_attachments) {
             $attachment_sets = [];
             foreach ($this->getReplies() as $reply_thread) {
-                $attachment_sets[] = $reply_thread->attachments;
+                $attachment_sets[] = $reply_thread->attachments->filter(function ($attachment) {
+                    try {
+                        if ($attachment->fileExists()) {
+                            return true;
+                        }
+                    } catch (\Throwable $e) {
+                        // The storage can not be checked, let copying fail on it.
+                        return true;
+                    }
+                    // The file is already lost, it should not block forwarding.
+                    \Log::error('[Conversation::forward()] Attachment file is missing, skipped. Attachment ID: '.$attachment->id);
+
+                    return false;
+                });
             }
             $attachment_copies = Attachment::duplicateSets($attachment_sets);
             if ($attachment_copies === null) {
