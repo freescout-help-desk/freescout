@@ -356,13 +356,14 @@ class Subscription extends Model
             $users = [];
             $threads = [];
             foreach (self::$mediums as $medium) {
-                if (empty($notify[$medium][$event['conversation']->id])) {
-                    $threads = $event['conversation']->getThreads();
-                    break;
-                } else {
+                // Some mediums may have no recipients, for example when users disabled email notifications.
+                if (!empty($notify[$medium][$event['conversation']->id])) {
                     $users[$medium] = $notify[$medium][$event['conversation']->id]['users'];
                     $threads = $notify[$medium][$event['conversation']->id]['threads'];
                 }
+            }
+            if (!count($threads)) {
+                $threads = $event['conversation']->getThreads();
             }
 
             $users_to_notify = self::usersToNotify($event['event_type'], $event['conversation'], $threads, $mailbox_user_ids);
