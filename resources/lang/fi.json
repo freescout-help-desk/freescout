@@ -417,7 +417,7 @@
     "Merge Conversations": "Yhdistä keskustelut",
     "Merged conversations can not be unmerged.": "Yhdistettyjen keskustelujen yhdistämistä ei voi purkaa.",
     "Message": "Viesti",
-    "Message bounced (:link)": "Viesti palautui (:linkki)",
+    "Message bounced (:link)": "Viesti palautui (:link)",
     "Message cannot be empty": "Viesti ei voi olla tyhjä",
     "Message has been already sent. Please discard this draft.": "Viesti on jo lähetetty. Hävitä tämä luonnos.",
     "Message is too large — :info. Please shorten your message or remove some attachments.": "Viesti on liian suuri — :info. Lyhennä viestiä tai poista joitakin liitteitä.",

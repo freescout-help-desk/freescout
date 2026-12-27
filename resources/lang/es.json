@@ -303,7 +303,7 @@
     "Error sending email to user": "Error enviando correo al usuario",
     "Error sending invitation email to user": "Error enviando invitación al usuario",
     "Error sending password changed notification to user": "Error enviando notificación de cambio de contraseña",
-    "Every :number minutes": "Cada :number_minutes",
+    "Every :number minutes": "Cada :number minutos",
     "Every minute": "Cada minuto",
     "Exit": "Salir",
     "Extra Recipients": "Destinatarios adicionales",

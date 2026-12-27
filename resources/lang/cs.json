@@ -17,7 +17,7 @@
     ":date @ :time": ":date @ :time",
     ":field is required": ":field je povinné",
     ":first_name has access to the selected mailboxes:": ":first_name má přístup k vybraným poštovním schránkám:",
-    ":host is not available on :port port. Make sure that :host address is correct and that outgoing port :port on YOUR server is open.": ":host není dostupný na :port portu. Ujistěte se, že :hostitelská adresa je správná a že odchozí port :port na VAŠEM serveru je otevřený.",
+    ":host is not available on :port port. Make sure that :host address is correct and that outgoing port :port on YOUR server is open.": ":host není dostupný na :port portu. Ujistěte se, že adresa :host je správná a že odchozí port :port na VAŠEM serveru je otevřený.",
     ":number commands are running at the same time. Please stop extra commands by executing the following console command:": ":number probíhá několik příkazů. Zastavte další příkazy provedením následujícího konzolového příkazu:",
     ":number commands were running at the same time. Commands have been restarted": ":number probíhalo několik příkazů. Příkazy byly restartovány",
     ":person added a note": ":person přidal\/a poznámku",
