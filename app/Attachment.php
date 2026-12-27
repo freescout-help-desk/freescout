@@ -523,28 +523,31 @@ class Attachment extends Model
      */
     public static function deleteAttachments($attachments)
     {
-        if (!$attachments instanceof \Illuminate\Support\Collection) { 
+        if (!$attachments instanceof \Illuminate\Support\Collection) {
             $attachments = collect($attachments);
         }
 
-        foreach ($attachments as $attachment) {
-            if ($attachment->thread_id && $attachment->thread
-                && count($attachment->thread->attachments) <= 1
-            ) {
-                $attachment->thread->has_attachments = false;
-                $attachment->thread->save();
-                // Update conversation.
-                $conversation = $attachment->thread->conversation;
-                foreach ($conversation->threads as $thread) {
-                    if ($thread->has_attachments) {
-                        break 2;
-                    }
-                }
-                $conversation->has_attachments = false;
-                $conversation->save();
-            }
+        self::deleteForever($attachments);
+
+        // Check what remains after the entire batch has been deleted.
+        $threads = Thread::whereIn('id', $attachments->pluck('thread_id')->filter()->unique()->all())
+            ->where('has_attachments', true)
+            ->doesntHave('attachments')
+            ->get();
+        foreach ($threads as $thread) {
+            $thread->has_attachments = false;
+            $thread->save();
         }
-        Attachment::deleteForever($attachments);
+
+        $conversations = Conversation::whereIn('id', $threads->pluck('conversation_id')->unique()->all())
+            ->where('has_attachments', true)
+            ->whereDoesntHave('threads', function ($query) {
+                $query->where('has_attachments', true);
+            })->get();
+        foreach ($conversations as $conversation) {
+            $conversation->has_attachments = false;
+            $conversation->save();
+        }
     }
 
     /**
