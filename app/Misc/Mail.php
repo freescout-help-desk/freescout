@@ -1637,7 +1637,7 @@ class Mail
         }
 
         $raw_header = substr($content, 0, $header_end);
-        $raw_body = substr($content, strlen($raw_header)+8);
+        $raw_body = substr($content, $header_end + 4);
 
         //\Config::set('app.new_fetching_library', 'true');
 

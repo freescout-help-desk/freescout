@@ -56,4 +56,19 @@ class MailTest extends TestCase
         // An unbalanced quote is kept.
         self::assertSame('Foo "Bar', \MailHelper::unquotePersonalName('Foo "Bar'));
     }
+
+    public function testParseEmlKeepsWholeBody(): void
+    {
+        $eml = "From: John <john@example.org>\r\n"
+            ."To: support@example.com\r\n"
+            ."Subject: Test\r\n"
+            ."Message-ID: <parse-eml-body@example.org>\r\n"
+            ."Content-Type: text/plain; charset=UTF-8\r\n"
+            ."\r\n"
+            ."ABCDEFGH";
+
+        $message = \MailHelper::parseEml($eml);
+
+        self::assertSame('ABCDEFGH', trim($message->getTextBody()));
+    }
 }
