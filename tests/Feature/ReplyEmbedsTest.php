@@ -19,6 +19,9 @@ class ReplyEmbedsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Error messages are checked in English, whatever APP_LOCALE is.
+        config(['app.locale' => 'en']);
+        app()->setLocale('en');
         \Session::start();
         \Storage::fake(Attachment::DISK);
         \Queue::fake();
@@ -72,6 +75,23 @@ class ReplyEmbedsTest extends TestCase
     {
         return Conversation::where('mailbox_id', $this->conversation->mailbox_id)
             ->whereNotIn('id', array_merge([$this->conversation->id], $known_ids))->get();
+    }
+
+    // Other jobs can be queued before sending fails: with
+    // APP_UPDATE_FOLDER_COUNTERS_IN_BACKGROUND folder counters are updated by a job.
+    private function assertNoSendingQueued()
+    {
+        \Queue::assertNotPushed(\App\Jobs\SendReplyToCustomer::class);
+        \Queue::assertNotPushed(\App\Jobs\SendNotificationToUsers::class);
+        // Delayed events which send the message. Modules queue TriggerAction jobs
+        // of their own, for example when a thread is created.
+        $sending = \Queue::pushed(\App\Jobs\TriggerAction::class)->pluck('action')->intersect([
+            'conversation.user_replied',
+            'conversation.created_by_user',
+            'conversation.user_forwarded',
+            'chat_conversation.send_reply',
+        ]);
+        $this->assertSame([], $sending->values()->all());
     }
 
     private function assertRemoved($file)
@@ -405,7 +425,7 @@ class ReplyEmbedsTest extends TestCase
     {
         $this->assertCount(0, $this->forwardsExcept([]));
         $this->assertSame(0, $this->conversation->threads()->count());
-        \Queue::assertNothingPushed();
+        $this->assertNoSendingQueued();
         $paths = [];
         foreach ($files as $file) {
             $paths[] = $file->getStorageFilePath();
@@ -456,7 +476,7 @@ class ReplyEmbedsTest extends TestCase
         $this->assertFalse($this->conversation->forward($this->user, 'Hello', 'one@example.org', $data, true));
         $this->assertCount(0, $this->forwardsExcept([]));
         $this->assertSame(1, $this->conversation->threads()->count());
-        \Queue::assertNothingPushed();
+        $this->assertNoSendingQueued();
         $this->assertTrue($file->fileExists());
 
         Attachment::flushEventListeners();
@@ -501,7 +521,7 @@ class ReplyEmbedsTest extends TestCase
         } catch (\Exception $e) {
             $this->assertStringContainsString($error, $e->getMessage());
         }
-        \Queue::assertNothingPushed();
+        $this->assertNoSendingQueued();
     }
 
     public function testNothingIsQueuedWhenAForwardedCopyCanNotBeAttached()
@@ -571,7 +591,7 @@ class ReplyEmbedsTest extends TestCase
 
         $this->assertStringContainsString('Some attachments are no longer available', $response['msg']);
         $this->assertSame($count, Conversation::count());
-        \Queue::assertNothingPushed();
+        $this->assertNoSendingQueued();
         $this->assertTrue($file->fileExists());
     }
 
