@@ -598,7 +598,7 @@ class Attachment extends Model
             $new_attachment->save();
 
             return $new_attachment;
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             \Helper::logException($e, '[Attachment::duplicate()]');
 
             // If the file could not be copied - delete the copy, but not the original file.
@@ -616,6 +616,46 @@ class Attachment extends Model
                 fclose($content_stream);
             }
         }
+    }
+
+    /**
+     * Copy several sets of attachments before anything is sent. The copies are
+     * not bound to a thread yet. Returns null and removes the copies already
+     * made if any attachment can not be copied.
+     *
+     * @return array|null Under the same keys: lists of [original, copy].
+     */
+    public static function duplicateSets($sets)
+    {
+        $copies = [];
+        $copy_ids = [];
+        foreach ($sets as $key => $attachments) {
+            $copies[$key] = [];
+            foreach ($attachments as $attachment) {
+                try {
+                    $copy = $attachment->duplicate();
+                } catch (\Throwable $e) {
+                    \Helper::logException($e, '[Attachment::duplicateSets()]');
+                    $copy = null;
+                }
+                if (!$copy) {
+                    // One by one, so that a failure does not leave the other copies behind.
+                    foreach ($copy_ids as $copy_id) {
+                        try {
+                            self::deleteByIds([$copy_id]);
+                        } catch (\Throwable $e) {
+                            \Helper::logException($e, '[Attachment::duplicateSets()]');
+                        }
+                    }
+
+                    return null;
+                }
+                $copy_ids[] = $copy->id;
+                $copies[$key][] = [$attachment, $copy];
+            }
+        }
+
+        return $copies;
     }
 
     public function getFileContents()
