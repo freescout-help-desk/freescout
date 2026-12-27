@@ -529,8 +529,13 @@ class Attachment extends Model
 
         self::deleteForever($attachments);
 
+        $thread_ids = $attachments->pluck('thread_id')->filter()->unique()->all();
+        if (!$thread_ids) {
+            return;
+        }
+
         // Check what remains after the entire batch has been deleted.
-        $threads = Thread::whereIn('id', $attachments->pluck('thread_id')->filter()->unique()->all())
+        $threads = Thread::whereIn('id', $thread_ids)
             ->where('has_attachments', true)
             ->doesntHave('attachments')
             ->get();
