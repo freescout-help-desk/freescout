@@ -936,8 +936,7 @@ class ConversationsController extends Controller
                         if ($references !== null) {
                             $unused_embeds = array_diff($this->decodeAttachmentsIds($request->embeds ?? []), array_keys($references));
                         }
-                        // Invalid IDs are decoded as empty strings.
-                        $requested_ids = array_filter($this->decodeAttachmentsIds($request->attachments ?? []));
+                        $requested_ids = $this->decodeAttachmentsIds($request->attachments ?? []);
                         if (array_diff($requested_ids, $forward_attachments_ids, $attachments_info['removed_embeds'], $unused_embeds)) {
                             $response['msg'] = __('Some attachments are no longer available. If the message has not been sent yet, remove them and upload them again.');
                             break;
@@ -3730,7 +3729,9 @@ class ConversationsController extends Controller
     {
         foreach ($attachments_list as $i => $attachment_id) {
             $attachment_id_decrypted = \Helper::decrypt($attachment_id);
-            if ($attachment_id_decrypted == $attachment_id) {
+            // Helper::decrypt() returns an empty string for invalid IDs,
+            // which PostgreSQL does not accept for an integer column.
+            if (!is_numeric($attachment_id_decrypted)) {
                 unset($attachments_list[$i]);
             } else {
                 $attachments_list[$i] = $attachment_id_decrypted;
