@@ -368,15 +368,35 @@ class MailboxesController extends Controller
             $mailbox_user->settings->save();
         }
 
+        // Permissions which the current user is allowed to grant or revoke.
+        // Checked before saving, as the loop below changes users' access.
+        $grantable_perms = [];
+        foreach (Mailbox::$access_permissions as $perm) {
+            if ($user->canGrantMailboxPermission($mailbox->id, $perm)) {
+                $grantable_perms[] = $perm;
+            }
+        }
+
         // Sets the mailbox_user.access array
         $mailbox_users = $mailbox->users;
         foreach ($mailbox_users as $mailbox_user) {
             $access = [];
             $mailbox_with_settings = $mailbox_user->mailboxesWithSettings()->where('mailbox_id', $id)->first();
 
+            $current_access = json_decode($mailbox_with_settings->settings->access ?? '', true);
+            if (!is_array($current_access)) {
+                $current_access = [];
+            }
+
             foreach (Mailbox::$access_permissions as $perm) {
-                if (!empty($request->managers[$mailbox_user->id]['access'][$perm])) {
-                    $access[] = $request->managers[$mailbox_user->id]['access'][$perm];
+                if (in_array($perm, $grantable_perms)) {
+                    $enabled = !empty($request->managers[$mailbox_user->id]['access'][$perm]);
+                } else {
+                    // Keep the current value.
+                    $enabled = in_array($perm, $current_access);
+                }
+                if ($enabled) {
+                    $access[] = $perm;
                 }
             }
 

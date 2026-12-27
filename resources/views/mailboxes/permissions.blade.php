@@ -78,7 +78,7 @@
                                     @foreach (\App\Mailbox::$access_permissions as $perm)
                                         <td class="text-center">
                                             @if (!$mailbox_user->isAdmin())
-                                                <input type="checkbox" name="managers[{{ $mailbox_user->id }}][access][{{ $perm }}]" value="{{ $perm }}" @if (count($managers) > 10) data-toggle="tooltip" title="{{ \App\Mailbox::getAccessPermissionName($perm) }}" @endif @if (!empty($mailbox_user->access) && in_array($perm, json_decode($mailbox_user->access))) checked="checked" @endif @if (Auth::id() == $mailbox_user->id && !Auth::user()->isAdmin()) disabled @endif/>
+                                                <input type="checkbox" name="managers[{{ $mailbox_user->id }}][access][{{ $perm }}]" value="{{ $perm }}" @if (count($managers) > 10) data-toggle="tooltip" title="{{ \App\Mailbox::getAccessPermissionName($perm) }}" @endif @if (!empty($mailbox_user->access) && in_array($perm, json_decode($mailbox_user->access))) checked="checked" @endif @if (!Auth::user()->isAdmin() && (Auth::id() == $mailbox_user->id || !Auth::user()->canGrantMailboxPermission($mailbox->id, $perm))) disabled @endif/>
                                             @else
                                                 <input type="checkbox" name="" value="" checked="checked" disabled />
                                             @endif
