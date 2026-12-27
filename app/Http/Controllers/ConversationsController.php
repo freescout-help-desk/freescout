@@ -3177,7 +3177,7 @@ class ConversationsController extends Controller
                 $query_conversations->where('conversations.user_id', (int)$request->params['user_id']);
             }
 
-            $conversations = $folder->queryAddOrderBy($query_conversations)->paginate(Conversation::DEFAULT_LIST_SIZE, ['*'], 'page', $request->page);
+            $conversations = $folder->queryAddOrderBy($query_conversations, true)->paginate(Conversation::DEFAULT_LIST_SIZE, ['*'], 'page', $request->page);
         }
 
         $response['status'] = 'success';

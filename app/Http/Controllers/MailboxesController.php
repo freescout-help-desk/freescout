@@ -629,7 +629,7 @@ class MailboxesController extends Controller
         $this->authorize('view', $folder);
 
         $query_conversations = Conversation::getQueryByFolder($folder, $user->id);
-        $conversations = $folder->queryAddOrderBy($query_conversations)->paginate(
+        $conversations = $folder->queryAddOrderBy($query_conversations, true)->paginate(
             Conversation::DEFAULT_LIST_SIZE, ['*'], 'page', $request->get('page')
         );
 

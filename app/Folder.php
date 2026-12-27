@@ -2,7 +2,9 @@
 
 namespace App;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 class Folder extends Model
 {
@@ -200,20 +202,65 @@ class Folder extends Model
 
     /**
      * Add order by to the query.
+     *
+     * $add_id orders by ID conversations having equal values in all sorting fields,
+     * as Conversation::getNearby() does. It is disabled by default, so that
+     * orderBy() added by modules after this method keeps working.
      */
-    public function queryAddOrderBy($query)
+    public function queryAddOrderBy($query, $add_id = false)
     {
         $order_bys = $this->getOrderByArray();
-        $sort_order = 'desc';
         foreach ($order_bys as $order_by) {
             foreach ($order_by as $field => $sort_order) {
                 $query->orderBy($field, $sort_order);
             }
         }
-        // Same as in Conversation::getNearby().
-        $query->orderBy('conversations.id', $sort_order);
+
+        if ($add_id && self::canOrderById($query)) {
+            $query->orderBy('conversations.id', $this->getIdSortOrder($order_bys));
+        }
 
         return $query;
+    }
+
+    /**
+     * ID follows the direction of the last sorting field.
+     */
+    public function getIdSortOrder($order_bys)
+    {
+        $sort_order = 'desc';
+        foreach ($order_bys as $order_by) {
+            // A block is empty when its only field has been removed.
+            $sort_order = last($order_by) ?: $sort_order;
+        }
+
+        return $sort_order;
+    }
+
+    /**
+     * The query can be changed by modules via folder.conversations_query and other filters:
+     * ordering by conversations.id would cause SQL error in some of such queries.
+     */
+    public static function canOrderById($query)
+    {
+        if ($query instanceof Relation) {
+            $query = $query->getBaseQuery();
+        } elseif ($query instanceof Builder) {
+            $query = $query->getQuery();
+        }
+
+        if (!empty($query->unions) || !empty($query->groups) || $query->from != 'conversations') {
+            return false;
+        }
+
+        // With DISTINCT the ordering column must be in the select list.
+        if ($query->distinct && $query->columns
+            && !array_intersect(['*', 'conversations.*', 'conversations.id'], $query->columns)
+        ) {
+            return false;
+        }
+
+        return true;
     }
 
     /**

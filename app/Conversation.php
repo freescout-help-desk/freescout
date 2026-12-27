@@ -1135,21 +1135,25 @@ class Conversation extends Model
 
         // Position of this conversation in the folder.
         $position = [];
-        $sort_order = 'desc';
+        $attributes = $this->getAttributes();
         foreach ($order_bys as $order_by) {
             foreach ($order_by as $field => $sort_order) {
-                if (!$this->$field) {
+                $column = preg_replace('/^conversations\./', '', $field);
+                // Modules may sort by columns which conversation does not have.
+                if (!array_key_exists($column, $attributes)) {
                     continue;
                 }
-                $field_value = $this->$field;
-                if ($field == 'status' && $status !== null) {
+                $field_value = $this->$column;
+                if ($column == 'status' && $status !== null) {
                     $field_value = $status;
                 }
-                $position[] = [$field, $field_value, $sort_order];
+                $position[] = ['conversations.'.$column, $field_value, $sort_order];
             }
         }
         // Conversations may have equal dates, for example when closed in bulk.
-        $position[] = ['conversations.id', $this->id, $sort_order];
+        if (Folder::canOrderById($query)) {
+            $position[] = ['conversations.id', $this->id, $folder->getIdSortOrder($order_bys)];
+        }
 
         // Next.
         if ($mode != 'prev') {
@@ -1178,13 +1182,40 @@ class Conversation extends Model
      */
     protected static function queryAfterPosition($query, $position)
     {
-        $query->where(function ($query) use ($position) {
+        // NULL is the smallest value in MySQL and the largest one in PostgreSQL.
+        $is_pgsql = \Helper::isPgSql();
+
+        $query->where(function ($query) use ($position, $is_pgsql) {
+            // Matches nothing if there is nothing after the position.
+            $query->whereRaw('1 = 0');
+
             foreach ($position as $i => $item) {
-                $query->orWhere(function ($query) use ($position, $i, $item) {
+                list($field, $value, $sort_order) = $item;
+                $nulls_last = (($sort_order == 'asc') == $is_pgsql);
+
+                // Nothing goes after NULL if NULLs are at the end.
+                if ($value === null && $nulls_last) {
+                    continue;
+                }
+
+                $query->orWhere(function ($query) use ($position, $i, $field, $value, $sort_order, $nulls_last) {
                     foreach (array_slice($position, 0, $i) as $prev_item) {
-                        $query->where($prev_item[0], $prev_item[1]);
+                        if ($prev_item[1] === null) {
+                            $query->whereNull($prev_item[0]);
+                        } else {
+                            $query->where($prev_item[0], $prev_item[1]);
+                        }
                     }
-                    $query->where($item[0], $item[2] == 'asc' ? '>' : '<', $item[1]);
+                    if ($value === null) {
+                        $query->whereNotNull($field);
+                        return;
+                    }
+                    $query->where(function ($query) use ($field, $value, $sort_order, $nulls_last) {
+                        $query->where($field, $sort_order == 'asc' ? '>' : '<', $value);
+                        if ($nulls_last) {
+                            $query->orWhereNull($field);
+                        }
+                    });
                 });
             }
         });
@@ -3246,7 +3277,7 @@ class Conversation extends Model
     public static function getConvList($user, $folder, $offset = 0)
     {
         $query_conversations = Conversation::getConvListQuery($user, $folder);
-        $folder->queryAddOrderBy($query_conversations);
+        $folder->queryAddOrderBy($query_conversations, true);
 
         // Not using standard pagination allow to avoid extra count() SQL query.
         $conversations = $query_conversations
