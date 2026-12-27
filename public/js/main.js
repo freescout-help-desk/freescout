@@ -978,12 +978,27 @@ function fsFixEditorCodeSaving($el)
 function permissionsInit()
 {
 	$(document).ready(function(){
+		// Access Settings inputs which are not disabled on the server side.
+		var access_inputs = $('input[name^="managers["]:not(:disabled)');
+		var user_inputs = $('input[name="users[]"]');
+
+		// Disable Access Settings of the users who are not selected.
+		var toggleAccessSettings = function() {
+			user_inputs.each(function() {
+				access_inputs.filter('[name^="managers['+this.value+']["]').prop('disabled', !this.checked);
+			});
+		};
+		user_inputs.on('change', toggleAccessSettings);
+		toggleAccessSettings();
+
 	    $('.sel-all').click(function(e) {
 			$("#permissions-fields input").prop('checked', true);
+			toggleAccessSettings();
 			e.preventDefault();
 		});
 		$('.sel-none').click(function(e) {
 			$("#permissions-fields input").prop('checked', false);
+			toggleAccessSettings();
 			e.preventDefault();
 		});
 	});
