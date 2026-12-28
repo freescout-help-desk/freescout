@@ -2259,6 +2259,15 @@ class Helper
         return \DB::connection()->getPDO()->getAttribute(\PDO::ATTR_DRIVER_NAME) == 'pgsql';
     }
 
+    // Whether a query failed because of a unique index.
+    public static function isDuplicateEntryException($e)
+    {
+        // PostgreSQL has a separate SQLSTATE for unique violations.
+        // MySQL/MariaDB use 23000 for all integrity violations, so the error code 1062 is checked.
+        return $e->getCode() == '23505'
+            || \Str::startsWith($e->getMessage(), 'SQLSTATE[23000]: Integrity constraint violation: 1062 ');
+    }
+
     // Case insensitive LIKE for MySQL/MariaDB and PostgreSQL.
     public static function sqlLikeOperator()
     {
