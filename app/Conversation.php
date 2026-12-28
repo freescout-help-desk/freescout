@@ -1956,6 +1956,18 @@ class Conversation extends Model
             }
         }
 
+        // Move followers.
+        $this->load('followers');
+        foreach ($second_conversation->followers as $follower) {
+            // Assignee does not follow the conversation, see setUser().
+            if ($follower->user_id != $this->user_id && !$this->isUserFollowing($follower->user_id)) {
+                $moved_follower = $follower->replicate();
+                $moved_follower->conversation_id = $this->id;
+                $moved_follower->save();
+            }
+            $follower->delete();
+        }
+
         // Draft replies have been moved along with other threads.
         $this->maybeAddToDrafts();
 
