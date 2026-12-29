@@ -3869,4 +3869,25 @@ class Helper
             'color'    => abs(crc32(mb_strtolower($email != '' ? $email : $name))) % 6,
         ];
     }
+
+    /**
+     * Prevent spreadsheet applications from running a value as a formula.
+     */
+    public static function escapeFormula($value, $encoding)
+    {
+        $value = (string)$value;
+
+        // Drop characters the output encoding can't hold before checking,
+        // otherwise removing them later could expose a formula.
+        if ($encoding && $encoding != 'UTF-8') {
+            $converted = self::iconv($value, $encoding, 'UTF-8');
+        }
+
+        // Plain numbers such as -5 or +10 are not formulas.
+        if (!is_numeric($value) && preg_match('/^[=+\-@\t\r\n＝＋－＠]/u', $value)) {
+            $value = "'".$value;
+        }
+
+        return $value;
+    }
 }
