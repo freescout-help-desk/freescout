@@ -731,7 +731,7 @@
     "To an unassigned conversation": "Zu einem nicht zugewiesenen Gespräch",
     "To one of :person's conversations": "Zu einem Gespräch von :person",
     "To one of my conversations": "Zu einem von meinen Gesprächen",
-    "To send system emails via webmail providers (Gmail, Yahoo, etc) use only SMTP method and make sure that SMTP username is equal to the mailbox email address (:%mailbox_email%), otherwise webmail provider won't send emails.": "Um E-Mails über Webmail-Anbieter (Gmail, Yahoo usw.) zu senden nur SMTP benutzen und sicherstellen, dass der SMTP Benutzername dem der Postfachadresse entspricht, da ansonsten der Webmail-Anbieter keine E-Mails senden wird.",
+    "To send system emails via webmail providers (Gmail, Yahoo, etc) use only SMTP method and make sure that SMTP username is equal to the mailbox email address (:%mailbox_email%), otherwise webmail provider won't send emails.": "Um E-Mails über Webmail-Anbieter (Gmail, Yahoo usw.) zu senden nur SMTP benutzen und sicherstellen, dass der SMTP Benutzername dem der Postfachadresse (:%mailbox_email%) entspricht, da ansonsten der Webmail-Anbieter keine E-Mails senden wird.",
     "To the First Message": "Zur ersten Nachricht",
     "Today": "Heute",
     "Toggle Navigation": "Schalte Navigation um",
