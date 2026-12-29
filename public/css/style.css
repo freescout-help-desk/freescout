@@ -5657,14 +5657,19 @@ a.disabled:focus {
 }
 
 .user-is-guest .panel-heading {
-    background: transparent;
-    border-bottom: 0;
+    background: var(--fs-accent-soft);
+    color: var(--fs-accent-text);
+    border-bottom: 1px solid var(--fs-border);
     font-size: 18px;
-    padding-top: 24px;
+    padding: 14px 28px;
 }
 
 .user-is-guest .panel-body {
     padding: 8px 28px 28px;
+}
+
+.user-is-guest .panel-heading + .panel-body {
+    padding-top: 24px;
 }
 
 @media (min-width: 992px) {
