@@ -25,11 +25,17 @@ class ForgotPasswordController extends Controller
 
     use SendsPasswordResetEmails;
 
-    // Max reset password attempts per period.
+    // Max reset password requests from one IP per period.
     const THROTTLE_ATTEMPTS = 5;
 
     // Minutes
     const THROTTLE_PERIOD = 1;
+
+    // Max reset password requests for one email address per period.
+    const EMAIL_THROTTLE_ATTEMPTS = 5;
+
+    // Minutes
+    const EMAIL_THROTTLE_PERIOD = 60;
 
     /**
      * Create a new controller instance.
@@ -52,61 +58,52 @@ class ForgotPasswordController extends Controller
         $this->validateEmail($request);
 
         // https://github.com/freescout-help-desk/freescout/security/advisories/GHSA-jvmv-2qcp-7855
-        if ($this->hasTooManyResetEmailAttempts($request)) {
-            event(new Lockout($request));
-            return $this->sendLockoutResponse($request);
+        // Every request is counted, whether the email exists or not, and the counters
+        // are never cleared by a successful one. Otherwise it is possible to mail bomb
+        // a user and to find out which emails are registered.
+        $limits = $this->resetEmailLimits($request);
+        $limiter = app(RateLimiter::class);
+
+        foreach ($limits as $key => $limit) {
+            if ($limiter->tooManyAttempts($key, $limit['attempts'], $limit['period'])) {
+                event(new Lockout($request));
+                return $this->sendLockoutResponse($limiter->availableIn($key));
+            }
         }
 
-        // We will send the password reset link to this user. Once we have attempted
-        // to send the link, we will examine the response then see the message we
-        // need to show to the user. Finally, we'll send out a proper response.
-        $response = $this->broker()->sendResetLink(
+        // Count the request before sending the email, as sending may be slow or fail.
+        foreach ($limits as $key => $limit) {
+            $limiter->hit($key, $limit['period']);
+        }
+
+        // We will send the password reset link to this user.
+        $this->broker()->sendResetLink(
             $request->only('email')
         );
 
-        if ($response == Password::RESET_LINK_SENT) {
-            $this->clearResetEmailAttempts($request);
-        } else {
-            $this->incrementResetEmailAttempts($request);
-        }
-
         // For security purposes always return an identical response regardless of whether the email exists.
-        // return $response == Password::RESET_LINK_SENT
-        //             ? $this->sendResetLinkResponse($response)
-        //             : $this->sendResetLinkFailedResponse($request, $response);
         return $this->sendResetLinkResponse(__('If an account exists for this email, you will receive a password reset link.'));
     }
 
-    protected function hasTooManyResetEmailAttempts(Request $request)
+    protected function resetEmailLimits(Request $request)
     {
-        return app(RateLimiter::class)->tooManyAttempts(
-            $this->throttleKey($request), 
-            self::THROTTLE_ATTEMPTS
-        );
+        return [
+            strtolower($request->ip()).'|reset_email_password' => [
+                'attempts' => self::THROTTLE_ATTEMPTS,
+                'period'   => self::THROTTLE_PERIOD,
+            ],
+            // Limits requests for one address coming from many IPs.
+            sha1(strtolower($request->input('email'))).'|reset_email_password_address' => [
+                'attempts' => self::EMAIL_THROTTLE_ATTEMPTS,
+                'period'   => self::EMAIL_THROTTLE_PERIOD,
+            ],
+        ];
     }
 
-    protected function incrementResetEmailAttempts(Request $request)
-    {
-        app(RateLimiter::class)->hit(
-            $this->throttleKey($request), 
-            self::THROTTLE_PERIOD
-        );
-    }
-
-    protected function clearResetEmailAttempts(Request $request)
-    {
-        app(RateLimiter::class)->clear($this->throttleKey($request));
-    }
-
-    protected function throttleKey(Request $request)
-    {
-        return strtolower($request->ip()) . '|reset_email_password';
-    }
-
-    protected function sendLockoutResponse(Request $request)
+    protected function sendLockoutResponse($seconds)
     {
         throw ValidationException::withMessages([
-            'email' => [trans('auth.throttle', ['seconds' => self::THROTTLE_PERIOD*60])],
+            'email' => [trans('auth.throttle', ['seconds' => $seconds])],
         ])->status(423);
     }
 }
