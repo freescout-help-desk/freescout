@@ -3880,7 +3880,8 @@ class Helper
         // Drop characters the output encoding can't hold before checking,
         // otherwise removing them later could expose a formula.
         if ($encoding && $encoding != 'UTF-8') {
-            $converted = self::iconv($value, $encoding, 'UTF-8');
+            $converted = self::iconv($value, 'UTF-8', $encoding);
+            $value = self::iconv($converted, $encoding, 'UTF-8');
         }
 
         // Plain numbers such as -5 or +10 are not formulas.
