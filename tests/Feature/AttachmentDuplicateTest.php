@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Attachment;
 use App\User;
+use Illuminate\Filesystem\FilesystemAdapter;
+use League\Flysystem\Filesystem;
 use Tests\Fixtures\TruncatingLocalAdapter;
 use Tests\TestCase;
 
@@ -63,8 +65,8 @@ class AttachmentDuplicateTest extends TestCase
     }
 
     /**
-     * SVG files are sanitized when they are written, so the size of the copy
-     * is not compared with the size of the source.
+     * SVG files are sanitized when they are written. The source has been
+     * sanitized already, so its copy has the same size and is accepted.
      */
     public function test_duplicate_copies_an_svg_attachment()
     {
@@ -81,19 +83,11 @@ class AttachmentDuplicateTest extends TestCase
 
     private function useTruncatingDisk()
     {
-        \Storage::extend('truncating', function ($app, $config) {
-            return new \League\Flysystem\Filesystem(new TruncatingLocalAdapter($config['root']));
-        });
+        // Keep the root of the faked disk, so the source file stays readable.
+        $root = \Storage::disk(Attachment::DISK)->getDriver()->getAdapter()->getPathPrefix();
 
-        $config = config('filesystems.disks.'.Attachment::DISK);
-        $config['driver'] = 'truncating';
-        config(['filesystems.disks.'.Attachment::DISK => $config]);
-
-        // FilesystemManager keeps the resolved disks, so they have to be
-        // dropped for the new driver to be picked up.
-        $manager = \Storage::getFacadeRoot();
-        $property = new \ReflectionProperty($manager, 'disks');
-        $property->setAccessible(true);
-        $property->setValue($manager, []);
+        \Storage::set(Attachment::DISK, new FilesystemAdapter(
+            new Filesystem(new TruncatingLocalAdapter($root))
+        ));
     }
 }

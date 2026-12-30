@@ -612,7 +612,7 @@ class Attachment extends Model
             // a failure and removed below instead of being reported as saved.
             $copied_size = self::sizeOnDisk($file_info['file_path']);
 
-            if ($source_size !== null && $copied_size !== $source_size && !$this->copyChangesSize()) {
+            if ($source_size !== null && $copied_size !== $source_size) {
                 throw new \Exception(sprintf(
                     'Attachment copy is incomplete: %s bytes stored, %s expected: %s',
                     $copied_size === null ? 'unknown' : $copied_size,
@@ -700,17 +700,6 @@ class Attachment extends Model
         } catch (\Exception $e) {
             return null;
         }
-    }
-
-    /**
-     * SVG files are sanitized when they are written, so the stored copy is
-     * legitimately different from the source and the two sizes can not be
-     * compared.
-     */
-    protected function copyChangesSize()
-    {
-        return $this->mime_type == 'image/svg+xml'
-            || strtolower(pathinfo($this->file_name, PATHINFO_EXTENSION)) == 'svg';
     }
 
     public function getFileContents()
