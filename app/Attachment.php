@@ -570,6 +570,10 @@ class Attachment extends Model
         $new_file_dir = null;
         $content_stream = '';
         $attachment_file = null;
+        // Size of the source file as it is stored right now. Read from the
+        // storage instead of using $this->size: the column can be stale for
+        // attachments stored before the size was read from the disk.
+        $source_size = self::sizeOnDisk($this->getStorageFilePath());
 
         try {
             if (\Helper::isLocalStorage()) {
@@ -602,7 +606,25 @@ class Attachment extends Model
                 throw new \Exception('Could not save attachment file: '.$file_info['file_path']);
             }
 
+            // A storage provider can report a successful write while storing
+            // fewer bytes than it was given. The copy is only usable when it
+            // holds what the source holds, so an incomplete copy is treated as
+            // a failure and removed below instead of being reported as saved.
+            $copied_size = self::sizeOnDisk($file_info['file_path']);
+
+            if ($source_size !== null && $copied_size !== $source_size && !$this->copyChangesSize()) {
+                throw new \Exception(sprintf(
+                    'Attachment copy is incomplete: %s bytes stored, %s expected: %s',
+                    $copied_size === null ? 'unknown' : $copied_size,
+                    $source_size,
+                    $file_info['file_path']
+                ));
+            }
+
             $new_attachment->file_dir = $new_file_dir;
+            // Same as Attachment::create(): the recorded size is the size of
+            // the stored copy, not the size of the original record.
+            $new_attachment->size = $copied_size === null ? $this->size : $copied_size;
             $new_attachment->save();
 
             return $new_attachment;
@@ -664,6 +686,31 @@ class Attachment extends Model
         }
 
         return $copies;
+    }
+
+    /**
+     * Size of a stored file, or null when the storage can not report it.
+     */
+    protected static function sizeOnDisk($file_path)
+    {
+        try {
+            $size = self::getDisk()->size($file_path);
+
+            return $size === false ? null : (int)$size;
+        } catch (\Exception $e) {
+            return null;
+        }
+    }
+
+    /**
+     * SVG files are sanitized when they are written, so the stored copy is
+     * legitimately different from the source and the two sizes can not be
+     * compared.
+     */
+    protected function copyChangesSize()
+    {
+        return $this->mime_type == 'image/svg+xml'
+            || strtolower(pathinfo($this->file_name, PATHINFO_EXTENSION)) == 'svg';
     }
 
     public function getFileContents()
