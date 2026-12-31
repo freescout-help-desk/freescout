@@ -23,6 +23,7 @@ class MailTest extends TestCase
     {
         self::assertTrue(\MailHelper::isAutoResponder("Subject: Test\r\nAuto-Submitted: auto-replied\r\n"));
         self::assertTrue(\MailHelper::isAutoResponder("Subject: Test\r\nPrecedence: bulk\r\n"));
+        self::assertTrue(\MailHelper::isAutoResponder("Subject: Test\r\nPrecedence: Bulk\r\n"));
         // Sent by a person.
         self::assertFalse(\MailHelper::isAutoResponder("Subject: Test\r\nAuto-Submitted: no\r\n"));
         self::assertFalse(\MailHelper::isAutoResponder("Subject: Test\r\n"));
