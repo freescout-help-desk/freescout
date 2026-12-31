@@ -19,6 +19,17 @@ class MailTest extends TestCase
  // boundary="------------c141PQyZlgOaY0xUqE0ydJUA"', \MailHelper::getHeader($message, 'Content-Type'));
     }
 
+    public function testIsAutoResponder(): void
+    {
+        self::assertTrue(\MailHelper::isAutoResponder("Subject: Test\r\nAuto-Submitted: auto-replied\r\n"));
+        self::assertTrue(\MailHelper::isAutoResponder("Subject: Test\r\nPrecedence: bulk\r\n"));
+        // Sent by a person.
+        self::assertFalse(\MailHelper::isAutoResponder("Subject: Test\r\nAuto-Submitted: no\r\n"));
+        self::assertFalse(\MailHelper::isAutoResponder("Subject: Test\r\n"));
+        // Other headers are still checked.
+        self::assertTrue(\MailHelper::isAutoResponder("Auto-Submitted: No\r\nPrecedence: bulk\r\n"));
+    }
+
     public function testFitImages(): void
     {
         // Wide image is scaled down preserving aspect ratio.

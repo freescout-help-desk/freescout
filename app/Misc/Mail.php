@@ -750,6 +750,10 @@ class Mail
                     continue;
                 }
                 if (strtolower($name) == $auto_header) {
+                    if ($auto_header == 'auto-submitted' && preg_match('/^no\s*([;(]|$)/i', $value)) {
+                        // "Auto-Submitted: no" means that the message was sent by a person (RFC 3834).
+                        continue;
+                    }
                     if (!$auto_header_value) {
                         return true;
                     } elseif (is_array($auto_header_value)) {
