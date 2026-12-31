@@ -1186,7 +1186,7 @@ class Helper
                 $key = hash('sha256', $password, true);
                 $encrypter = new \Illuminate\Encryption\Encrypter($key, 'AES-256-CBC');
                 // Decrypt.
-                $decrypted_value = $encrypter->decrypt($value);
+                $decrypted_value = $encrypter->decrypt($value, false);
 
                 // $decrypted = decrypt($value);
                 // if (is_array($decrypted)
