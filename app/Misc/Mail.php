@@ -82,6 +82,11 @@ class Mail
     const POP3_MAX_NUMBER_SHIFT = 10000;
 
     /**
+     * Error occurred during the last fetchMessage() call.
+     */
+    protected static $fetch_message_error = '';
+
+    /**
      * If reply is not extracted properly from the incoming email, add here a new separator.
      * Order is not important.
      * Idially separators must contain < or > to avoid false positives.
@@ -984,10 +989,15 @@ class Mail
      * connection when fetching multiple messages from the same mailbox
      * (servers like Gmail limit the number of simultaneous connections).
      * The connection is not closed in this case, the caller has to close it.
+     *
+     * If null is returned, use getFetchMessageError() to check whether the message
+     * does not exist or it was not possible to find it because of an error.
      */
     public static function fetchMessage($mailbox, $message_id, $message_date = null, $client = null)
     {
         $no_charset = false;
+        $search_error = '';
+        self::$fetch_message_error = '';
 
         if (!$message_id) {
             return null;
@@ -1003,6 +1013,7 @@ class Mail
             }
         } catch (\Exception $e) {
             \Helper::logException($e, '('.$mailbox->name.') Could not fetch specific message by Message-ID:');
+            self::$fetch_message_error = $e->getMessage() ?: get_class($e);
             return null;
         }
 
@@ -1056,6 +1067,12 @@ class Mail
                     }
                     $messages = $query->get();
                     $no_charset = true;
+                    $last_error = $client->getLastError();
+                }
+
+                // Search has been rejected by the server.
+                if (!count($messages) && $last_error) {
+                    $search_error = $last_error;
                 }
 
                 if (count($messages)) {
@@ -1070,10 +1087,29 @@ class Mail
 
             } catch (\Exception $e) {
                 \Helper::logException($e, '('.$mailbox->name.') Could not fetch specific message by Message-ID via IMAP:');
+                $search_error = $e->getMessage() ?: get_class($e);
             }
         }
 
-        return self::findMessageByHeaders($mailbox, $client, $imap_folders, $message_id, $message_date);
+        // findMessageByHeaders() resets the error if it is able to perform its own search.
+        self::$fetch_message_error = $search_error;
+
+        $message = self::findMessageByHeaders($mailbox, $client, $imap_folders, $message_id, $message_date);
+
+        if ($message) {
+            self::$fetch_message_error = '';
+        }
+
+        return $message;
+    }
+
+    /**
+     * Get the error because of which the last fetchMessage() call could not find the message.
+     * Empty string means that there were no errors.
+     */
+    public static function getFetchMessageError()
+    {
+        return self::$fetch_message_error;
     }
 
     /**
@@ -1165,6 +1201,7 @@ class Mail
         }
 
         $message_id = trim($message_id);
+        self::$fetch_message_error = '';
 
         // IMAP searches by INTERNALDATE which may differ from the date in the
         // headers, so if the message is not found on its own date, try the
@@ -1206,6 +1243,7 @@ class Mail
                     ) {
                         \Log::error('('.$mailbox->name.') MailHelper::findMessageByHeaders() - IMAP search rejected by the server'
                             .' in "'.$folder_name.'"; server response: '.$connection->getLastError());
+                        self::$fetch_message_error = $connection->getLastError();
                     }
 
                     if (count($uids) > $limit) {
@@ -1246,6 +1284,7 @@ class Mail
                 }
             } catch (\Exception $e) {
                 \Helper::logException($e, '('.$mailbox->name.') Could not find specific message by Message-ID in headers:');
+                self::$fetch_message_error = $e->getMessage() ?: get_class($e);
             }
         }
 
