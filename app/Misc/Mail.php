@@ -758,7 +758,8 @@ class Mail
                         return true;
                     } elseif (is_array($auto_header_value)) {
                         foreach ($auto_header_value as $auto_header_value_item) {
-                            if ($value == $auto_header_value_item) {
+                            // Some senders write "Precedence: Bulk".
+                            if (strtolower($value) == $auto_header_value_item) {
                                 return true;
                             }
                         }
