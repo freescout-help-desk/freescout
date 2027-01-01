@@ -217,6 +217,11 @@ class Conversation extends Model
     const CHATS_LIST_SIZE = 50;
 
     /**
+     * Meta: mailbox in which the conversation has been created.
+     */
+    const META_ORIG_MAILBOX_ID = 'omid';
+
+    /**
      * Cache of the conversations starred by user.
      *
      * @var array
@@ -1879,8 +1884,8 @@ class Conversation extends Model
         }
 
         // Remember original mailbox ID and do not overwrite it when moving again.
-        if (!$this->getMeta('orig_mailbox_id')) {
-            $this->setMeta('orig_mailbox_id', $this->mailbox_id);
+        if (!$this->getMeta(self::META_ORIG_MAILBOX_ID)) {
+            $this->setMeta(self::META_ORIG_MAILBOX_ID, $this->mailbox_id);
         }
         // We don't know how to replace $this->mailbox object.
         $this->mailbox_id = $mailbox->id;
@@ -1969,6 +1974,13 @@ class Conversation extends Model
                 && $thread->state == Thread::STATE_PUBLISHED
             ) {
                 $moved_threads_count++;
+            }
+            // Remember the mailbox the email has been fetched from.
+            if ($thread->isCustomerMessage()) {
+                $orig_mailbox_id = $thread->getOrigMailboxId($second_conversation);
+                if ($orig_mailbox_id != $this->getOrigMailboxId()) {
+                    $thread->setMeta(Thread::META_ORIG_MAILBOX_ID, $orig_mailbox_id);
+                }
             }
             $thread->conversation_id = $this->id;
             $thread->setMeta(Thread::META_PREV_CONVERSATION, $second_conversation->id);
@@ -3326,6 +3338,14 @@ class Conversation extends Model
         if ($save) {
             $this->save();
         }
+    }
+
+    /**
+     * Get ID of the mailbox in which the conversation has been created.
+     */
+    public function getOrigMailboxId()
+    {
+        return $this->getMeta(self::META_ORIG_MAILBOX_ID) ?: $this->mailbox_id;
     }
 
     public static function updatePreview($conversation_id)

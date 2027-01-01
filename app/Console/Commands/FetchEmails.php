@@ -1843,6 +1843,10 @@ class FetchEmails extends Command
             // Shown to agents as a warning.
             $thread->setMeta(Thread::META_REPLY_TO_UNVERIFIED, true);
         }
+        // The conversation may has been moved from another mailbox.
+        if ($mailbox->id != $conversation->getOrigMailboxId()) {
+            $thread->setMeta(Thread::META_ORIG_MAILBOX_ID, $mailbox->id);
+        }
         if ($is_bounce) {
             // Mark the thread as a bounce before CustomerCreatedConversation / CustomerReplied
             // events are fired, otherwise listeners (SendAutoReply) do not see the flag
