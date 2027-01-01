@@ -1890,11 +1890,12 @@ class Helper
                     // (only the literal > is excluded), so &gt; ended up in the href (issue #5423).
                     // $value = preg_replace_callback('%([>\r\n\s:;\( '.$nbsp.']|^)((([\w-]+)://?|www[.])(?:(?!&(?:gt|lt);)[^\s()<>])+(?:\([\w\d]+\)|([^[:punct:]\s]|/)))%s', function ($match) use ($protocol, &$links, $attr) {
                     $value = preg_replace_callback('%([>\r\n\s:;\( '.$nbsp.']|^)((([\w-]+)://?|www[.])(?:(?!&(?:gt|lt);)[^\s()<>])+(?:\([\w\d]+\)|([^[:punct:]\s]|/)))%s', function ($match) use ($protocol, &$links, $attr) {
+                        $link = $match[2];
+                        // Cut off "scheme://" only: "www." is a part of the host name.
                         if ($match[4]) {
                             $protocol = $match[4];
+                            $link = substr($link, strlen($match[3]));
                         }
-                        $link = $match[2];
-                        $link = substr($link, strlen($match[3]));
                         // https://github.com/freescout-help-desk/freescout/security/advisories/GHSA-49pm-xwqj-vwjp
                         //return '<' . array_push($links, "<a $attr href=\"$protocol://$link\">$protocol://$link</a>") . '>';
                         $href = self::encodeQuotes($protocol.'://'.$link, ENT_QUOTES, 'UTF-8');

@@ -58,6 +58,26 @@ class ThreadBodyLinksTest extends TestCase
     }
 
     /**
+     * "www." is a part of the host name and must stay in the address.
+     */
+    public function testWwwAddressKeepsWww()
+    {
+        $urls = [
+            'www.example.org/order?id=1' => 'http://www.example.org/order?id=1',
+            // The scheme is not repeated, "www." stays.
+            'https://www.example.org' => 'https://www.example.org',
+            'http://example.org/www.html' => 'http://example.org/www.html',
+        ];
+
+        foreach ($urls as $text => $href) {
+            $body = (new Thread)->getBodyWithFormatedLinks('<p>See '.$text.'.</p>');
+
+            $this->assertSame($href, $this->getLinkAttributes($body)['href']);
+            $this->assertStringContainsString('>'.$text.'</a>.', $body);
+        }
+    }
+
+    /**
      * Anchor links are left as is.
      */
     public function testAnchorLinkIsNotChanged()
