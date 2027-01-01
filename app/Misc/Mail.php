@@ -76,6 +76,12 @@ class Mail
     const SCAN_CHUNK_SIZE = 50;
 
     /**
+     * How many messages could have been deleted from the POP3 mailbox
+     * before the message without Message-ID since it has been fetched.
+     */
+    const POP3_MAX_NUMBER_SHIFT = 10000;
+
+    /**
      * If reply is not extracted properly from the incoming email, add here a new separator.
      * Order is not important.
      * Idially separators must contain < or > to avoid false positives.
@@ -1072,7 +1078,8 @@ class Mail
 
     /**
      * Check that the fetched IMAP message has the expected Message-ID.
-     * Messages without Message-ID are not accepted.
+     * Messages without Message-ID are accepted only if the artificial Message-ID
+     * has been generated for this message.
      */
     public static function isSameMessageId($message, $message_id)
     {
@@ -1087,8 +1094,50 @@ class Mail
         // if ($found_id === '') {
         //     return true;
         // }
+        if ($found_id === '') {
+            return self::isMessageIdGeneratedFromBody($message, $message_id);
+        }
 
         return $found_id === trim((string)$message_id, " \t\r\n<>");
+    }
+
+    /**
+     * Check if the artificial Message-ID has been generated for this message.
+     * Emails without Message-ID are imported with Message-ID generated
+     * from the body and UID of the message: see Query::populate().
+     */
+    public static function isMessageIdGeneratedFromBody($message, $message_id)
+    {
+        if (!preg_match('#^fs\-([a-f0-9]{32})@#', $message_id ?? '', $m)) {
+            return false;
+        }
+
+        try {
+            $raw_body = strval($message->getRawBody());
+            $uid = (int)$message->getUid();
+            $is_pop3 = $message->getClient()->getConnection() instanceof \Webklex\PHPIMAP\Connection\Protocols\PopProtocol;
+        } catch (\Throwable $e) {
+            return false;
+        }
+
+        // Hash the body once, as it may be large.
+        $body_hash = hash_init('md5');
+        hash_update($body_hash, $raw_body);
+
+        // In POP3 there are message numbers instead of UIDs, and they decrease
+        // when previous messages are deleted from the mailbox.
+        $max_uid = $is_pop3 ? $uid + self::POP3_MAX_NUMBER_SHIFT : $uid;
+
+        for ($i = $uid; $i <= $max_uid; $i++) {
+            $hash = hash_copy($body_hash);
+            hash_update($hash, (string)$i);
+
+            if (hash_final($hash) === $m[1]) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -1098,6 +1147,9 @@ class Mail
      * for example responds with "NO [UNAVAILABLE] UID SEARCH Backend error".
      * For those we fetch the headers of the messages received around the date of
      * the message and compare Message-IDs locally.
+     *
+     * Emails without Message-ID are imported with artificial Message-ID, so they
+     * are searched among the messages without Message-ID by comparing their bodies.
      */
     public static function findMessageByHeaders($mailbox, $client, $imap_folders, $message_id, $message_date)
     {
@@ -1168,7 +1220,18 @@ class Mail
                         $headers = $connection->headers($uids_chunk);
 
                         foreach ($headers as $uid => $header) {
-                            if (self::getHeader($header, 'Message-ID') != $message_id) {
+                            $found_id = self::getHeader($header, 'Message-ID');
+
+                            if (!$found_id && self::isGeneratedMessageId($message_id)) {
+                                $found_message = $folder->query()->leaveUnread()->getMessageByUid($uid);
+
+                                if (self::isMessageIdGeneratedFromBody($found_message, $message_id)) {
+                                    return $found_message;
+                                }
+                                continue;
+                            }
+
+                            if ($found_id != $message_id) {
                                 continue;
                             }
 
