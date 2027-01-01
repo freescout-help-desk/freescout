@@ -1652,13 +1652,17 @@ class FetchEmails extends Command
             return true;
         }
 
-        $threads = Thread::select(['id', 'from', 'to', 'cc', 'bcc'])
+        $threads = Thread::select(['id', 'from', 'to', 'cc', 'bcc', 'meta'])
             ->where('conversation_id', $conversation->id)
             ->whereIn('type', [Thread::TYPE_MESSAGE, Thread::TYPE_CUSTOMER])
             ->where('state', Thread::STATE_PUBLISHED)
             ->get();
 
         foreach ($threads as $thread) {
+            // Sending a restricted message does not make anyone a participant.
+            if ($thread->isFromRestrictedSender()) {
+                continue;
+            }
             if ($same($thread->from)
                 || $any($thread->getTo())
                 || $any($thread->getCc())
@@ -1692,7 +1696,7 @@ class FetchEmails extends Command
             if ($this->isConversationParticipant($conversation, $from)) {
                 return self::SENDER_PARTICIPANT;
             }
-            return $this->isConversationColleague($conversation, $from, $own_emails) ? self::SENDER_COLLEAGUE : self::SENDER_NEW;
+            return Conversation::isConversationColleague($conversation, $from, $own_emails) ? self::SENDER_COLLEAGUE : self::SENDER_NEW;
         }
 
         if ($this->isConversationParticipant($conversation, $from_header_value)) {
@@ -1701,87 +1705,11 @@ class FetchEmails extends Command
         if ($this->isConversationParticipant($conversation, $from)) {
             return self::SENDER_REPLY_TO;
         }
-        if ($this->isConversationColleague($conversation, $from_header_value, $own_emails)) {
+        if (Conversation::isConversationColleague($conversation, $from_header_value, $own_emails)) {
             return self::SENDER_COLLEAGUE;
         }
 
         return self::SENDER_NEW;
-    }
-
-    /**
-     * Check if the email address is on a trusted internal domain (APP_TRUSTED_REPLY_DOMAINS)
-     * and someone on the customer side of the conversation has an address on the same domain:
-     * the customer, the customer's emails or addresses mentioned in customer's emails
-     * (From, To, Cc, Bcc), except for the mailbox's own addresses.
-     *
-     * It is used for replies from members of a group (Google Group, distribution list)
-     * the customer wrote to: such members are not listed in the conversation directly
-     * and the group membership can not be checked. A conversation found this way must
-     * not change its customer or CC.
-     * https://github.com/freescout-help-desk/freescout/issues/5898
-     *
-     * @param Conversation $conversation
-     * @param string       $email
-     * @param array        $own_emails  Mailbox email and aliases
-     *
-     * @return bool
-     */
-    public function isConversationColleague($conversation, $email, $own_emails = [])
-    {
-        $email = Email::sanitizeEmail($email);
-
-        if (!$conversation || !$email || !strstr($email, '@')) {
-            return false;
-        }
-
-        $domain = strtolower(substr(strrchr($email, '@'), 1));
-        $trusted_domains = array_map('strtolower', (array)config('app.trusted_reply_domains'));
-        if (!$domain || !in_array($domain, $trusted_domains)) {
-            return false;
-        }
-
-        $own_emails = array_map('strtolower', array_filter(array_map([Email::class, 'sanitizeEmail'], (array)$own_emails)));
-
-        $emails = array_merge(
-            [$conversation->customer_email],
-            $conversation->getCcArray(),
-            $conversation->getBccArray()
-        );
-
-        if ($conversation->customer_id) {
-            $emails = array_merge(
-                $emails,
-                Email::where('customer_id', $conversation->customer_id)->pluck('email')->toArray()
-            );
-        }
-
-        $threads = Thread::select(['id', 'from', 'to', 'cc', 'bcc'])
-            ->where('conversation_id', $conversation->id)
-            ->where('type', Thread::TYPE_CUSTOMER)
-            ->where('state', Thread::STATE_PUBLISHED)
-            ->get();
-
-        foreach ($threads as $thread) {
-            $emails = array_merge(
-                $emails,
-                [$thread->from],
-                (array)$thread->getTo(),
-                (array)$thread->getCc(),
-                (array)$thread->getBcc()
-            );
-        }
-
-        foreach ($emails as $value) {
-            $value = strtolower((string)Email::sanitizeEmail($value));
-            if (!$value || in_array($value, $own_emails) || !strstr($value, '@')) {
-                continue;
-            }
-            if (strtolower(substr(strrchr($value, '@'), 1)) === $domain) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**
@@ -1907,9 +1835,13 @@ class FetchEmails extends Command
         if ($new) {
             $thread->first = true;
         }
+        if ($keep_customer) {
+            // See Thread::isFromRestrictedSender().
+            $thread->setMeta(Thread::META_KEEP_CUSTOMER, true);
+        }
         if ($reply_to_unverified) {
             // Shown to agents as a warning.
-            $thread->setMeta('rtu', true);
+            $thread->setMeta(Thread::META_REPLY_TO_UNVERIFIED, true);
         }
         if ($is_bounce) {
             // Mark the thread as a bounce before CustomerCreatedConversation / CustomerReplied

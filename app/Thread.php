@@ -170,6 +170,12 @@ class Thread extends Model
     const META_FORWARD_CHILD_CONVERSATION_ID = 'fw_cci';
     // New conversation sent separately to multiple recipients: IDs of other conversations by email.
     const META_SEPARATE_CONVERSATIONS = 'sep_ci';
+    // The sender of a customer's message was not allowed to change
+    // the customer, CC or BCC of the conversation.
+    const META_KEEP_CUSTOMER = 'kc';
+    // "Reply-To Unverified": the sender is listed in the conversation only by
+    // the Reply-To header, the From header is not listed. A warning is shown to agents.
+    const META_REPLY_TO_UNVERIFIED = 'rtu';
 
     // At some stage metas have been renamed.
     public static $meta_fw_backward_compat = [
@@ -1673,7 +1679,19 @@ class Thread extends Model
     // ("rtu" - Reply-To Unverified, see FetchEmails::SENDER_REPLY_TO).
     public function isReplyToUnverified()
     {
-        return (bool)$this->getMeta('rtu');
+        return (bool)$this->getMeta(self::META_REPLY_TO_UNVERIFIED);
+    }
+
+    /**
+     * The sender of the customer's message was not allowed to change the customer,
+     * CC or BCC of the conversation. Addresses of such a message must not be treated
+     * as addresses of conversation participants.
+     * Messages saved before self::META_KEEP_CUSTOMER was added have no such meta,
+     * but those of them saved as "Reply-To Unverified" are restricted too.
+     */
+    public function isFromRestrictedSender()
+    {
+        return $this->getMeta(self::META_KEEP_CUSTOMER) || $this->isReplyToUnverified();
     }
 
     // Used to highlight sender when From is different from Reply-To.

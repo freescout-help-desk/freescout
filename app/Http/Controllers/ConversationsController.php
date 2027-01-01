@@ -260,6 +260,14 @@ class ConversationsController extends Controller
                 break;
             }
             if ($thread->isCustomerMessage()) {
+                // Otherwise the agent's answer would make a restricted sender a participant.
+                // Senders from trusted domains are still offered.
+                // https://github.com/freescout-help-desk/freescout/issues/5898
+                if ($thread->isFromRestrictedSender()
+                    && !Conversation::isConversationColleague($conversation, $thread->from, $mailbox->getEmails())
+                ) {
+                    continue;
+                }
                 if ($thread->customer_id != $conversation->customer_id) {
                     $cc[] = $thread->from;
                 }
@@ -3879,8 +3887,20 @@ class ConversationsController extends Controller
 
         // Restore conversation data from penultimate thread
         if ($last_thread) {
-            $conversation->setCc($last_thread->getCcArray());
-            $conversation->setBcc($last_thread->getBccArray());
+            // CC and BCC of a restricted message must not get into the conversation.
+            $recipients_thread = $conversation->threads()
+                ->where('id', '<>', $thread->id)
+                ->whereIn('type', [Thread::TYPE_CUSTOMER, Thread::TYPE_MESSAGE])
+                ->where('state', Thread::STATE_PUBLISHED)
+                ->orderBy('created_at', 'desc')
+                ->get()
+                ->first(function ($item) {
+                    return !$item->isFromRestrictedSender();
+                });
+            if ($recipients_thread) {
+                $conversation->setCc($recipients_thread->getCcArray());
+                $conversation->setBcc($recipients_thread->getBccArray());
+            }
             $conversation->last_reply_at = $last_thread->created_at;
             $conversation->last_reply_from = $last_thread->source_via;
             $conversation->user_updated_at = date('Y-m-d H:i:s');
