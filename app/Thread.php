@@ -1702,8 +1702,6 @@ class Thread extends Model
      * The sender of the customer's message was not allowed to change the customer,
      * CC or BCC of the conversation. Addresses of such a message must not be treated
      * as addresses of conversation participants.
-     * Messages saved before self::META_KEEP_CUSTOMER was added have no such meta,
-     * but those of them saved as "Reply-To Unverified" are restricted too.
      */
     public function isFromRestrictedSender()
     {
