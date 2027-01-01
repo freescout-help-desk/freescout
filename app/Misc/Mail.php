@@ -1072,7 +1072,7 @@ class Mail
 
     /**
      * Check that the fetched IMAP message has the expected Message-ID.
-     * If the Message-ID of the fetched message can not be determined, the message is accepted.
+     * Messages without Message-ID are not accepted.
      */
     public static function isSameMessageId($message, $message_id)
     {
@@ -1082,9 +1082,11 @@ class Mail
             return true;
         }
 
-        if ($found_id === '') {
-            return true;
-        }
+        // Message without Message-ID is not the requested one.
+        // Accepting it may lead to showing or deleting a wrong email.
+        // if ($found_id === '') {
+        //     return true;
+        // }
 
         return $found_id === trim((string)$message_id, " \t\r\n<>");
     }

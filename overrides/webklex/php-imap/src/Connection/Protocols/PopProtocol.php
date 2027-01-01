@@ -41,6 +41,12 @@ class PopProtocol extends Protocol {
     public static $top_supported = true;
     public static $headers_cache = [];
 
+    /**
+     * Message-IDs of the messages by message number.
+     * Message numbers do not change during the POP3 session.
+     */
+    protected $message_ids_cache = [];
+
     const REPLY_OK = '+OK';
     const REPLY_ERROR = '-ERR';
 
@@ -76,6 +82,7 @@ class PopProtocol extends Protocol {
         $this->host = $host;
 
         self::$headers_cache = [];
+        $this->message_ids_cache = [];
 
         if ($this->encryption) {
             $encryption = strtolower($this->encryption);
@@ -288,6 +295,7 @@ class PopProtocol extends Protocol {
         }
 
         self::$headers_cache = [];
+        $this->message_ids_cache = [];
 
         return $result !== false;
     }
@@ -415,10 +423,13 @@ class PopProtocol extends Protocol {
         }
         if (!self::isOk($headers)) {
             // TOP is not supported, retreive whole message using RETR.
-            $content = $this->sendRequestMultiline('RETR', $list[$i]);
-            while (($pos = strpos($content, "\r\n")) > 0) {
-                $headers = substr($result[$id], 0, $pos);
+            $content = $this->sendRequestMultiline('RETR', $id);
+            if (!self::isOk($content)) {
+                return '';
             }
+            // Headers are separated from the body by an empty line.
+            $pos = strpos($content, "\r\n\r\n");
+            $headers = $pos === false ? $content : substr($content, 0, $pos + 2);
 
             self::$top_supported = false;
         }
@@ -778,9 +789,60 @@ class PopProtocol extends Protocol {
         $this->setUidCache($list);
 
         // Parse search query and filter messages.
-        // We can filter emails only by date in their headers.
+        // We can filter emails only by date and Message-ID in their headers.
         // POP3 can not determine which emails are SEEN or UNSEEN.
         $search_query = $params[0] ?? '';
+
+        $ids = $this->filterBySinceDate($list, $search_query);
+
+        // Filter by Message-ID.
+        if (preg_match('#HEADER Message-ID ("(?:[^"\\\\]|\\\\.)*"|\S+)#i', $search_query, $m)) {
+            $message_id = trim(stripslashes(trim($m[1], '"')), " \t\r\n<>");
+            $ids = $this->findByMessageId($ids, $message_id);
+        }
+
+        // todo: Filter by BEFORE and other filters.
+        return $ids;
+    }
+
+    /**
+     * Find the latest message having the specified Message-ID.
+     * POP3 has no search, so headers of the messages are retrieved one by one,
+     * and the search stops as soon as the message is found.
+     * @param array $ids message numbers
+     * @param string $message_id
+     *
+     * @return array empty array or array with one message number
+     * @throws RuntimeException
+     */
+    protected function findByMessageId(array $ids, string $message_id): array {
+        if ($message_id === '') {
+            return [];
+        }
+
+        rsort($ids, SORT_NUMERIC);
+
+        foreach ($ids as $id) {
+            if (!isset($this->message_ids_cache[$id])) {
+                $this->message_ids_cache[$id] = (string)\MailHelper::getHeader($this->getHeaders($id), 'Message-ID');
+            }
+            if ($this->message_ids_cache[$id] === $message_id) {
+                return [$id];
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * Filter messages by SINCE date from the search query.
+     * @param array $list message numbers
+     * @param string $search_query
+     *
+     * @return array message numbers
+     * @throws RuntimeException
+     */
+    protected function filterBySinceDate(array $list, string $search_query): array {
 
         // Filter by SINCE date.
         preg_match("#SINCE ([^ $]+)( |$)#", $search_query, $m);
@@ -822,7 +884,6 @@ class PopProtocol extends Protocol {
             $ids[] = $list[$i];
         }
 
-        // todo: Filter by BEFORE and other filters.
         return $ids;
     }
 
