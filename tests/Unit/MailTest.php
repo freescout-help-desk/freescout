@@ -83,4 +83,17 @@ class MailTest extends TestCase
 
         self::assertSame('ABCDEFGH', trim($message->getTextBody()));
     }
+
+    public function testDecodeSubjectJoinsSplitPartsWithMixedCaseEncodingPrefix(): void
+    {
+        // "Re: aé test" split mid-character across two UTF-8 Base64 encoded-words.
+        self::assertSame(
+            'Re: aé test',
+            \MailHelper::decodeSubject('=?UTF-8?B?UmU6IGHD?= =?UTF-8?B?qSB0ZXN0?=')
+        );
+        self::assertSame(
+            'Re: aé test',
+            \MailHelper::decodeSubject('=?UTF-8?B?UmU6IGHD?= =?utf-8?b?qSB0ZXN0?=')
+        );
+    }
 }

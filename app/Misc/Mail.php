@@ -1466,10 +1466,7 @@ class Mail
   
         // Only one type of encoding should be used.
         preg_match_all("/(=\?[^\?]+\?[BQ]\?)([^\?]+)(\?=)/i", $subject, $m);
-        $encodings = $m[1] ?? [];
-        array_walk($encodings, function ($value) {
-            $value = strtolower($value);
-        });
+        $encodings = array_map('strtolower', $m[1] ?? []);
         $one_encoding = count(array_unique($encodings)) == 1;
 
         if ($one_encoding) {
