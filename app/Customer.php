@@ -1295,11 +1295,9 @@ class Customer extends Model
             return $this->email;
         } elseif ($main_email = $this->getMainEmail()) {
             return $main_email;
-        } elseif ($phones = $this->getPhones() && !empty($phones[0]['value'])) {
-            return $phones[0]['value'];
         }
 
-        return '';
+        return $this->getMainPhoneNumber();
     }
 
     public function getPhotoUrl($default_if_empty = true)
