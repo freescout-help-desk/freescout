@@ -683,14 +683,16 @@ class Client {
 
     /**
      * Delete all messages marked for deletion
+     * or only the specified one (if supported by the server)
+     * @param int|null $uid
      *
      * @return bool
      * @throws ConnectionFailedException
      * @throws Exceptions\RuntimeException
      */
-    public function expunge(): bool {
+    public function expunge($uid = null): bool {
         $this->checkConnection();
-        return $this->connection->expunge();
+        return $this->connection->expunge($uid);
     }
 
     /**

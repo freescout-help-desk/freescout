@@ -1112,7 +1112,8 @@ class Message {
             $trash_path = $trash_path === null ? $this->config["common_folders"]["trash"]: $trash_path;
             $status = $this->move($trash_path);
         }
-        if($expunge) $this->client->expunge();
+        // uid passed not to touch other messages marked as deleted in the folder.
+        if($expunge) $this->client->expunge($this->uid);
 
         $event = $this->getEvent("message", "deleted");
         $event::dispatch($this);
