@@ -1114,9 +1114,9 @@ class Conversation extends Model
     {
         $conversation = null;
 
-        if ($folder_id) {
-            $folder = Folder::find($folder_id);
-        } else {
+        $folder = $folder_id ? Folder::find($folder_id) : null;
+        // The folder ID comes from the request.
+        if (!$folder || (\Auth::user() && !\Auth::user()->can('view', $folder))) {
             $folder = $this->folder;
         }
         //$query = self::where('folder_id', $folder->id)->where('id', '<>', $this->id);
