@@ -50,10 +50,9 @@ class CustomersController extends Controller
      */
     public function updateSave($id, Request $request)
     {
-        function mb_ucfirst($string)
-        {
+        $mb_ucfirst = function ($string) {
             return mb_strtoupper(mb_substr($string, 0, 1)).mb_strtolower(mb_substr($string, 1));
-        }
+        };
 
         $customer = Customer::findOrFail($id);
         $flash_message = '';
@@ -146,7 +145,7 @@ class CustomersController extends Controller
                     } elseif ($customer->first_name) {
                         $email->customer->first_name = $customer->first_name;
                     } else {
-                        $email->customer->first_name = mb_ucfirst($email->getNameFromEmail());
+                        $email->customer->first_name = $mb_ucfirst($email->getNameFromEmail());
                     }
                     $email->customer->save();
                 }
@@ -197,7 +196,19 @@ class CustomersController extends Controller
         // Update customer_id in all conversations added to the current customer.
         foreach ($new_emails_change_customer as $new_email) {
             if ($new_email->customer_id) {
-                $conversations_to_change_customer = Conversation::where('customer_id', $new_email->customer_id)->get();
+                // Previous customer may have other emails, their conversations should not be moved.
+                $has_other_emails = Email::where('customer_id', $new_email->customer_id)->exists();
+
+                $conversations_to_change_customer = Conversation::where('customer_id', $new_email->customer_id)
+                    ->where(function ($query) use ($new_email, $has_other_emails) {
+                        $query->where('customer_email', $new_email->email);
+                        // Phone conversations may have no email, move them along with the last email.
+                        if (!$has_other_emails) {
+                            $query->orWhereNull('customer_email')
+                                ->orWhere('customer_email', '');
+                        }
+                    })
+                    ->get();
             } else {
                 // This does not work for phone conversations.
                 $conversations_to_change_customer = Conversation::where('customer_email', $new_email->email)->get();

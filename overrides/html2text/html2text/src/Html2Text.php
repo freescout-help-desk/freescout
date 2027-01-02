@@ -23,6 +23,16 @@ class Html2Text
 {
     const ENCODING = 'UTF-8';
 
+    // Several patterns below need quadratic time on unclosed tags,
+    // so larger content is converted in a simplified way.
+    const MAX_HTML_SIZE = 1048576;
+
+    // Each nesting level of blockquotes is converted recursively with its own
+    // copy of the content. Deeper blockquotes are not marked as quotes.
+    const MAX_BLOCKQUOTE_DEPTH = 20;
+
+    protected $blockquoteDepth = 0;
+
     protected $htmlFuncFlags;
 
     /**
@@ -171,13 +181,6 @@ class Html2Text
         '',
         '',
     );
-
-    /**
-     * Temporary workspace used during PRE processing.
-     *
-     * @type string
-     */
-    protected $preContent = '';
 
     /**
      * Contains the base URL that relative links should resolve to.
@@ -350,7 +353,11 @@ class Html2Text
 
         $text = trim($this->html);
 
-        $this->converter($text);
+        if (strlen($text) > self::MAX_HTML_SIZE) {
+            $this->simpleConverter($text);
+        } else {
+            $this->converter($text);
+        }
 
         if ($this->linkList) {
             $text .= "\n\nLinks:\n------\n";
@@ -362,6 +369,24 @@ class Html2Text
         $this->text = $text;
 
         $this->converted = true;
+    }
+
+    /**
+     * Simplified conversion which takes linear time: only line breaks are kept.
+     *
+     * @param string $text HTML content
+     */
+    protected function simpleConverter(&$text)
+    {
+        $text = preg_replace('/[\r\n\t ]+/', ' ', $text) ?? $text;
+        $text = preg_replace('/<(br|\/p|\/div|\/tr|\/li|\/h[1-6]|\/pre|\/blockquote)\b[^<>]*+>/i', "$0\n", $text) ?? $text;
+        $text = html_entity_decode(strip_tags($text), $this->htmlFuncFlags, self::ENCODING);
+        $text = preg_replace('/ ?\n ?/', "\n", $text) ?? $text;
+        $text = trim(preg_replace('/\n{3,}/', "\n\n", $text) ?? $text);
+
+        if ($this->options['width'] > 0) {
+            $text = wordwrap($text, $this->options['width']);
+        }
     }
 
     protected function converter(&$text)
@@ -460,35 +485,14 @@ class Html2Text
 
     protected function convertPre(&$text)
     {
-        // get the content of PRE element
-        while (preg_match('/<pre[^>]*>(.*)<\/pre>/ismU', $text, $matches)) {
-            // Replace br tags with newlines to prevent the search-and-replace callback from killing whitespace
-            $this->preContent = preg_replace('/(<br\b[^>]*>)/i', "\n", $matches[1]);
-
-            // Run our defined tags search-and-replace with callback
-            $this->preContent = preg_replace_callback(
-                $this->callbackSearch,
-                array($this, 'pregCallback'),
-                $this->preContent
-            );
-
-            // convert the content
-            $this->preContent = sprintf(
-                '<div><br>%s<br></div>',
-                preg_replace($this->preSearch, $this->preReplace, $this->preContent)
-            );
-
-            // replace the content (use callback because content can contain $0 variable)
-            $text = preg_replace_callback(
-                '/<pre[^>]*>.*<\/pre>/ismU',
-                array($this, 'pregPreCallback'),
-                $text,
-                1
-            );
-
-            // free memory
-            $this->preContent = '';
-        }
+        // All PRE elements are replaced in one pass: searching the text from
+        // the start for each element takes quadratic time.
+        $result = preg_replace_callback(
+            '/<pre[^>]*>(.*)<\/pre>/ismU',
+            array($this, 'pregPreCallback'),
+            $text
+        );
+        $text = $result ?? $text;
     }
 
     /**
@@ -498,54 +502,61 @@ class Html2Text
      */
     protected function convertBlockquotes(&$text)
     {
-        if (preg_match_all('/<\/*blockquote[^>]*>/i', $text, $matches, PREG_OFFSET_CAPTURE)) {
-            $originalText = $text;
-            $start = 0;
-            $taglen = 0;
-            $level = 0;
-            $diff = 0;
-            foreach ($matches[0] as $m) {
-                $m[1] = mb_strlen(substr($originalText, 0, $m[1]));
-                if ($m[0][0] == '<' && $m[0][1] == '/') {
-                    $level--;
-                    if ($level < 0) {
-                        $level = 0; // malformed HTML: go to next blockquote
-                    } elseif ($level > 0) {
-                        // skip inner blockquote
-                    } else {
-                        $end = $m[1];
-                        $len = $end - $taglen - $start;
-                        // Get blockquote content
-                        $body = mb_substr($text, $start + $taglen - $diff, $len);
-
-                        // Set text width
-                        $pWidth = $this->options['width'];
-                        if ($this->options['width'] > 0) $this->options['width'] -= 2;
-                        // Convert blockquote content
-                        $body = trim($body);
-                        $this->converter($body);
-                        // Add citation markers and create PRE block
-                        $body = preg_replace('/((^|\n)>*)/', '\\1> ', trim($body));
-                        $body = '<pre>' . htmlspecialchars($body, $this->htmlFuncFlags, self::ENCODING) . '</pre>';
-                        // Re-set text width
-                        $this->options['width'] = $pWidth;
-                        // Replace content
-                        $text = mb_substr($text, 0, $start - $diff)
-                            . $body
-                            . mb_substr($text, $end + mb_strlen($m[0]) - $diff);
-
-                        $diff += $len + $taglen + mb_strlen($m[0]) - mb_strlen($body);
-                        unset($body);
-                    }
-                } else {
-                    if ($level == 0) {
-                        $start = $m[1];
-                        $taglen = mb_strlen($m[0]);
-                    }
-                    $level++;
+        if ($this->blockquoteDepth >= self::MAX_BLOCKQUOTE_DEPTH
+            || !preg_match_all('/<\/*blockquote[^>]*>/i', $text, $matches, PREG_OFFSET_CAPTURE)
+        ) {
+            return;
+        }
+        // Positions of the top level blockquotes. Offsets are in bytes.
+        $quotes = array();
+        $start = 0;
+        $taglen = 0;
+        $level = 0;
+        foreach ($matches[0] as $m) {
+            if ($m[0][0] == '<' && $m[0][1] == '/') {
+                $level--;
+                if ($level < 0) {
+                    $level = 0; // malformed HTML: go to next blockquote
+                } elseif ($level == 0) {
+                    $quotes[] = array($start, $taglen, $m[1], strlen($m[0]));
                 }
+            } else {
+                if ($level == 0) {
+                    $start = $m[1];
+                    $taglen = strlen($m[0]);
+                }
+                $level++;
             }
         }
+        // Can be large and would be kept on every level of recursion.
+        unset($matches);
+
+        // The result is built from pieces, as rebuilding the text
+        // for each blockquote takes quadratic time.
+        $result = '';
+        $copied = 0;
+        foreach ($quotes as list($start, $taglen, $end, $endlen)) {
+            // Get blockquote content
+            $body = (string)substr($text, $start + $taglen, $end - $start - $taglen);
+
+            // Set text width
+            $pWidth = $this->options['width'];
+            if ($this->options['width'] > 0) $this->options['width'] -= 2;
+            // Convert blockquote content
+            $body = trim($body);
+            $this->blockquoteDepth++;
+            $this->converter($body);
+            $this->blockquoteDepth--;
+            // Add citation markers and create PRE block
+            $body = preg_replace('/((^|\n)>*)/', '\\1> ', trim($body));
+            $body = '<pre>' . htmlspecialchars($body, $this->htmlFuncFlags, self::ENCODING) . '</pre>';
+            // Re-set text width
+            $this->options['width'] = $pWidth;
+            // Replace content
+            $result .= substr($text, $copied, $start - $copied) . $body;
+            $copied = $end + $endlen;
+        }
+        $text = $result . substr($text, $copied);
     }
 
     /**
@@ -596,9 +607,23 @@ class Html2Text
      * @param  array  $matches PREG matches
      * @return string
      */
-    protected function pregPreCallback(/** @noinspection PhpUnusedParameterInspection */ $matches)
+    protected function pregPreCallback($matches)
     {
-        return $this->preContent;
+        // Replace br tags with newlines to prevent the search-and-replace callback from killing whitespace
+        $content = preg_replace('/(<br\b[^>]*>)/i', "\n", $matches[1]);
+
+        // Run our defined tags search-and-replace with callback
+        $content = preg_replace_callback(
+            $this->callbackSearch,
+            array($this, 'pregCallback'),
+            $content
+        );
+
+        // convert the content
+        return sprintf(
+            '<div><br>%s<br></div>',
+            preg_replace($this->preSearch, $this->preReplace, $content)
+        );
     }
 
     /**

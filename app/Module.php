@@ -58,8 +58,7 @@ class Module extends Model
             try {
                 $module->save();
             } catch (\Exception $e) {
-                if (strstr($e->getMessage(), 'Integrity constraint violation')) {
-                    // SQLSTATE[23000]: Integrity constraint violation.
+                if (\Helper::isDuplicateEntryException($e)) {
                     self::clearModulesCache();
                     $module = self::getByAliasOrCreate($alias);
                     if ($module) {
@@ -112,6 +111,9 @@ class Module extends Model
         $module->license = $license;
         $module->activated = true;
         $module->save();
+
+        // The module may have just been created and be missing in the cached list.
+        self::clearModulesCache();
     }
 
     public static function deactivateLicense($alias, $license)
@@ -120,6 +122,7 @@ class Module extends Model
         $module->license = $license;
         $module->activated = false;
         $module->save();
+        self::clearModulesCache();
     }
 
     public static function getByAliasOrCreate($alias)
@@ -151,6 +154,7 @@ class Module extends Model
         $module = self::getByAliasOrCreate($alias);
         $module->license = $license;
         $module->save();
+        self::clearModulesCache();
     }
 
     /**

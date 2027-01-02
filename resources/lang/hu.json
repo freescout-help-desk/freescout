@@ -775,7 +775,7 @@
     "Welcome to :company_name!": "Üdvözlünk a(z) :company_name-nél!",
     "Welcome to :company_name, :first_name!": "Üdvözlünk a(z) :company_name-nél, :first_name!",
     "Welcome to the team!": "Üdvözlünk a csapatban!",
-    "When a customer emails this mailbox, application can send an auto reply to the customer immediately.<br\/><br\/>Only one auto reply is sent per new conversation.": "Amikor egy ügyfél e-mailt küld erre a postafiókra, az alkalmazás azonnal küldhet automatikus választ az ügyfélnek.\n\nÚj beszélgetésenként csak egy automatikus válasz kerül elküldésre.",
+    "When a customer emails this mailbox, application can send an auto reply to the customer immediately.<br\/><br\/>Only one auto reply is sent per new conversation.": "Amikor egy ügyfél e-mailt küld erre a postafiókra, az alkalmazás azonnal küldhet automatikus választ az ügyfélnek.<br\/><br\/>Új beszélgetésenként csak egy automatikus válasz kerül elküldésre.",
     "Which mailboxes will user use?": "Mely postafiókokat fogja használni a felhasználó?",
     "Who Else Will Use This Mailbox": "Ki más fogja használni ezt a postafiókot",
     "Work": "Munka",

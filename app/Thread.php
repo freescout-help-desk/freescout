@@ -161,6 +161,8 @@ class Thread extends Model
     // Chat conversations: the reply has to be also sent to the customer by email.
     const META_CHAT_SEND_EMAIL = 'chat_email';
     const META_PREV_CONVERSATION = 'pc';
+    // Mailbox the email has been fetched from, if it differs from Conversation::getOrigMailboxId().
+    const META_ORIG_MAILBOX_ID = 'omid';
     const META_MERGED_WITH_CONV = 'mwc';
     const META_MERGED_INTO_CONV = 'mic';
     const META_FORWARD_PARENT_CONVERSATION_NUMBER = 'fw_pcn';
@@ -170,6 +172,12 @@ class Thread extends Model
     const META_FORWARD_CHILD_CONVERSATION_ID = 'fw_cci';
     // New conversation sent separately to multiple recipients: IDs of other conversations by email.
     const META_SEPARATE_CONVERSATIONS = 'sep_ci';
+    // The sender of a customer's message was not allowed to change
+    // the customer, CC or BCC of the conversation.
+    const META_KEEP_CUSTOMER = 'kc';
+    // "Reply-To Unverified": the sender is listed in the conversation only by
+    // the Reply-To header, the From header is not listed. A warning is shown to agents.
+    const META_REPLY_TO_UNVERIFIED = 'rtu';
 
     // At some stage metas have been renamed.
     public static $meta_fw_backward_compat = [
@@ -1562,16 +1570,30 @@ class Thread extends Model
     }
 
     /**
+     * Get ID of the mailbox the email has been fetched from.
+     */
+    public function getOrigMailboxId($conversation = null)
+    {
+        $orig_mailbox_id = $this->getMeta(self::META_ORIG_MAILBOX_ID);
+
+        if ($orig_mailbox_id) {
+            return $orig_mailbox_id;
+        }
+
+        if (!$conversation) {
+            $conversation = $this->conversation;
+        }
+
+        return $conversation->getOrigMailboxId();
+    }
+
+    /**
      * Fetch body via IMAP.
      */
     public function fetchBody()
     {
-        $mailbox = null;
-
-        // The conversation may has been moved from another mailbox.
-        if (!empty($this->conversation->meta['orig_mailbox_id'])) {
-            $mailbox = Mailbox::find($this->conversation->meta['orig_mailbox_id']);
-        }
+        // The conversation may has been moved from another mailbox or merged.
+        $mailbox = Mailbox::find($this->getOrigMailboxId());
 
         if (!$mailbox) {
             $mailbox = $this->conversation->mailbox;
@@ -1673,7 +1695,17 @@ class Thread extends Model
     // ("rtu" - Reply-To Unverified, see FetchEmails::SENDER_REPLY_TO).
     public function isReplyToUnverified()
     {
-        return (bool)$this->getMeta('rtu');
+        return (bool)$this->getMeta(self::META_REPLY_TO_UNVERIFIED);
+    }
+
+    /**
+     * The sender of the customer's message was not allowed to change the customer,
+     * CC or BCC of the conversation. Addresses of such a message must not be treated
+     * as addresses of conversation participants.
+     */
+    public function isFromRestrictedSender()
+    {
+        return $this->getMeta(self::META_KEEP_CUSTOMER) || $this->isReplyToUnverified();
     }
 
     // Used to highlight sender when From is different from Reply-To.

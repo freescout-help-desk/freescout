@@ -523,28 +523,36 @@ class Attachment extends Model
      */
     public static function deleteAttachments($attachments)
     {
-        if (!$attachments instanceof \Illuminate\Support\Collection) { 
+        if (!$attachments instanceof \Illuminate\Support\Collection) {
             $attachments = collect($attachments);
         }
 
-        foreach ($attachments as $attachment) {
-            if ($attachment->thread_id && $attachment->thread
-                && count($attachment->thread->attachments) <= 1
-            ) {
-                $attachment->thread->has_attachments = false;
-                $attachment->thread->save();
-                // Update conversation.
-                $conversation = $attachment->thread->conversation;
-                foreach ($conversation->threads as $thread) {
-                    if ($thread->has_attachments) {
-                        break 2;
-                    }
-                }
-                $conversation->has_attachments = false;
-                $conversation->save();
-            }
+        self::deleteForever($attachments);
+
+        $thread_ids = $attachments->pluck('thread_id')->filter()->unique()->all();
+        if (!$thread_ids) {
+            return;
         }
-        Attachment::deleteForever($attachments);
+
+        // Check what remains after the entire batch has been deleted.
+        $threads = Thread::whereIn('id', $thread_ids)
+            ->where('has_attachments', true)
+            ->doesntHave('attachments')
+            ->get();
+        foreach ($threads as $thread) {
+            $thread->has_attachments = false;
+            $thread->save();
+        }
+
+        $conversations = Conversation::whereIn('id', $threads->pluck('conversation_id')->unique()->all())
+            ->where('has_attachments', true)
+            ->whereDoesntHave('threads', function ($query) {
+                $query->where('has_attachments', true);
+            })->get();
+        foreach ($conversations as $conversation) {
+            $conversation->has_attachments = false;
+            $conversation->save();
+        }
     }
 
     /**
@@ -562,6 +570,10 @@ class Attachment extends Model
         $new_file_dir = null;
         $content_stream = '';
         $attachment_file = null;
+        // Size of the source file as it is stored right now. Read from the
+        // storage instead of using $this->size: the column can be stale for
+        // attachments stored before the size was read from the disk.
+        $source_size = self::sizeOnDisk($this->getStorageFilePath());
 
         try {
             if (\Helper::isLocalStorage()) {
@@ -594,11 +606,29 @@ class Attachment extends Model
                 throw new \Exception('Could not save attachment file: '.$file_info['file_path']);
             }
 
+            // A storage provider can report a successful write while storing
+            // fewer bytes than it was given. The copy is only usable when it
+            // holds what the source holds, so an incomplete copy is treated as
+            // a failure and removed below instead of being reported as saved.
+            $copied_size = self::sizeOnDisk($file_info['file_path']);
+
+            if ($source_size !== null && $copied_size !== $source_size) {
+                throw new \Exception(sprintf(
+                    'Attachment copy is incomplete: %s bytes stored, %s expected: %s',
+                    $copied_size === null ? 'unknown' : $copied_size,
+                    $source_size,
+                    $file_info['file_path']
+                ));
+            }
+
             $new_attachment->file_dir = $new_file_dir;
+            // Same as Attachment::create(): the recorded size is the size of
+            // the stored copy, not the size of the original record.
+            $new_attachment->size = $copied_size === null ? $this->size : $copied_size;
             $new_attachment->save();
 
             return $new_attachment;
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             \Helper::logException($e, '[Attachment::duplicate()]');
 
             // If the file could not be copied - delete the copy, but not the original file.
@@ -615,6 +645,60 @@ class Attachment extends Model
             if (is_resource($content_stream)) {
                 fclose($content_stream);
             }
+        }
+    }
+
+    /**
+     * Copy several sets of attachments before anything is sent. The copies are
+     * not bound to a thread yet. Returns null and removes the copies already
+     * made if any attachment can not be copied.
+     *
+     * @return array|null Under the same keys: lists of [original, copy].
+     */
+    public static function duplicateSets($sets)
+    {
+        $copies = [];
+        $copy_ids = [];
+        foreach ($sets as $key => $attachments) {
+            $copies[$key] = [];
+            foreach ($attachments as $attachment) {
+                try {
+                    $copy = $attachment->duplicate();
+                } catch (\Throwable $e) {
+                    \Helper::logException($e, '[Attachment::duplicateSets()]');
+                    $copy = null;
+                }
+                if (!$copy) {
+                    // One by one, so that a failure does not leave the other copies behind.
+                    foreach ($copy_ids as $copy_id) {
+                        try {
+                            self::deleteByIds([$copy_id]);
+                        } catch (\Throwable $e) {
+                            \Helper::logException($e, '[Attachment::duplicateSets()]');
+                        }
+                    }
+
+                    return null;
+                }
+                $copy_ids[] = $copy->id;
+                $copies[$key][] = [$attachment, $copy];
+            }
+        }
+
+        return $copies;
+    }
+
+    /**
+     * Size of a stored file, or null when the storage can not report it.
+     */
+    protected static function sizeOnDisk($file_path)
+    {
+        try {
+            $size = self::getDisk()->size($file_path);
+
+            return $size === false ? null : (int)$size;
+        } catch (\Exception $e) {
+            return null;
         }
     }
 

@@ -76,6 +76,17 @@ class Mail
     const SCAN_CHUNK_SIZE = 50;
 
     /**
+     * How many messages could have been deleted from the POP3 mailbox
+     * before the message without Message-ID since it has been fetched.
+     */
+    const POP3_MAX_NUMBER_SHIFT = 10000;
+
+    /**
+     * Error occurred during the last fetchMessage() call.
+     */
+    protected static $fetch_message_error = '';
+
+    /**
      * If reply is not extracted properly from the incoming email, add here a new separator.
      * Order is not important.
      * Idially separators must contain < or > to avoid false positives.
@@ -750,11 +761,16 @@ class Mail
                     continue;
                 }
                 if (strtolower($name) == $auto_header) {
+                    if ($auto_header == 'auto-submitted' && preg_match('/^no\s*([;(]|$)/i', $value)) {
+                        // "Auto-Submitted: no" means that the message was sent by a person (RFC 3834).
+                        continue;
+                    }
                     if (!$auto_header_value) {
                         return true;
                     } elseif (is_array($auto_header_value)) {
                         foreach ($auto_header_value as $auto_header_value_item) {
-                            if ($value == $auto_header_value_item) {
+                            // Some senders write "Precedence: Bulk".
+                            if (strtolower($value) == $auto_header_value_item) {
                                 return true;
                             }
                         }
@@ -973,10 +989,15 @@ class Mail
      * connection when fetching multiple messages from the same mailbox
      * (servers like Gmail limit the number of simultaneous connections).
      * The connection is not closed in this case, the caller has to close it.
+     *
+     * If null is returned, use getFetchMessageError() to check whether the message
+     * does not exist or it was not possible to find it because of an error.
      */
     public static function fetchMessage($mailbox, $message_id, $message_date = null, $client = null)
     {
         $no_charset = false;
+        $search_error = '';
+        self::$fetch_message_error = '';
 
         if (!$message_id) {
             return null;
@@ -992,6 +1013,7 @@ class Mail
             }
         } catch (\Exception $e) {
             \Helper::logException($e, '('.$mailbox->name.') Could not fetch specific message by Message-ID:');
+            self::$fetch_message_error = $e->getMessage() ?: get_class($e);
             return null;
         }
 
@@ -1045,6 +1067,12 @@ class Mail
                     }
                     $messages = $query->get();
                     $no_charset = true;
+                    $last_error = $client->getLastError();
+                }
+
+                // Search has been rejected by the server.
+                if (!count($messages) && $last_error) {
+                    $search_error = $last_error;
                 }
 
                 if (count($messages)) {
@@ -1059,15 +1087,35 @@ class Mail
 
             } catch (\Exception $e) {
                 \Helper::logException($e, '('.$mailbox->name.') Could not fetch specific message by Message-ID via IMAP:');
+                $search_error = $e->getMessage() ?: get_class($e);
             }
         }
 
-        return self::findMessageByHeaders($mailbox, $client, $imap_folders, $message_id, $message_date);
+        // findMessageByHeaders() resets the error if it is able to perform its own search.
+        self::$fetch_message_error = $search_error;
+
+        $message = self::findMessageByHeaders($mailbox, $client, $imap_folders, $message_id, $message_date);
+
+        if ($message) {
+            self::$fetch_message_error = '';
+        }
+
+        return $message;
+    }
+
+    /**
+     * Get the error because of which the last fetchMessage() call could not find the message.
+     * Empty string means that there were no errors.
+     */
+    public static function getFetchMessageError()
+    {
+        return self::$fetch_message_error;
     }
 
     /**
      * Check that the fetched IMAP message has the expected Message-ID.
-     * If the Message-ID of the fetched message can not be determined, the message is accepted.
+     * Messages without Message-ID are accepted only if the artificial Message-ID
+     * has been generated for this message.
      */
     public static function isSameMessageId($message, $message_id)
     {
@@ -1077,11 +1125,55 @@ class Mail
             return true;
         }
 
+        // Message without Message-ID is not the requested one.
+        // Accepting it may lead to showing or deleting a wrong email.
+        // if ($found_id === '') {
+        //     return true;
+        // }
         if ($found_id === '') {
-            return true;
+            return self::isMessageIdGeneratedFromBody($message, $message_id);
         }
 
         return $found_id === trim((string)$message_id, " \t\r\n<>");
+    }
+
+    /**
+     * Check if the artificial Message-ID has been generated for this message.
+     * Emails without Message-ID are imported with Message-ID generated
+     * from the body and UID of the message: see Query::populate().
+     */
+    public static function isMessageIdGeneratedFromBody($message, $message_id)
+    {
+        if (!preg_match('#^fs\-([a-f0-9]{32})@#', $message_id ?? '', $m)) {
+            return false;
+        }
+
+        try {
+            $raw_body = strval($message->getRawBody());
+            $uid = (int)$message->getUid();
+            $is_pop3 = $message->getClient()->getConnection() instanceof \Webklex\PHPIMAP\Connection\Protocols\PopProtocol;
+        } catch (\Throwable $e) {
+            return false;
+        }
+
+        // Hash the body once, as it may be large.
+        $body_hash = hash_init('md5');
+        hash_update($body_hash, $raw_body);
+
+        // In POP3 there are message numbers instead of UIDs, and they decrease
+        // when previous messages are deleted from the mailbox.
+        $max_uid = $is_pop3 ? $uid + self::POP3_MAX_NUMBER_SHIFT : $uid;
+
+        for ($i = $uid; $i <= $max_uid; $i++) {
+            $hash = hash_copy($body_hash);
+            hash_update($hash, (string)$i);
+
+            if (hash_final($hash) === $m[1]) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -1091,6 +1183,9 @@ class Mail
      * for example responds with "NO [UNAVAILABLE] UID SEARCH Backend error".
      * For those we fetch the headers of the messages received around the date of
      * the message and compare Message-IDs locally.
+     *
+     * Emails without Message-ID are imported with artificial Message-ID, so they
+     * are searched among the messages without Message-ID by comparing their bodies.
      */
     public static function findMessageByHeaders($mailbox, $client, $imap_folders, $message_id, $message_date)
     {
@@ -1106,6 +1201,7 @@ class Mail
         }
 
         $message_id = trim($message_id);
+        self::$fetch_message_error = '';
 
         // IMAP searches by INTERNALDATE which may differ from the date in the
         // headers, so if the message is not found on its own date, try the
@@ -1147,6 +1243,7 @@ class Mail
                     ) {
                         \Log::error('('.$mailbox->name.') MailHelper::findMessageByHeaders() - IMAP search rejected by the server'
                             .' in "'.$folder_name.'"; server response: '.$connection->getLastError());
+                        self::$fetch_message_error = $connection->getLastError();
                     }
 
                     if (count($uids) > $limit) {
@@ -1161,7 +1258,18 @@ class Mail
                         $headers = $connection->headers($uids_chunk);
 
                         foreach ($headers as $uid => $header) {
-                            if (self::getHeader($header, 'Message-ID') != $message_id) {
+                            $found_id = self::getHeader($header, 'Message-ID');
+
+                            if (!$found_id && self::isGeneratedMessageId($message_id)) {
+                                $found_message = $folder->query()->leaveUnread()->getMessageByUid($uid);
+
+                                if (self::isMessageIdGeneratedFromBody($found_message, $message_id)) {
+                                    return $found_message;
+                                }
+                                continue;
+                            }
+
+                            if ($found_id != $message_id) {
                                 continue;
                             }
 
@@ -1176,6 +1284,7 @@ class Mail
                 }
             } catch (\Exception $e) {
                 \Helper::logException($e, '('.$mailbox->name.') Could not find specific message by Message-ID in headers:');
+                self::$fetch_message_error = $e->getMessage() ?: get_class($e);
             }
         }
 
@@ -1461,10 +1570,7 @@ class Mail
   
         // Only one type of encoding should be used.
         preg_match_all("/(=\?[^\?]+\?[BQ]\?)([^\?]+)(\?=)/i", $subject, $m);
-        $encodings = $m[1] ?? [];
-        array_walk($encodings, function ($value) {
-            $value = strtolower($value);
-        });
+        $encodings = array_map('strtolower', $m[1] ?? []);
         $one_encoding = count(array_unique($encodings)) == 1;
 
         if ($one_encoding) {
@@ -1637,7 +1743,7 @@ class Mail
         }
 
         $raw_header = substr($content, 0, $header_end);
-        $raw_body = substr($content, strlen($raw_header)+8);
+        $raw_body = substr($content, $header_end + 4);
 
         //\Config::set('app.new_fetching_library', 'true');
 

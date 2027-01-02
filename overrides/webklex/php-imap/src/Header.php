@@ -587,12 +587,19 @@ class Header {
                 return mb_convert_encoding($str, $to, $from);
             }
         } catch (\Throwable $e) {
-            if (strstr($from, '-')) {
-                $from = str_replace('-', '', $from);
-                return $this->convertEncoding($str, $from, $to);
-            } else {
-                return $str;
+            // The string may contain bytes which do not exist in its charset,
+            // Helper::iconv() skips them. Try the charset name without dashes too.
+            // Do not call this method recursively: the name without dashes
+            // can be an alias of the encoding which has just failed.
+            foreach (array_unique([$from, str_replace('-', '', $from)]) as $charset) {
+                $result = \Helper::iconv($str, $charset, $to);
+                if ($result !== $str) {
+                    return $result;
+                }
             }
+
+            // iconv does not know some charsets (iso-2022-jp-ms).
+            return \Helper::mbConvertEncoding($str, $to, $from);
         }
     }
 

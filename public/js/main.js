@@ -978,12 +978,27 @@ function fsFixEditorCodeSaving($el)
 function permissionsInit()
 {
 	$(document).ready(function(){
+		// Access Settings inputs which are not disabled on the server side.
+		var access_inputs = $('input[name^="managers["]:not(:disabled)');
+		var user_inputs = $('input[name="users[]"]');
+
+		// Disable Access Settings of the users who are not selected.
+		var toggleAccessSettings = function() {
+			user_inputs.each(function() {
+				access_inputs.filter('[name^="managers['+this.value+']["]').prop('disabled', !this.checked);
+			});
+		};
+		user_inputs.on('change', toggleAccessSettings);
+		toggleAccessSettings();
+
 	    $('.sel-all').click(function(e) {
 			$("#permissions-fields input").prop('checked', true);
+			toggleAccessSettings();
 			e.preventDefault();
 		});
 		$('.sel-none').click(function(e) {
 			$("#permissions-fields input").prop('checked', false);
+			toggleAccessSettings();
 			e.preventDefault();
 		});
 	});
@@ -4515,16 +4530,13 @@ function polycastInit()
 		    	var active_folder = el_folders.children('li[data-folder_id="'+folder_id+'"]');
 		    	active_folder.addClass('active');
 
-		    	// Update number of active conversations in the page title
-		    	if (!getGlobalAttr('conversation_id')) {
-			    	var new_count = parseInt(active_folder.attr('data-active-count'));
-			    	if (!isNaN(new_count) && new_count > 0) {
-			    		new_count = '('+new_count+') ';
-			    	} else {
-			    		new_count = '';
-			    	}
-			    	document.title = new_count+document.title.replace(/^\(\d+\) /, "");
-			    }
+				// Keep the mobile folder heading and the page title in sync.
+				var new_count = parseInt(active_folder.attr('data-active-count'), 10);
+				var count_text = new_count > 0 ? '('+new_count+')' : '';
+				$('.sidebar-title-count').text(count_text ? ' '+count_text : '');
+				if (getGlobalAttr('folder_id')) {
+					document.title = (count_text ? count_text+' ' : '')+document.title.replace(/^\(\d+\) /, "");
+				}
 		    }
 
 		    // If there are no conversations selected refresh conversations table
@@ -4599,7 +4611,7 @@ function initConvListPolling()
 
 	    var channel = poly.subscribe('conv_list.'+folder_id);
 
-	    channel.on('App\\Events\\RealtimeConvList', function(data, event) {
+	    channel.on('App\\Events\\RealtimeConvList', function refreshConvList(data, event) {
 	        if (!data) {
 				return;
 		    }
@@ -4611,8 +4623,30 @@ function initConvListPolling()
 		    // Show conversations
 		    if (typeof(data.list_html) != "undefined" && data.list_html) {
 		    	
+				// A live update replaces the whole list with a fresh first page.
+				// If the initial AJAX request is still running, applying the update
+				// now would be wrong: its response would be appended below the live
+				// list (duplicated conversations), and there is no active item yet
+				// to preserve.
+				// So postpone the update until the initial request has finished,
+				// successfully or not (the "loaded" class is set in both cases).
+				// off() + one() keeps only the latest postponed update, which is
+				// enough because every update carries the complete list.
+				if (!conv_list.parent().hasClass('loaded')) {
+					conv_list.off('fs-conv-list-loaded.polling').one('fs-conv-list-loaded.polling', function() {
+						refreshConvList(data);
+					});
+					return;
+				}
+
 		    	var active_item = conv_list.children('li.active:first');
 		    	var active_id = active_item.attr('data-conv_id');
+		    	// There is no active item if the initial request has failed: live
+		    	// updates do not know which conversation is open, so take its ID
+		    	// from the column.
+		    	if (!active_id) {
+		    		active_id = $('#conv-list-col').attr('data-conversation_id');
+		    	}
 		    	var active_visible = active_item.length && convListItemVisible(active_item);
 
 		    	conv_list.html(data.list_html);
@@ -4787,7 +4821,10 @@ function convListLoad()
 {
 	var col = $('#conv-list-col');
 	var conv_list = $('#conv-list-col-items');
-	var button = $('.chats-load-more:first');
+	// Search inside this list only. The button also identifies the page being
+	// requested: it is used below to detect an outdated response.
+	// There is no button during the initial load.
+	var button = conv_list.find('.chats-load-more:first');
 
 	if (button.length) {
 		button.button('loading');
@@ -4805,6 +4842,16 @@ function convListLoad()
 		laroute.route('conversations.ajax'),
 		function(response) {
 			if (isAjaxSuccess(response)) {
+				// While this "load more" request was running, the list may have
+				// been replaced by a live update, or the same page may have been
+				// appended by another request (double click). In both cases the
+				// button which started the request is no longer in the list.
+				// Appending the response would leave gaps or duplicates and an
+				// extra button in the middle of the list, so ignore it.
+				if (button.length && !$.contains(conv_list[0], button[0])) {
+					return;
+				}
+
 				var first_load = !conv_list.children('.chat-item').length;
 
 				conv_list.append(response.html);
@@ -4820,15 +4867,43 @@ function convListLoad()
 				});
 
 				if (first_load) {
+					// Apply the live update postponed during the initial load, if any.
+					conv_list.trigger('fs-conv-list-loaded');
 					convListScrollToActive();
 				}
 
 				initConvListLoadMore();
 			} else {
 				showAjaxResult(response);
+				convListReleaseUpdates();
 			}
-		}, true
+		}, true,
+		// The request itself has failed (network error, timeout, HTTP error,
+		// invalid JSON). A custom callback replaces the default one of fsAjax(),
+		// so repeat what the default one does.
+		function() {
+			showFloatingAlert('error', Lang.get("messages.ajax_error"));
+			ajaxFinish();
+			convListReleaseUpdates();
+		}
 	);
+}
+
+// Called when a conversation list request fails. If it was the initial one,
+// stop postponing live updates: otherwise they would be ignored until the page
+// is reloaded and the list would stay empty.
+function convListReleaseUpdates()
+{
+	var conv_list = $('#conv-list-col-items');
+
+	// Already loaded: a "load more" request failed, nothing is postponed.
+	if (conv_list.parent().hasClass('loaded')) {
+		return;
+	}
+
+	conv_list.parent().addClass('loaded');
+	// Apply the postponed live update, if any. It also fills the list.
+	conv_list.trigger('fs-conv-list-loaded');
 }
 
 function convListItemVisible(item)

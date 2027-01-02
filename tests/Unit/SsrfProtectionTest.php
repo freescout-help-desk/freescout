@@ -41,6 +41,18 @@ class SsrfProtectionTest extends TestCase
             'localhost:7700' => '', // Host with port
             '[::1]:7700' => '', // IPv6 with port
 
+            '１２７.０.０.１' => '', // Fullwidth digits
+            '127。0。0。1' => '', // Ideographic full stops
+            '①②⑦.0.0.1' => '', // Circled digits
+            'ｌｏｃａｌｈｏｓｔ:7700' => '', // Fullwidth letters
+            "lo\u{AD}calhost" => '', // Soft hyphen
+            '１６９.２５４.１６９.２５４' => '', // The AWS Metadata
+            '０ｘ７ｆ００００01' => '',
+            'example.org／@127.0.0.1' => '', // Fullwidth slash
+
+            '127.0.0.1.' => '', // Trailing dot
+            'localhost.' => '',
+
             // Allowed.
             '2001:0db8:85a3:0000:0000:8a2e:0370:7334' => 'https://[2001:0db8:85a3:0000:0000:8a2e:0370:7334]',
             'example.org' => 'https://example.org',

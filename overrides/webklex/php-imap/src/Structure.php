@@ -23,6 +23,14 @@ use Webklex\PHPIMAP\Exceptions\MessageContentFetchingException;
  */
 class Structure {
 
+    // Each nesting level holds its own copies of the content below it, so
+    // memory usage grows with the depth. Deeper multiparts are not split.
+    const MAX_DEPTH = 20;
+
+    // Every part takes memory and may become an attachment.
+    // Parts above this limit are ignored.
+    const MAX_PARTS = 1000;
+
     /**
      * Raw structure
      *
@@ -55,6 +63,9 @@ class Structure {
      * @var array $config
      */
     protected $config = [];
+
+    // Number of parts found in the message so far, on all levels.
+    private $parts_count = 0;
 
     /**
      * Structure constructor.
@@ -99,11 +110,12 @@ class Structure {
      * Find all available headers and return the left over body segment
      * @var string $context
      * @var integer $part_number
+     * @var integer $depth
      *
      * @return Part[]
      * @throws InvalidMessageDateException
      */
-    private function parsePart(string $context, int $part_number = 0): array {
+    private function parsePart(string $context, int $part_number = 0, int $depth = 1): array {
         // Find the beginning of the empty line separating headers from the body.
         // A loop taking header lines off one by one copied the rest of the part
         // on every turn (quadratic time for a part with many header lines).
@@ -120,14 +132,18 @@ class Structure {
         $body = substr($body, 0, -2);
 
         $headers = new Header($headers);
-        if (($boundary = $headers->getBoundary()) !== null) {
+        if ($depth < self::MAX_DEPTH && ($boundary = $headers->getBoundary()) !== null) {
             //return $this->detectParts($boundary, $body, $part_number);
-            $parts = $this->detectParts($boundary, $body, $part_number);
+            $parts = $this->detectParts($boundary, $body, $part_number, $depth + 1);
 
             if (count($parts) > 1) {
                 return $parts;
             }
+            // The nested parts are not used.
+            $this->parts_count -= count($parts);
         }
+        $this->parts_count++;
+
         return [new Part($body, $headers, $part_number)];
     }
 
@@ -135,11 +151,12 @@ class Structure {
      * @param string $boundary
      * @param string $context
      * @param int $part_number
+     * @param int $depth
      *
      * @return array
      * @throws InvalidMessageDateException
      */
-    private function detectParts(string $boundary, string $context, int $part_number = 0): array {
+    private function detectParts(string $boundary, string $context, int $part_number = 0, int $depth = 1): array {
         // Below we get rid of exlode() as it consumes extra memory.
         // https://github.com/freescout-help-desk/freescout/issues/3956#issuecomment-2284592925
         //$base_parts = explode( $boundary, $context);
@@ -163,10 +180,15 @@ class Structure {
         }
         
         foreach ($positions as $pos_i => $pos) {
+            if ($this->parts_count >= self::MAX_PARTS) {
+                break;
+            }
+            // A negative length would make substr() return almost the whole
+            // rest of the message (e.g. if two boundaries are adjacent).
             if ($pos == 0) {
                 // First.
                 if (isset($positions[$pos_i+1])) {
-                    $ctx = substr($context, 0+2, $positions[$pos_i+1]-2);
+                    $ctx = substr($context, 0+2, max(0, $positions[$pos_i+1]-2));
                 } else {
                     // First and last.
                     $ctx = substr($context, 0+2);
@@ -175,13 +197,13 @@ class Structure {
                 // Last.
                 $ctx = substr($context, $pos+$boundary_len+2);
             } else {
-                $ctx = substr($context, $pos+$boundary_len+2, $positions[$pos_i+1]-$pos-$boundary_len-2);
+                $ctx = substr($context, $pos+$boundary_len+2, max(0, $positions[$pos_i+1]-$pos-$boundary_len-2));
             }
 
             //$ctx = substr($ctx, 2);
 
             if ($ctx !== "--" && $ctx != "" && $ctx != "\r\n") {
-                $parts = $this->parsePart($ctx, $part_number);
+                $parts = $this->parsePart($ctx, $part_number, $depth);
                 foreach ($parts as $part) {
                     $final_parts[] = $part;
                     $part_number = $part->part_number;
@@ -201,6 +223,8 @@ class Structure {
      * @throws InvalidMessageDateException
      */
     public function find_parts(): array {
+        $this->parts_count = 0;
+
         if($this->type === IMAP::MESSAGE_TYPE_MULTIPART) {
             if (($boundary = $this->header->getBoundary()) === null)  {
                 throw new MessageContentFetchingException("no content found", 0);

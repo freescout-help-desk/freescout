@@ -338,6 +338,11 @@ class Swift_Transport_EsmtpTransport extends Swift_Transport_AbstractSmtpTranspo
                 sprintf("EHLO %s\r\n", $this->domain), [250]
                 );
         } catch (Swift_TransportException $e) {
+            // Falling back to HELO would skip STARTTLS and send mail unencrypted.
+            if ($this->params['tls']) {
+                throw $e;
+            }
+
             return parent::doHeloCommand();
         }
 

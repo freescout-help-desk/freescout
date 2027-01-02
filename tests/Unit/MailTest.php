@@ -19,6 +19,18 @@ class MailTest extends TestCase
  // boundary="------------c141PQyZlgOaY0xUqE0ydJUA"', \MailHelper::getHeader($message, 'Content-Type'));
     }
 
+    public function testIsAutoResponder(): void
+    {
+        self::assertTrue(\MailHelper::isAutoResponder("Subject: Test\r\nAuto-Submitted: auto-replied\r\n"));
+        self::assertTrue(\MailHelper::isAutoResponder("Subject: Test\r\nPrecedence: bulk\r\n"));
+        self::assertTrue(\MailHelper::isAutoResponder("Subject: Test\r\nPrecedence: Bulk\r\n"));
+        // Sent by a person.
+        self::assertFalse(\MailHelper::isAutoResponder("Subject: Test\r\nAuto-Submitted: no\r\n"));
+        self::assertFalse(\MailHelper::isAutoResponder("Subject: Test\r\n"));
+        // Other headers are still checked.
+        self::assertTrue(\MailHelper::isAutoResponder("Auto-Submitted: No\r\nPrecedence: bulk\r\n"));
+    }
+
     public function testFitImages(): void
     {
         // Wide image is scaled down preserving aspect ratio.
@@ -55,5 +67,33 @@ class MailTest extends TestCase
         self::assertSame('Plain Name', \MailHelper::unquotePersonalName('Plain Name'));
         // An unbalanced quote is kept.
         self::assertSame('Foo "Bar', \MailHelper::unquotePersonalName('Foo "Bar'));
+    }
+
+    public function testParseEmlKeepsWholeBody(): void
+    {
+        $eml = "From: John <john@example.org>\r\n"
+            ."To: support@example.com\r\n"
+            ."Subject: Test\r\n"
+            ."Message-ID: <parse-eml-body@example.org>\r\n"
+            ."Content-Type: text/plain; charset=UTF-8\r\n"
+            ."\r\n"
+            ."ABCDEFGH";
+
+        $message = \MailHelper::parseEml($eml);
+
+        self::assertSame('ABCDEFGH', trim($message->getTextBody()));
+    }
+
+    public function testDecodeSubjectJoinsSplitPartsWithMixedCaseEncodingPrefix(): void
+    {
+        // "Re: aé test" split mid-character across two UTF-8 Base64 encoded-words.
+        self::assertSame(
+            'Re: aé test',
+            \MailHelper::decodeSubject('=?UTF-8?B?UmU6IGHD?= =?UTF-8?B?qSB0ZXN0?=')
+        );
+        self::assertSame(
+            'Re: aé test',
+            \MailHelper::decodeSubject('=?UTF-8?B?UmU6IGHD?= =?utf-8?b?qSB0ZXN0?=')
+        );
     }
 }

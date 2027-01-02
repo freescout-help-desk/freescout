@@ -1186,7 +1186,7 @@ class Helper
                 $key = hash('sha256', $password, true);
                 $encrypter = new \Illuminate\Encryption\Encrypter($key, 'AES-256-CBC');
                 // Decrypt.
-                $decrypted_value = $encrypter->decrypt($value);
+                $decrypted_value = $encrypter->decrypt($value, false);
 
                 // $decrypted = decrypt($value);
                 // if (is_array($decrypted)
@@ -2259,6 +2259,15 @@ class Helper
         return \DB::connection()->getPDO()->getAttribute(\PDO::ATTR_DRIVER_NAME) == 'pgsql';
     }
 
+    // Whether a query failed because of a unique index.
+    public static function isDuplicateEntryException($e)
+    {
+        // PostgreSQL has a separate SQLSTATE for unique violations.
+        // MySQL/MariaDB use 23000 for all integrity violations, so the error code 1062 is checked.
+        return $e->getCode() == '23505'
+            || \Str::startsWith($e->getMessage(), 'SQLSTATE[23000]: Integrity constraint violation: 1062 ');
+    }
+
     // Case insensitive LIKE for MySQL/MariaDB and PostgreSQL.
     public static function sqlLikeOperator()
     {
@@ -2485,7 +2494,9 @@ class Helper
         ];
         self::$last_remote_error = '';
 
-        if (!self::checkUrlHost($url, $throw_exception)) {
+        // Request the URL in the form in which it has been checked.
+        $url = self::checkUrlHost($url, $throw_exception);
+        if (!$url) {
             return '';
         }
 
@@ -2497,12 +2508,10 @@ class Helper
                     break;
                 }
 
-                if ($redirected_url != $url) {
-                    if (!self::checkUrlHost($redirected_url, $throw_exception)) {
-                        return '';
-                    }
+                $url = self::checkUrlHost($redirected_url, $throw_exception);
+                if (!$url) {
+                    return '';
                 }
-                $url = $redirected_url;
             }
         }
         return $url;
@@ -2533,7 +2542,16 @@ class Helper
      */
     public static function checkUrlHost($url, $throw_exception = false)
     {
-        $url = self::normalizeIPv6InUrl($url ?? '');
+        // Check exactly the host name which is going to be requested.
+        $ascii_url = self::convertUrlHostToAscii($url ?? '');
+        if ($ascii_url === false) {
+            self::$last_remote_error = 'URL contains an invalid host name';
+            if ($throw_exception) {
+                throw new \Exception(self::$last_remote_error, self::EXCEPTION_UNSAFE_URL);
+            }
+            return '';
+        }
+        $url = self::normalizeIPv6InUrl($ascii_url);
 
         $parts = parse_url($url);
 
@@ -2567,6 +2585,10 @@ class Helper
 
         $restricted_hosts = array_merge($restricted_hosts, self::$restricted_ssrf_hosts);
 
+        // Configured domains may contain Unicode characters.
+        $restricted_hosts = array_map([self::class, 'convertHostToAscii'], $restricted_hosts);
+        $host_white_list = array_map([self::class, 'convertHostToAscii'], $host_white_list);
+
         // IPv6 URLs look like http://[::1].
         // Remove square brackets from hosts (for IPv6 addresses).
         $host = str_replace(['[', ']'], '', $host);
@@ -2577,6 +2599,11 @@ class Helper
         }
 
         $hosts_to_check = [$host];
+
+        // A trailing dot does not change the meaning of the host name.
+        if (substr($host, -1) == '.') {
+            $hosts_to_check[] = rtrim($host, '.');
+        }
 
         // If this is hexadecimal representation of the IP address.
         $host_hex_to_ip = self::hexToIp($host);
@@ -2704,6 +2731,55 @@ class Helper
     public static function isValidIp($ip)
     {
         return filter_var($ip, FILTER_VALIDATE_IP);
+    }
+
+    /**
+     * cURL converts Unicode host names to ASCII before connecting, so for example
+     * fullwidth "１２７.０.０.１" means 127.0.0.1. Returns the host name in the same form.
+     */
+    public static function convertHostToAscii($host)
+    {
+        if (!preg_match('/[^\x00-\x7f]/', $host ?? '')) {
+            return $host;
+        }
+
+        $ascii = idn_to_ascii($host, IDNA_NONTRANSITIONAL_TO_ASCII, INTL_IDNA_VARIANT_UTS46);
+
+        return $ascii === false ? $host : $ascii;
+    }
+
+    /**
+     * Convert Unicode host name in the URL to ASCII.
+     * Returns false if the host name can not be safely converted.
+     */
+    public static function convertUrlHostToAscii($url)
+    {
+        // Scheme, authority, the rest.
+        if (!preg_match('~^([a-z][a-z0-9+.\-]*://)([^/?#]*)(.*)$~is', $url, $m)) {
+            return $url;
+        }
+        list(, $scheme, $authority, $rest) = $m;
+
+        if (!preg_match('/[^\x00-\x7f]/', $authority)) {
+            return $url;
+        }
+
+        // User info, host, port.
+        if (!preg_match('~^(.*@)?([^@:\[\]]*)(:\d*)?$~s', $authority, $m)) {
+            return false;
+        }
+        $host = self::convertHostToAscii($m[2]);
+
+        // Unicode characters may be converted into URL delimiters (fullwidth slash, etc).
+        if ($host !== $m[2] && !preg_match('/^[a-z0-9._\-]+$/iD', $host)) {
+            return false;
+        }
+        // Conversion failed.
+        if (preg_match('/[^\x00-\x7f]/', $host)) {
+            return false;
+        }
+
+        return $scheme.$m[1].$host.($m[3] ?? '').$rest;
     }
 
     // Normalize URLs with IPv6 addresses by adding brackets.
@@ -3859,5 +3935,27 @@ class Helper
             'initials' => mb_strtoupper($first.$second),
             'color'    => abs(crc32(mb_strtolower($email != '' ? $email : $name))) % 6,
         ];
+    }
+
+    /**
+     * Prevent spreadsheet applications from running a value as a formula.
+     */
+    public static function escapeFormula($value, $encoding)
+    {
+        $value = (string)$value;
+
+        // Drop characters the output encoding can't hold before checking,
+        // otherwise removing them later could expose a formula.
+        if ($encoding && $encoding != 'UTF-8') {
+            $converted = self::iconv($value, 'UTF-8', $encoding);
+            $value = self::iconv($converted, $encoding, 'UTF-8');
+        }
+
+        // Plain numbers such as -5 or +10 are not formulas.
+        if (!is_numeric($value) && preg_match('/^[=+\-@\t\r\n＝＋－＠]/u', $value)) {
+            $value = "'".$value;
+        }
+
+        return $value;
     }
 }

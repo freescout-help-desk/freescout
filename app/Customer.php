@@ -1295,11 +1295,9 @@ class Customer extends Model
             return $this->email;
         } elseif ($main_email = $this->getMainEmail()) {
             return $main_email;
-        } elseif ($phones = $this->getPhones() && !empty($phones[0]['value'])) {
-            return $phones[0]['value'];
         }
 
-        return '';
+        return $this->getMainPhoneNumber();
     }
 
     public function getPhotoUrl($default_if_empty = true)
@@ -1780,6 +1778,24 @@ class Customer extends Model
 
             return $channel_id;
         }
+    }
+
+    /**
+     * Get the channel ID to send replies in the conversation to.
+     *
+     * The channel ID of the conversation is used only if it still belongs
+     * to the customer (the customer of the conversation could have been changed),
+     * otherwise the latest added channel ID of the customer is returned.
+     */
+    public function getConversationChannelId($conversation)
+    {
+        $channel_id = (string)$conversation->channel_id;
+
+        if ($channel_id === '' || !in_array($channel_id, array_map('strval', $this->getChannelIds($conversation->channel)), true)) {
+            $channel_id = $this->getChannelId($conversation->channel);
+        }
+
+        return $channel_id;
     }
 
     /**

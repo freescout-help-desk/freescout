@@ -217,6 +217,11 @@ class Conversation extends Model
     const CHATS_LIST_SIZE = 50;
 
     /**
+     * Meta: mailbox in which the conversation has been created.
+     */
+    const META_ORIG_MAILBOX_ID = 'omid';
+
+    /**
      * Cache of the conversations starred by user.
      *
      * @var array
@@ -1114,9 +1119,9 @@ class Conversation extends Model
     {
         $conversation = null;
 
-        if ($folder_id) {
-            $folder = Folder::find($folder_id);
-        } else {
+        $folder = $folder_id ? Folder::find($folder_id) : null;
+        // The folder ID comes from the request.
+        if (!$folder || (\Auth::user() && !\Auth::user()->can('view', $folder))) {
             $folder = $this->folder;
         }
         //$query = self::where('folder_id', $folder->id)->where('id', '<>', $this->id);
@@ -1133,28 +1138,32 @@ class Conversation extends Model
 
         $order_bys = $folder->getOrderByArray();
 
+        // Position of this conversation in the folder.
+        $position = [];
+        $attributes = $this->getAttributes();
+        foreach ($order_bys as $order_by) {
+            foreach ($order_by as $field => $sort_order) {
+                $column = preg_replace('/^conversations\./', '', $field);
+                // Modules may sort by columns which conversation does not have.
+                if (!array_key_exists($column, $attributes)) {
+                    continue;
+                }
+                $field_value = $this->$column;
+                if ($column == 'status' && $status !== null) {
+                    $field_value = $status;
+                }
+                $position[] = ['conversations.'.$column, $field_value, $sort_order];
+            }
+        }
+        // Conversations may have equal dates, for example when closed in bulk.
+        if (Folder::canOrderById($query)) {
+            $position[] = ['conversations.id', $this->id, $folder->getIdSortOrder($order_bys)];
+        }
+
         // Next.
         if ($mode != 'prev') {
             // Try to get next conversation
-            $query_next = clone $query;
-            foreach ($order_bys as $order_by) {
-                foreach ($order_by as $field => $sort_order) {
-                    if (!$this->$field) {
-                        continue;
-                    }
-                    $field_value = $this->$field;
-                    if ($field == 'status' && $status !== null) {
-                        $field_value = $status;
-                    }
-                    if ($sort_order == 'asc') {
-                        $query_next->where($field, '>=', $field_value);
-                    } else {
-                        $query_next->where($field, '<=', $field_value);
-                    }
-                    $query_next->orderBy($field, $sort_order);
-                }
-            }
-            $conversation = $query_next->first();
+            $conversation = self::queryAfterPosition(clone $query, $position)->first();
         }
 
         // https://github.com/freescout-helpdesk/freescout/issues/3486
@@ -1162,27 +1171,65 @@ class Conversation extends Model
             return $conversation;
         }
 
-        // Prev.
-        $query_prev = $query;
-        foreach ($order_bys as $order_by) {
-            foreach ($order_by as $field => $sort_order) {
-                if (!$this->$field) {
-                    continue;
-                }
-                $field_value = $this->$field;
-                if ($field == 'status' && $status !== null) {
-                    $field_value = $status;
-                }
-                if ($sort_order == 'asc') {
-                    $query_prev->where($field, '<=', $field_value);
-                } else {
-                    $query_prev->where($field, '>=', $field_value);
-                }
-                $query_prev->orderBy($field, $sort_order == 'asc' ? 'desc' : 'asc');
-            }
+        // Prev: same as next, but in the reverse order.
+        foreach ($position as $i => $item) {
+            $position[$i][2] = $item[2] == 'asc' ? 'desc' : 'asc';
         }
 
-        return $query_prev->first();
+        return self::queryAfterPosition($query, $position)->first();
+    }
+
+    /**
+     * Get conversations going after the specified position, the closest one first.
+     * Next field is compared only if all the previous fields are equal, as in ORDER BY.
+     *
+     * @param array $position List of [field, value, sort order].
+     */
+    protected static function queryAfterPosition($query, $position)
+    {
+        // NULL is the smallest value in MySQL and the largest one in PostgreSQL.
+        $is_pgsql = \Helper::isPgSql();
+
+        $query->where(function ($query) use ($position, $is_pgsql) {
+            // Matches nothing if there is nothing after the position.
+            $query->whereRaw('1 = 0');
+
+            foreach ($position as $i => $item) {
+                list($field, $value, $sort_order) = $item;
+                $nulls_last = (($sort_order == 'asc') == $is_pgsql);
+
+                // Nothing goes after NULL if NULLs are at the end.
+                if ($value === null && $nulls_last) {
+                    continue;
+                }
+
+                $query->orWhere(function ($query) use ($position, $i, $field, $value, $sort_order, $nulls_last) {
+                    foreach (array_slice($position, 0, $i) as $prev_item) {
+                        if ($prev_item[1] === null) {
+                            $query->whereNull($prev_item[0]);
+                        } else {
+                            $query->where($prev_item[0], $prev_item[1]);
+                        }
+                    }
+                    if ($value === null) {
+                        $query->whereNotNull($field);
+                        return;
+                    }
+                    $query->where(function ($query) use ($field, $value, $sort_order, $nulls_last) {
+                        $query->where($field, $sort_order == 'asc' ? '>' : '<', $value);
+                        if ($nulls_last) {
+                            $query->orWhereNull($field);
+                        }
+                    });
+                });
+            }
+        });
+
+        foreach ($position as $item) {
+            $query->orderBy($item[0], $item[2]);
+        }
+
+        return $query;
     }
 
     /**
@@ -1562,6 +1609,85 @@ class Conversation extends Model
     }
 
     /**
+     * Check if the email address is on a trusted internal domain (APP_TRUSTED_REPLY_DOMAINS)
+     * and someone on the customer side of the conversation has an address on the same domain:
+     * the customer, the customer's emails or addresses mentioned in customer's emails
+     * (From, To, Cc, Bcc), except for the mailbox's own addresses.
+     *
+     * It is used for replies from members of a group (Google Group, distribution list)
+     * the customer wrote to: such members are not listed in the conversation directly
+     * and the group membership can not be checked. A conversation found this way must
+     * not change its customer or CC.
+     * https://github.com/freescout-help-desk/freescout/issues/5898
+     *
+     * @param Conversation $conversation
+     * @param string       $email
+     * @param array        $own_emails  Mailbox email and aliases
+     *
+     * @return bool
+     */
+    public static function isConversationColleague($conversation, $email, $own_emails = [])
+    {
+        $email = Email::sanitizeEmail($email);
+
+        if (!$conversation || !$email || !strstr($email, '@')) {
+            return false;
+        }
+
+        $domain = strtolower(substr(strrchr($email, '@'), 1));
+        $trusted_domains = array_map('strtolower', (array)config('app.trusted_reply_domains'));
+        if (!$domain || !in_array($domain, $trusted_domains)) {
+            return false;
+        }
+
+        $own_emails = array_map('strtolower', array_filter(array_map([Email::class, 'sanitizeEmail'], (array)$own_emails)));
+
+        $emails = array_merge(
+            [$conversation->customer_email],
+            $conversation->getCcArray(),
+            $conversation->getBccArray()
+        );
+
+        if ($conversation->customer_id) {
+            $emails = array_merge(
+                $emails,
+                Email::where('customer_id', $conversation->customer_id)->pluck('email')->toArray()
+            );
+        }
+
+        $threads = Thread::select(['id', 'from', 'to', 'cc', 'bcc', 'meta'])
+            ->where('conversation_id', $conversation->id)
+            ->where('type', Thread::TYPE_CUSTOMER)
+            ->where('state', Thread::STATE_PUBLISHED)
+            ->get();
+
+        foreach ($threads as $thread) {
+            if ($thread->isFromRestrictedSender()) {
+                continue;
+            }
+            $emails = array_merge(
+                $emails,
+                [$thread->from],
+                (array)$thread->getTo(),
+                (array)$thread->getCc(),
+                (array)$thread->getBcc()
+            );
+        }
+
+        foreach ($emails as $value) {
+            $value = strtolower((string)Email::sanitizeEmail($value));
+            if (!$value || in_array($value, $own_emails) || !strstr($value, '@')) {
+                continue;
+            }
+            if (strtolower(substr(strrchr($value, '@'), 1)) === $domain) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Get query to fetch conversations by folder.
      */
     public static function getQueryByFolder($folder, $user_id)
@@ -1758,8 +1884,8 @@ class Conversation extends Model
         }
 
         // Remember original mailbox ID and do not overwrite it when moving again.
-        if (!$this->getMeta('orig_mailbox_id')) {
-            $this->setMeta('orig_mailbox_id', $this->mailbox_id);
+        if (!$this->getMeta(self::META_ORIG_MAILBOX_ID)) {
+            $this->setMeta(self::META_ORIG_MAILBOX_ID, $this->mailbox_id);
         }
         // We don't know how to replace $this->mailbox object.
         $this->mailbox_id = $mailbox->id;
@@ -1849,6 +1975,13 @@ class Conversation extends Model
             ) {
                 $moved_threads_count++;
             }
+            // Remember the mailbox the email has been fetched from.
+            if ($thread->isCustomerMessage()) {
+                $orig_mailbox_id = $thread->getOrigMailboxId($second_conversation);
+                if ($orig_mailbox_id != $this->getOrigMailboxId()) {
+                    $thread->setMeta(Thread::META_ORIG_MAILBOX_ID, $orig_mailbox_id);
+                }
+            }
             $thread->conversation_id = $this->id;
             $thread->setMeta(Thread::META_PREV_CONVERSATION, $second_conversation->id);
             $thread->save();
@@ -1913,6 +2046,21 @@ class Conversation extends Model
                 $second_conversation->unstar($folder->user);
             }
         }
+
+        // Move followers.
+        $this->load('followers');
+        foreach ($second_conversation->followers as $follower) {
+            // Assignee does not follow the conversation, see setUser().
+            if ($follower->user_id != $this->user_id && !$this->isUserFollowing($follower->user_id)) {
+                $moved_follower = $follower->replicate();
+                $moved_follower->conversation_id = $this->id;
+                $moved_follower->save();
+            }
+            $follower->delete();
+        }
+
+        // Draft replies have been moved along with other threads.
+        $this->maybeAddToDrafts();
 
         // Delete old conversation.
         $second_conversation->deleteToFolder($user);
@@ -2173,6 +2321,19 @@ class Conversation extends Model
         }
 
         return false;
+    }
+
+    /**
+     * Add conversation to drafts folder if there are draft threads in conversation.
+     */
+    public function maybeAddToDrafts()
+    {
+        $has_drafts = Thread::where('conversation_id', $this->id)
+                        ->where('state', Thread::STATE_DRAFT)
+                        ->exists();
+        if ($has_drafts) {
+            $this->addToFolder(Folder::TYPE_DRAFTS);
+        }
     }
 
     /**
@@ -2634,6 +2795,33 @@ class Conversation extends Model
 
     public function forward($user, $body, $to = '', $data = [], $include_attachments = false)
     {
+        // Copy the attachments before anything is saved or sent. Conversations
+        // can be deleted along with attachments, so files are not shared.
+        $attachment_copies = [];
+        if ($include_attachments) {
+            $attachment_sets = [];
+            foreach ($this->getReplies() as $reply_thread) {
+                $attachment_sets[] = $reply_thread->attachments->filter(function ($attachment) {
+                    try {
+                        if ($attachment->fileExists()) {
+                            return true;
+                        }
+                    } catch (\Throwable $e) {
+                        // The storage can not be checked, let copying fail on it.
+                        return true;
+                    }
+                    // The file is already lost, it should not block forwarding.
+                    \Log::error('[Conversation::forward()] Attachment file is missing, skipped. Attachment ID: '.$attachment->id);
+
+                    return false;
+                });
+            }
+            $attachment_copies = Attachment::duplicateSets($attachment_sets);
+            if ($attachment_copies === null) {
+                return false;
+            }
+        }
+
         // Create thread
         $thread = Thread::create($this, $data['type'] ?? Thread::TYPE_NOTE, $body, $data, false);
         $thread->source_via = Thread::PERSON_USER;
@@ -2692,35 +2880,21 @@ class Conversation extends Model
         $forwarded_thread->save();
 
         // Add attachments if needed.
-        if ($include_attachments) {
-
-            $replies = $this->getReplies();
-
-            $has_attachments = false;
-            foreach ($replies as $reply_thread) {
-                
-                $thread_has_attachments = false;
-                foreach ($reply_thread->attachments as $attachment) {
-                    // We need to copy attachment file, because conversations
-                    // can be deleted along with attachments.
-                    try {
-                        if ($attachment->duplicate($forwarded_thread->id)) {
-                            $has_attachments = true;
-                            $thread_has_attachments = true;
-                        }
-                    } catch (\Exception $e) {
-                        \Helper::logException($e);
-                    }
+        $has_attachments = false;
+        foreach ($attachment_copies as $copies) {
+            foreach ($copies as list($attachment, $copy)) {
+                $copy->thread_id = $forwarded_thread->id;
+                if (!$copy->save()) {
+                    throw new \Exception('Could not attach file: '.$copy->file_name);
                 }
-                if ($thread_has_attachments) {
-                    $forwarded_thread->has_attachments = true;
-                    $forwarded_thread->save();
-                }
+                $has_attachments = true;
             }
-            if ($has_attachments) {
-                $forwarded_conversation->has_attachments = true;
-                $forwarded_conversation->save();
-            }
+        }
+        if ($has_attachments) {
+            $forwarded_thread->has_attachments = true;
+            $forwarded_thread->save();
+            $forwarded_conversation->has_attachments = true;
+            $forwarded_conversation->save();
         }
 
         // Update folders counters
@@ -3166,6 +3340,14 @@ class Conversation extends Model
         }
     }
 
+    /**
+     * Get ID of the mailbox in which the conversation has been created.
+     */
+    public function getOrigMailboxId()
+    {
+        return $this->getMeta(self::META_ORIG_MAILBOX_ID) ?: $this->mailbox_id;
+    }
+
     public static function updatePreview($conversation_id)
     {
         // Get last suitable thread.
@@ -3219,7 +3401,7 @@ class Conversation extends Model
     public static function getConvList($user, $folder, $offset = 0)
     {
         $query_conversations = Conversation::getConvListQuery($user, $folder);
-        $folder->queryAddOrderBy($query_conversations);
+        $folder->queryAddOrderBy($query_conversations, true);
 
         // Not using standard pagination allow to avoid extra count() SQL query.
         $conversations = $query_conversations

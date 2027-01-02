@@ -107,9 +107,16 @@ class Kernel extends ConsoleKernel
             . ' --identifier='.$fetch_command_identifier
             . ' --unseen='.$fetch_unseen;
 
+        // schedule() is also executed inside every command started by the scheduler,
+        // including freescout:fetch-emails itself. Only the scheduler may kill fetch
+        // commands and store the mutex name: the mutex name contains the path to the PHP
+        // binary, which in a command started via web cron may differ from the one
+        // the scheduler sees.
+        // https://github.com/freescout-help-desk/freescout/issues/6040
+        $is_scheduler = in_array('schedule:run', $_SERVER['argv'] ?? []) || \Helper::isRoute('system.cron');
+
         // Kill fetch commands running for too long.
-        // In shedule:run this code is executed every time $schedule->command() in this function is executed.
-        if (function_exists('shell_exec')) {
+        if ($is_scheduler && function_exists('shell_exec')) {
             $fetch_command_pids = \Helper::getRunningProcesses($fetch_command_identifier);
 
             // The name of the command here must be exactly the same as below!
@@ -185,7 +192,9 @@ class Kernel extends ConsoleKernel
                 $fetch_command->everyMinute();
                 break;
         }
-        \Cache::put('fetch_mutex_name', $fetch_command->mutexName(), (int)config('app.fetch_max_execution_time'));
+        if ($is_scheduler) {
+            \Cache::put('fetch_mutex_name', $fetch_command->mutexName(), (int)config('app.fetch_max_execution_time'));
+        }
 
         $schedule = \Eventy::filter('schedule', $schedule);
 

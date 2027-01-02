@@ -189,12 +189,9 @@ class Mailbox extends Model
             return '';
         }
 
-        try {
-            return decrypt($value);
-        } catch (\Exception $e) {
-            // do nothing if decrypt wasn't succefull
-            return '';
-        }
+        // Returns an empty string if decryption fails.
+        // Does not unserialize objects.
+        return \Helper::decrypt($value);
     }
 
     /**
@@ -218,12 +215,9 @@ class Mailbox extends Model
             return '';
         }
 
-        try {
-            return decrypt($value);
-        } catch (\Exception $e) {
-            // do nothing if decrypt wasn't succefull
-            return '';
-        }
+        // Returns an empty string if decryption fails.
+        // Does not unserialize objects.
+        return \Helper::decrypt($value);
     }
 
     /**

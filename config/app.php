@@ -18,7 +18,7 @@ return [
     | or any other location as required by the application or its packages.
     */
 
-    'version' => '1.8.257',
+    'version' => '1.8.258',
 
     /*
     |--------------------------------------------------------------------------
@@ -309,6 +309,15 @@ return [
     'customer_allowed_mime_types'    => env('APP_CUSTOMER_ALLOWED_MIME_TYPES') 
                                 ? explode(',', env('APP_CUSTOMER_ALLOWED_MIME_TYPES'))
                                 : ['image/jpg', 'image/jpeg', 'image/png', 'image/gif', 'image/bmp', 'image/x-ms-bmp', 'image/webp', 'audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/ogg', 'audio/x-ms-wma', 'application/pdf', 'text/plain', 'text/csv', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Max size in bytes of a single file uploaded by a customer (10 MB by default).
+    | Set CUSTOMER_MAX_UPLOAD_FILE_SIZE=0 to disable the limit. PHP
+    | upload_max_filesize and post_max_size still apply.
+    |-------------------------------------------------------------------------
+    */
+    'customer_max_upload_file_size'    => env('CUSTOMER_MAX_UPLOAD_FILE_SIZE', 10 * 1024 * 1024),
 
     /*
     |--------------------------------------------------------------------------

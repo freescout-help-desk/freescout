@@ -567,6 +567,20 @@ class User extends Authenticatable
     }
 
     /**
+     * Check if the user can grant or revoke a mailbox access permission
+     * to other users. Non-admins can manage only permissions they hold.
+     */
+    public function canGrantMailboxPermission($mailbox_id, $perm)
+    {
+        // "Edit Mailbox" already allows to change the email signature.
+        if ($perm == Mailbox::ACCESS_PERM_SIGNATURE) {
+            $perm = [Mailbox::ACCESS_PERM_SIGNATURE, Mailbox::ACCESS_PERM_EDIT];
+        }
+
+        return $this->hasManageMailboxPermission($mailbox_id, $perm);
+    }
+
+    /**
      * Generate random password for the user.
      *
      * @param int $length

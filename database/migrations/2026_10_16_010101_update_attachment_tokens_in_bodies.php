@@ -17,6 +17,9 @@ class UpdateAttachmentTokensInBodies extends Migration
 
     const CHUNK = 500;
 
+    // Attachment::TOKEN_TYPE_SHA256
+    const TOKEN_TYPE_SHA256 = 3;
+
     /**
      * Run the migrations.
      *
@@ -79,18 +82,25 @@ class UpdateAttachmentTokensInBodies extends Migration
                 ->keyBy('id');
 
             foreach ($rows as $row) {
-                $value = preg_replace_callback(self::URL_REGEX, function ($m) use ($attachments) {
+                $updated_ids = [];
+                $value = preg_replace_callback(self::URL_REGEX, function ($m) use ($attachments, &$updated_ids) {
                     $attachment = $attachments[(int)$m[2]] ?? null;
                     if (!$attachment) {
                         return $m[0];
                     }
-                    // Same as Attachment::getToken().
+                    $updated_ids[$attachment->id] = $attachment->id;
+
+                    // Same as Attachment::getToken() for TOKEN_TYPE_SHA256.
                     $token = hash_hmac('sha256', $attachment->id.$attachment->size.$attachment->file_name, config('app.key'));
 
                     return $m[1].$m[2].$m[3].$token;
                 }, (string)$row->$field);
 
                 if ($value !== (string)$row->$field) {
+                    // The new token is accepted only with this token type.
+                    \DB::table('attachments')
+                        ->whereIn('id', array_values($updated_ids))
+                        ->update(['token_type' => self::TOKEN_TYPE_SHA256]);
                     \DB::table($table)
                         ->where('id', $row->id)
                         ->update([$field => $value]);

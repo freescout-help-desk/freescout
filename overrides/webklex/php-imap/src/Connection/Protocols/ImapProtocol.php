@@ -56,6 +56,11 @@ class ImapProtocol extends Protocol {
     public static $last_error = '';
 
     /**
+     * Whether the server supports UID EXPUNGE command (null - not checked yet).
+     */
+    protected $uidplus_supported = null;
+
+    /**
      * Set when a read from the stream failed (timeout / connection dropped).
      * Once the stream is in this state any further request would just wait for
      * another full socket timeout, so connected() and logout() do not talk to it.
@@ -1216,11 +1221,36 @@ class ImapProtocol extends Protocol {
     /**
      * Apply session saved changes to the server
      *
+     * EXPUNGE removes all the messages having \Deleted flag in the folder, including
+     * those which have been marked as deleted in other mail clients. If $uid is passed,
+     * only this message is removed. If the server does not support UIDPLUS extension
+     * (RFC 4315), there is no other way than to use plain EXPUNGE.
+     * @param int|null $uid
+     *
      * @return bool success
      * @throws RuntimeException
      */
-    public function expunge(): bool {
+    public function expunge($uid = null): bool {
+        if ($uid && $this->isUidplusSupported()) {
+            return (bool)$this->requestAndResponse('UID EXPUNGE', [(int)$uid]);
+        }
+
         return (bool)$this->requestAndResponse('EXPUNGE');
+    }
+
+    /**
+     * Check if the server supports UIDPLUS extension
+     *
+     * @return bool
+     * @throws RuntimeException
+     */
+    public function isUidplusSupported(): bool {
+        if ($this->uidplus_supported === null) {
+            $capabilities = array_map('strtoupper', array_filter($this->getCapabilities(), 'is_string'));
+            $this->uidplus_supported = in_array('UIDPLUS', $capabilities);
+        }
+
+        return $this->uidplus_supported;
     }
 
     /**
