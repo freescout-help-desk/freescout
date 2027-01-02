@@ -594,6 +594,13 @@ class CustomersController extends Controller
             return redirect()->back()->with('error', __('Cannot merge the same customer'));
         }
 
+        // Viewing $customer2 is not enough: merging moves all of its data and deletes it.
+        if (!auth()->user()->can('access_conversations', $customer2)) {
+            return redirect()->back()->with('flash_error', __(':customer cannot be merged, as this customer also has conversations you do not have access to. Please ask an administrator to merge these customers.', [
+                'customer' => $customer2->getFullName(true),
+            ]));
+        }
+
         $customer->mergeWith($customer2/*, $request->keep_attributes ?? []*/);
 
         \Session::flash('flash_success_floating', __('Customers merged successfully'));

@@ -121,14 +121,6 @@ class ConversationPolicy
 
     public function checkIsOnlyAssigned($conversation, $user)
     {
-        // Maybe user can see only assigned conversations.
-        if (!$conversation->isAssignedToUser($user)
-            && $conversation->created_by_user_id != $user->id
-            && $user->canSeeOnlyAssignedConversations()
-        ) {
-            return false;
-        } else {
-            return true;
-        }
+        return $user->checkIsOnlyAssignedCondition($conversation);
     }
 }

@@ -1536,6 +1536,25 @@ class User extends Authenticatable
         return !$this->isAdmin() && $this->hasManageMailboxPermission(0, Mailbox::ACCESS_PERM_ASSIGNED);
     }
 
+    /**
+     * Check if the "only assigned conversations" restriction lets the user access the conversation.
+     * Mailbox access is not checked here.
+     *
+     * @param \App\Conversation $conversation
+     *
+     * @return bool
+     */
+    public function checkIsOnlyAssignedCondition($conversation)
+    {
+        if (!$this->canSeeOnlyAssignedConversations()) {
+            return true;
+        }
+
+        // Conversations created by the user are always accessible.
+        return $conversation->isAssignedToUser($this)
+            || $conversation->created_by_user_id == $this->id;
+    }
+
     public function deleteUser($auth_user, $assign_user)
     {
         // We have to process conversations one by one to move them to Unassigned folder,
