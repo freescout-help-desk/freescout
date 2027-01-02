@@ -562,20 +562,23 @@ class Attachment extends Model
      */
     public function duplicate($thread_id = null)
     {
-        if (!$this->fileExists()) {
-            return null;
-        }
-
         $new_attachment = null;
         $new_file_dir = null;
         $content_stream = '';
         $attachment_file = null;
-        // Size of the source file as it is stored right now. Read from the
-        // storage instead of using $this->size: the column can be stale for
-        // attachments stored before the size was read from the disk.
-        $source_size = self::sizeOnDisk($this->getStorageFilePath());
 
         try {
+            // Inside the try block: a remote storage can throw an exception
+            // when checking the file, and a missing file has to be logged.
+            if (!$this->fileExists()) {
+                throw new \Exception('Attachment file not found: '.$this->getStorageFilePath());
+            }
+
+            // Size of the source file as it is stored right now. Read from the
+            // storage instead of using $this->size: the column can be stale for
+            // attachments stored before the size was read from the disk.
+            $source_size = self::sizeOnDisk($this->getStorageFilePath());
+
             if (\Helper::isLocalStorage()) {
                 $attachment_file = new \Illuminate\Http\UploadedFile(
                     $this->getLocalFilePath(), $this->file_name,
