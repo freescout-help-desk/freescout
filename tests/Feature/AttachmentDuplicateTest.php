@@ -6,6 +6,7 @@ use App\Attachment;
 use App\User;
 use Illuminate\Filesystem\FilesystemAdapter;
 use League\Flysystem\Filesystem;
+use Tests\Fixtures\FailingExistsLocalAdapter;
 use Tests\Fixtures\TruncatingLocalAdapter;
 use Tests\TestCase;
 
@@ -81,13 +82,53 @@ class AttachmentDuplicateTest extends TestCase
         $this->assertSame($attachment->getFileContents(), $copy->getFileContents());
     }
 
+    /**
+     * A missing source file can not be copied. It is logged
+     * and no attachment record is created for the copy.
+     */
+    public function test_duplicate_returns_null_when_the_source_file_is_missing()
+    {
+        $attachment = $this->createAttachment();
+        \Storage::disk(Attachment::getDiskName())->delete($attachment->getStorageFilePath());
+
+        \Log::spy();
+
+        $count_before = Attachment::count();
+
+        $this->assertNull($attachment->duplicate());
+        $this->assertSame($count_before, Attachment::count());
+        \Log::shouldHaveReceived('error')->with(\Mockery::pattern('/Attachment file not found/'));
+    }
+
+    /**
+     * A remote storage can throw an exception when checking if the source
+     * file exists. duplicate() reports failures by returning null, so the
+     * exception must not escape it.
+     */
+    public function test_duplicate_returns_null_when_the_storage_can_not_check_the_source_file()
+    {
+        $attachment = $this->createAttachment();
+
+        $this->useDisk(FailingExistsLocalAdapter::class);
+
+        $count_before = Attachment::count();
+
+        $this->assertNull($attachment->duplicate());
+        $this->assertSame($count_before, Attachment::count());
+    }
+
     private function useTruncatingDisk()
+    {
+        $this->useDisk(TruncatingLocalAdapter::class);
+    }
+
+    private function useDisk($adapter_class)
     {
         // Keep the root of the faked disk, so the source file stays readable.
         $root = \Storage::disk(Attachment::DISK)->getDriver()->getAdapter()->getPathPrefix();
 
         \Storage::set(Attachment::DISK, new FilesystemAdapter(
-            new Filesystem(new TruncatingLocalAdapter($root))
+            new Filesystem(new $adapter_class($root))
         ));
     }
 }
