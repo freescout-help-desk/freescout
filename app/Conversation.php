@@ -1885,7 +1885,7 @@ class Conversation extends Model
 
         // Remember original mailbox ID and do not overwrite it when moving again.
         if (!$this->getMeta(self::META_ORIG_MAILBOX_ID)) {
-            $this->setMeta(self::META_ORIG_MAILBOX_ID, $this->mailbox_id);
+            $this->setMeta(self::META_ORIG_MAILBOX_ID, $this->getOrigMailboxId());
         }
         // We don't know how to replace $this->mailbox object.
         $this->mailbox_id = $mailbox->id;
@@ -3361,7 +3361,10 @@ class Conversation extends Model
      */
     public function getOrigMailboxId()
     {
-        return $this->getMeta(self::META_ORIG_MAILBOX_ID) ?: $this->mailbox_id;
+        return $this->getMeta(self::META_ORIG_MAILBOX_ID)
+            // Conversations moved before 1.8.258.
+            ?: $this->getMeta('orig_mailbox_id')
+            ?: $this->mailbox_id;
     }
 
     public static function updatePreview($conversation_id)
