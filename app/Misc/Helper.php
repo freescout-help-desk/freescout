@@ -1141,7 +1141,11 @@ class Helper
         if ($prefix) {
             $prefix .= ' ';
         }
-        \Log::error($prefix.self::formatException($e));
+        // Allows modules to process the text before it is written to the log,
+        // for example to hide secrets.
+        $text = \Eventy::filter('log_exception.text', $prefix.self::formatException($e), $e);
+
+        \Log::error($text);
     }
 
     public static function encrypt($value, $password = null)
