@@ -77,7 +77,8 @@ class SendReplyToCustomer
         }
 
         // Now remove line items.
-        $replies = $replies->whereIn('type', [Thread::TYPE_CUSTOMER, Thread::TYPE_MESSAGE]);
+        // Reset the keys, so that the reply always has the key 0 (modules rely on it).
+        $replies = $replies->whereIn('type', [Thread::TYPE_CUSTOMER, Thread::TYPE_MESSAGE])->values();
 
         // Allow to cancel mail sending if needed.
         $skip_send = \Eventy::filter('conversation.skip_send_reply_to_customer', false, $conversation, $replies);
