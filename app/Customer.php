@@ -924,14 +924,17 @@ class Customer extends Model
         // Remove dubplicates.
         $list = [];
         foreach ($sp_array as $i => $data) {
-            if (in_array($data['value'], $list)) {
+            // The same username can be used in different social networks.
+            $key = $data['type'].':'.$data['value'];
+            if (in_array($key, $list)) {
                 unset($sp_array[$i]);
             } else {
-                $list[] = $data['value'];
+                $list[] = $key;
             }
         }
 
-        $this->social_profiles = \Helper::jsonEncodeUtf8($sp_array);
+        // Reset the keys, otherwise JSON will contain an object instead of an array.
+        $this->social_profiles = \Helper::jsonEncodeUtf8(array_values($sp_array));
     }
 
     /**
@@ -1824,7 +1827,8 @@ class Customer extends Model
     {
         $value = mb_strtolower($value);
 
-        $like = '%'.$value.'","type":'.$type.'}]';
+        // The profile can be at any position in the list.
+        $like = '%'.$value.'","type":'.$type.'}%';
         $customers = Customer::where('social_profiles', \Helper::sqlLikeOperator(), $like)->get();
 
         // Now more prcise filtering.
