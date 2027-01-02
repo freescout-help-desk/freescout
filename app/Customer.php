@@ -1781,6 +1781,24 @@ class Customer extends Model
     }
 
     /**
+     * Get the channel ID to send replies in the conversation to.
+     *
+     * The channel ID of the conversation is used only if it still belongs
+     * to the customer (the customer of the conversation could have been changed),
+     * otherwise the latest added channel ID of the customer is returned.
+     */
+    public function getConversationChannelId($conversation)
+    {
+        $channel_id = (string)$conversation->channel_id;
+
+        if ($channel_id === '' || !in_array($channel_id, array_map('strval', $this->getChannelIds($conversation->channel)), true)) {
+            $channel_id = $this->getChannelId($conversation->channel);
+        }
+
+        return $channel_id;
+    }
+
+    /**
      * Get the channel ID the customer has been found or added by in the current process.
      */
     public function getCachedChannelId($channel)
