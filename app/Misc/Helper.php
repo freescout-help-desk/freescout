@@ -1897,6 +1897,10 @@ class Helper
                         $link = $match[2];
                         // Cut off "scheme://" only: "www." is a part of the host name.
                         if ($match[4]) {
+                            // Never make links which can execute code: leave them as plain text.
+                            if (in_array(strtolower($match[4]), ['javascript', 'vbscript', 'data'])) {
+                                return $match[0];
+                            }
                             $protocol = $match[4];
                             $link = substr($link, strlen($match[3]));
                         }

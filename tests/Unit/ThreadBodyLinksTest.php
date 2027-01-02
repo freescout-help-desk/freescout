@@ -78,6 +78,27 @@ class ThreadBodyLinksTest extends TestCase
     }
 
     /**
+     * Schemes which can execute code are not turned into links.
+     */
+    public function testDangerousSchemesAreNotLinked()
+    {
+        $urls = [
+            'javascript://%0Aalert(1)',
+            'JavaScript://%0Aalert(1)',
+            'javascript:/example',
+            'vbscript://example.org',
+            'data://text/html,test',
+        ];
+
+        foreach ($urls as $text) {
+            $body = (new Thread)->getBodyWithFormatedLinks('<p>See '.$text.' now</p>');
+
+            $this->assertStringNotContainsString('<a ', $body);
+            $this->assertStringContainsString($text, $body);
+        }
+    }
+
+    /**
      * Anchor links are left as is.
      */
     public function testAnchorLinkIsNotChanged()
