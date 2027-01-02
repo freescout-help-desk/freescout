@@ -3047,9 +3047,25 @@ class Conversation extends Model
         return \Eventy::filter('channel.name', '', $channel);
     }
 
-    public static function subjectFromText($text)
+    /**
+     * Create conversation subject from the message.
+     *
+     * @param string $text
+     * @param bool   $is_html Pass false for plain text, so that the text
+     *                        looking like HTML tags is not removed.
+     *
+     * @return string
+     */
+    public static function subjectFromText($text, $is_html = true)
     {
-        return \Helper::textPreview($text, self::SUBJECT_LENGTH);
+        if ($is_html) {
+            return \Helper::textPreview($text, self::SUBJECT_LENGTH);
+        }
+
+        // Replace new lines and multiple spaces with one space.
+        $text = preg_replace('/\s+/u', ' ', $text ?? '') ?? $text;
+
+        return mb_substr(trim($text), 0, self::SUBJECT_LENGTH);
     }
 
     public static function refreshConversations($conversation, $thread)
