@@ -1606,6 +1606,12 @@ class Thread extends Model
             $message = \MailHelper::fetchMessage($mailbox, $this->message_id);
         }
 
+        // Emails fetched before 1.8.258 do not have their mailbox stored,
+        // so the email may have been received by the current mailbox after the move.
+        if (!$message && $mailbox->id != $this->conversation->mailbox_id) {
+            $message = \MailHelper::fetchMessage($this->conversation->mailbox, $this->message_id);
+        }
+
         if (!$message) {
             return '';
         }
